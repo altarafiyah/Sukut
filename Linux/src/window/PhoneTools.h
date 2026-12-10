@@ -47,6 +47,7 @@ class PhoneTools {
   // adb from PATH, or $SUKUT_ADB; the bundle from <data>/android. pkexec and
   // the installed sukut-usb-access, or $SUKUT_PKEXEC and $SUKUT_USB_HELPER (tests).
   PhoneTools();
+  PhoneTools(std::filesystem::path bundle, std::string adb);
   [[nodiscard]] bool AdbAvailable() const;
 
   std::vector<PhoneDevice> Devices();
@@ -54,6 +55,7 @@ class PhoneTools {
   PhoneInfo Inspect(const PhoneDevice& device);
   SukutInstallation Status(const PhoneDevice& device);
   std::string Install(const PhoneDevice& device, bool update);
+  bool OpenPlayStore(const PhoneDevice& device);
   std::string Open(const PhoneDevice& device);
   std::string Setup(const PhoneDevice& device);  // install or update if needed, then open
   std::string Activate(const PhoneDevice& device);

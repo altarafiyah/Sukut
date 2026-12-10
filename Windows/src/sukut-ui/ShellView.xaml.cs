@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Windowing;
 using Windows.System;
 
@@ -34,7 +35,17 @@ public sealed partial class ShellView : UserControl
     private bool Arabic => _preferences.Language == "ar";
     private string L(string en, string ar) => Arabic ? ar : en;
     private bool Minimized => AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
-    private bool CableReady => _sources.Exists(x => x.Id == _preferences.Source) && _captures.Exists(x => x.Id == _preferences.Capture);
+    private bool UsingSukutCable => _sources.Exists(x => x.Id == _preferences.Source && x.SukutCableAdapter.Length > 0);
+    private bool CableReady
+    {
+        get
+        {
+            var source = _sources.Find(x => x.Id == _preferences.Source);
+            var capture = _captures.Find(x => x.Id == _preferences.Capture);
+            return source != null && capture != null &&
+                string.Equals(source.SukutCableAdapter, capture.SukutCableAdapter, StringComparison.OrdinalIgnoreCase);
+        }
+    }
     private Endpoint? SelectedOutput => _outputs.Find(x => x.Id == _preferences.Output);
     private bool ModeSetupReady => CableReady && OutputReady;
     private bool OutputReady => SelectedOutput != null;
@@ -70,8 +81,9 @@ public sealed partial class ShellView : UserControl
         if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
             Root.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
         WindowSizing.Initialize(_window);
-        AppWindow.SetIcon(AppIcons.CurrentIconPath());
         _windowModeIcons=new WindowModeIcons(WinRT.Interop.WindowNative.GetWindowHandle(_window));
+        var (mark, color) = AppIcons.Load();
+        ApplyAppIcon(mark, color);
         // The tray icon and flyout live in the native host (Sukut.exe).
         _host = new HostLink(_window, ShowWindow, () => _ = CloseWindow(), UpdateLifecycle);
         // Closing ends this window process entirely, so no GUI stays in memory.
@@ -139,19 +151,28 @@ public sealed partial class ShellView : UserControl
         catch (Exception error) { Error(error.Message); return false; }
     }
 
-    // App icon (AppIcons.cs): the window and its taskbar button follow at once.
+    private void ApplyAppIcon(string mark, string color)
+    {
+        string path = AppIcons.IconPath(mark, color);
+        AppTitleBar.IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(path)) };
+        AppWindow.SetIcon(path);
+        _windowModeIcons?.Refresh();
+    }
+
     private void RenderAppIcons()
     {
         AppIconHeading.Text = L("App icon", "أيقونة التطبيق");
-        AppIconNote.Text = L("Used for this window and its taskbar button. The tray keeps the س icon.", "تظهر لهذه النافذة وزرها في شريط المهام. تبقى أيقونة س في منطقة الإشعارات.");
+        AppIconNote.Text = AppLocations.IsPackaged
+            ? L("Changes the window icon. Windows uses the Store icon for pinned and grouped taskbar buttons.",
+                "تتغيّر أيقونة النافذة. يستخدم ويندوز أيقونة المتجر للأزرار المثبّتة والمجمّعة في شريط المهام.")
+            : L("Changes the window icon. The tray keeps the س icon.", "تتغيّر أيقونة النافذة. تبقى أيقونة س في منطقة الإشعارات.");
         AppIconColorLabel.Text = L("Background colour", "لون الخلفية");
         AppIcons.Render(AppIconMarks, AppIconColors, Arabic, (mark, color) =>
         {
             try { AppIcons.Save(mark, color); }
             catch (IOException) { return; }
             catch (UnauthorizedAccessException) { return; }
-            AppWindow.SetIcon(AppIcons.IconPath(mark, color));
-            _windowModeIcons?.Refresh();
+            ApplyAppIcon(mark, color);
             RenderAppIcons();
         });
     }
@@ -483,7 +504,8 @@ public sealed partial class ShellView : UserControl
         for (int index = 0; same && index < _endpoints.Count; index++)
         {
             var a = _endpoints[index]; var b = state.Endpoints[index];
-            same = a.Id == b.Id && a.Name == b.Name && a.Flow == b.Flow && a.Virtual == b.Virtual;
+            same = a.Id == b.Id && a.Name == b.Name && a.Flow == b.Flow && a.Virtual == b.Virtual
+                && a.DefaultMultimedia == b.DefaultMultimedia && a.SukutCableAdapter == b.SukutCableAdapter;
         }
         if (same) return;
         _endpoints = state.Endpoints; _outputs = []; _sources = []; _captures = [];
@@ -491,9 +513,23 @@ public sealed partial class ShellView : UserControl
             if (endpoint.Flow == 1 && endpoint.Virtual == 0) _outputs.Add(endpoint);
             else if (endpoint.Flow == 1 && endpoint.Virtual != 0) _sources.Add(endpoint);
             else if (endpoint.Flow == 0 && endpoint.Virtual != 0) _captures.Add(endpoint);
-        var output = _outputs.Find(x => x.Id == _preferences.Output) ?? _outputs.Find(x => x.Id == state.Output) ?? _outputs.FirstOrDefault();
-        var source = _sources.Find(x => x.Id == _preferences.Source) ?? _sources.Find(x => x.Id == state.Source) ?? _sources.Find(x => x.Name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase)) ?? _sources.FirstOrDefault();
-        var capture = _captures.Find(x => x.Id == _preferences.Capture) ?? _captures.Find(x => x.Id == state.Capture) ?? _captures.Find(x => x.Name.StartsWith("CABLE Output", StringComparison.OrdinalIgnoreCase)) ?? _captures.FirstOrDefault();
+        var output = _outputs.Find(x => x.Id == _preferences.Output)
+            ?? _outputs.Find(x => x.Id == state.Output)
+            ?? _outputs.Find(x => x.DefaultMultimedia != 0)
+            ?? _outputs.FirstOrDefault();
+        bool Matches(Endpoint sourceEndpoint, Endpoint captureEndpoint) =>
+            string.Equals(sourceEndpoint.SukutCableAdapter, captureEndpoint.SukutCableAdapter, StringComparison.OrdinalIgnoreCase);
+        var usableSources = _sources.Where(x => _captures.Exists(y => Matches(x, y))).ToList();
+        var source = usableSources.Find(x => x.Id == _preferences.Source)
+            ?? usableSources.Find(x => x.Id == state.Source)
+            ?? usableSources.Find(x => x.SukutCableAdapter.Length > 0)
+            ?? usableSources.Find(x => x.Name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase))
+            ?? usableSources.FirstOrDefault();
+        var captures = source == null ? [] : _captures.Where(x => Matches(source, x)).ToList();
+        var capture = captures.Find(x => x.Id == _preferences.Capture)
+            ?? captures.Find(x => x.Id == state.Capture)
+            ?? captures.Find(x => x.Name.StartsWith("CABLE Output", StringComparison.OrdinalIgnoreCase))
+            ?? captures.FirstOrDefault();
         bool dirty = output != null && output.Id != _preferences.Output || source != null && source.Id != _preferences.Source || capture != null && capture.Id != _preferences.Capture;
         if (output != null && state.HostCommand == 0) _preferences.Output = output.Id; if (source != null) _preferences.Source = source.Id; if (capture != null) _preferences.Capture = capture.Id;
         if (dirty) Save();
@@ -546,6 +582,13 @@ public sealed partial class ShellView : UserControl
         if (mode != 0 && !ModeSetupReady)
         {
             ShowSetup(); SyncModeSelection();
+            return false;
+        }
+        if (mode != 0 && UsingSukutCable && _preferences.SourcePid == 0)
+        {
+            Error(L("Choose a Source app to test Sukut Virtual Cable. All system audio requires VB-CABLE in this beta.",
+                "اختر تطبيقًا مصدرًا لتجربة وصلة سُكوت. صوت النظام بالكامل يتطلب VB-CABLE في هذه النسخة."));
+            SyncModeSelection();
             return false;
         }
         _command = true; _poll.Stop(); SetEnabled(); _rawError = ""; _errorOpen = false; RenderError(); Status(automatic ? "Reconnecting" : "Preparing");

@@ -14,6 +14,7 @@ struct EndpointInfo {
   std::uint32_t mix_rate = 0, channels = 0, bits = 0, valid_bits = 0;
   std::uint32_t channel_mask = 0;
   bool mix_float = false;
+  bool sukut_cable = false;
   bool default_console = false, default_multimedia = false, default_communications = false;
   bool muted = false;
   float volume = 0;
@@ -25,8 +26,8 @@ struct AudioRoute {
 
 std::vector<EndpointInfo> EnumerateAudioEndpoints();
 EndpointInfo InspectAudioEndpoint(const std::wstring& id);
-// Explicit virtual pair + distinct output. This baseline accepts only the
-// installed VB-Audio CABLE pair; additional drivers require their own mapping.
+bool IsVirtualCableEndpoint(const EndpointInfo& endpoint);
+// Explicit supported virtual pair from one adapter and a distinct physical output.
 void ValidateAudioRoute(const AudioRoute& route,
                         const std::vector<EndpointInfo>& endpoints);
 // Lease release only: never leave Windows on an unconsumed virtual cable when

@@ -1,3 +1,15 @@
+## 11 December 2026
+
+- **Android 0.5.10 (80)** adds a speaker dropout report, four CPU levels, four buffer choices, automatic playback recovery and corrected store icons in PC activation. Pairing stays manual.
+- **Windows 0.5.12** stages verified USB tools together under the Store app’s own data directory so ADB can find both Windows DLLs. The separate VB-CABLE requirement remains.
+- **Linux 0.5.14** includes Sukut Toggle 2.2.3. The original status pill has one power button on the left. Snap stable is revision 11.
+
+**العربية**
+
+- أندرويد 0.5.10 يضيف فحص تقطّع الصوت، وأربعة مستويات للمعالجة الخفيفة والتخزين المؤقت، واستعادة الصوت بعد انقطاع البلوتوث، ويصحّح أيقونات التفعيل بالكمبيوتر.
+- ويندوز 0.5.12 يحفظ أدوات USB ومكتباتها معًا في مجلّد التطبيق لتصحيح خطأ التفعيل.
+- لينكس 0.5.14 يعيد شكل ويدجت كيدي الأصلي مع زر التشغيل الأيسر فقط.
+
 # What’s new
 
 ## Windows 0.5.9 · Android 0.5.9 · 20 November 2026

@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "com.local.sukuttoggle",
+        "Name": "Sukut Toggle",
+        "Name[ar]": "مفتاح سُكوت",
+        "Description": "Start or stop Sukut audio filtering from Plasma",
+        "Description[ar]": "شغّل ترشيح الصوت في سُكوت أو أوقفه من بلازما",
+        "Icon": "system-shutdown-symbolic",
+        "Category": "Utilities",
+        "License": "GPL-3.0-only",
+        "Version": "2.2.3",
+        "Website": "https://altarafiyah.github.io/Sukut",
+        "Authors": [
+            {
+                "Name": "Sukut project"
+            },
+            {
+                "Name": "Original Sukut Toggle contributor"
+            }
+        ]
+    }
+}

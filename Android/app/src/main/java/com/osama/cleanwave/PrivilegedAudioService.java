@@ -12,6 +12,7 @@ import android.media.AudioRecord;
 import android.media.AudioRouting;
 import android.media.AudioTrack;
 import android.media.AudioTimestamp;
+import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.MediaRecorder;
 import android.os.Process;
@@ -47,6 +48,16 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private AudioManager audioManager;
     private volatile PowerManager powerManager;
     private Object audioPolicy;
+    /**
+     * Remote-submix fallback (0.5.10, from a Huawei MatePad TGR-W09 report): where the shell
+     * lacks MODIFY_AUDIO_ROUTING, registerAudioPolicy fails. The worker then records the whole
+     * remote submix (needs only CAPTURE_AUDIO_OUTPUT, which the shell holds) and pins its own
+     * output to the real device so it does not loop back. Chosen only by that failure, never by
+     * device or Android version: every phone where the normal route works is unchanged.
+     */
+    private volatile boolean submixFallback;
+    private AudioDeviceCallback submixOutputPin;
+    private SubmixSpeakerVolume submixSpeakerVolume;
     private Object audioMix;
     private AudioRecord audioRecord;
     private AudioTrack audioTrack;
@@ -66,6 +77,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private volatile int sourceMusicDb = -10;
     private volatile int sourceOtherDb = -20;
     private volatile int bufferingProfile = 0;
+    private int cpuLevel;
     private volatile int amplificationDb = 0;
     private volatile boolean silentRecovery = true;
     private volatile boolean effectsCompatibility = false;
@@ -80,6 +92,8 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         synchronized (lock) {
             if (router == audioTrack && running.get()) {
                 configureOutputBuffer();
+                if (submixSpeakerVolume != null) submixSpeakerVolume.requestRefresh();
+                if (submixFallback && Build.VERSION.SDK_INT >= 31) checkFallbackOutputAfterRouting();
             }
         }
     };
@@ -129,6 +143,10 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                 recordingRoutingEnabled.set(true);
                 createRoutingPipeline();
                 audioRecord.startRecording();
+                if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                    throw new IllegalStateException("AudioRecord did not start");
+                }
+                if (submixSpeakerVolume != null) submixSpeakerVolume.start();
                 final AudioRecord record = audioRecord;
                 final AudioTrack track = audioTrack;
                 final AtomicBoolean playbackStarted = new AtomicBoolean(false);
@@ -162,7 +180,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                             }
                         },
                         problem -> pipelineFailed(current, problem),
-                        () -> Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO),
+                        () -> Process.setThreadPriority(submixFallback ? Process.THREAD_PRIORITY_URGENT_AUDIO : Process.THREAD_PRIORITY_AUDIO),
                         1, BuildConfig.ENGINE_RUNTIME);
                 running.set(true);
                 status = runningStatus();
@@ -221,6 +239,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             running.set(false);
             stopped = pipeline;
             if (stopped != null) stopped.close();
+            if (submixSpeakerVolume != null) {
+                submixSpeakerVolume.freeze();
+                // Silence the processed output before media returns to the speaker.
+                try { audioTrack.pause(); } catch (Throwable ignored) { }
+            }
             if (audioRecord != null) {
                 try { audioRecord.stop(); } catch (Throwable ignored) { }
             }
@@ -228,6 +251,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                 try { audioTrack.pause(); } catch (Throwable ignored) { }
                 try { audioTrack.flush(); } catch (Throwable ignored) { }
             }
+            finishSubmixSpeakerVolume(clearStatus);
             // Restore normal media immediately, before waiting for native inference.
             unregisterPolicy();
             }
@@ -308,10 +332,21 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         }
     }
 
+    @Override public void setLowCpuMode(boolean enabled) {
+        setCpuLevel(enabled ? 4 : 0);
+    }
+
+    @Override public void setCpuLevel(int level) {
+        synchronized (lock) {
+            cpuLevel = Math.max(0, Math.min(4, level));
+            if (processor != null) processor.setCpuLevel(cpuLevel);
+        }
+    }
+
     @Override public void setPlaybackOptions(int buffering, int amplification, boolean silent, boolean effects, int uid) {
         synchronized (lock) {
             if (uid < -1 || uid == Process.myUid()) throw new IllegalArgumentException("Selected source app is unavailable; choose it again in Advanced settings");
-            int profile = Math.max(0, Math.min(2, buffering));
+            int profile = Math.max(0, Math.min(3, buffering));
             if (running.get() && (profile != bufferingProfile || effects != effectsCompatibility || uid != sourceUid))
                 throw new IllegalStateException("Stop audio before changing buffering or effects compatibility");
             bufferingProfile = profile;
@@ -322,10 +357,12 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             if (processor != null) {
                 processor.setAmplification(amplificationDb);
                 processor.setSilentRecovery(silentRecovery);
-                processor.setBuffering(bufferingProfile);
+                processor.setBuffering(creditProfile());
             }
         }
     }
+    /** The engine's overload credit: the user's buffering, or the larger fallback-route credit. */
+    private int creditProfile() { return submixFallback ? 4 : bufferingProfile; }
 
     @Override
     public String[] getHealthSnapshot() {
@@ -351,17 +388,42 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private String processingMetricsLocked() {
             if(recordingRouter!=null && recordingRoutingEnabled.get())recordingRouter.requestRefresh();
             if (processor == null) return "AI engine is stopped";
-            status = liveStatus(processor);
+            if (running.get()) status = liveStatus(processor);
             return processor.metrics() + (audioTrack == null ? "" : "; output_underruns=" + audioTrack.getUnderrunCount()
                     + "; queue_frames=" + audioTrack.getBufferSizeInFrames())
                     + (audioTrack == null ? "" : "; output_capacity_frames=" + audioTrack.getBufferCapacityInFrames()
                     + "; output_performance_mode=" + audioTrack.getPerformanceMode())
+                    + (audioTrack == null ? "" : "; routed_output_type=" + deviceType(audioTrack.getRoutedDevice())
+                    + "; preferred_output_type=" + deviceType(audioTrack.getPreferredDevice())
+                    + "; rendered_frames=" + Integer.toUnsignedLong(audioTrack.getPlaybackHeadPosition()))
                     + (audioRecord == null ? "" : "; capture_capacity_frames=" + audioRecord.getBufferSizeInFrames())
+                    + (audioRecord == null ? "" : "; capture_input_type=" + deviceType(audioRecord.getRoutedDevice()))
                     + (pipeline == null ? "" : pipeline.queueMetrics())
                     + "; buffering=" + bufferingProfile + "; amplification_db=" + amplificationDb
                     + "; silent_recovery=" + silentRecovery + "; effects_compatibility=" + effectsCompatibility
                     + "; recording_capture=" + (recordingExcluded?"output_excluded":recordingRouter==null?"idle":recordingRouter.status())
+                    + "; route=" + (submixFallback ? "submix_fallback" : "policy")
                     + timingMetrics();
+    }
+
+    private static int deviceType(AudioDeviceInfo device) {
+        return device == null ? AudioDeviceInfo.TYPE_UNKNOWN : device.getType();
+    }
+
+    @TargetApi(31)
+    private void checkFallbackOutputAfterRouting() {
+        if (deviceType(audioTrack.getRoutedDevice()) != AudioDeviceInfo.TYPE_REMOTE_SUBMIX) return;
+        final long current = generation;
+        final AudioTrack track = audioTrack;
+        // Allow a route change to settle before releasing a confirmed loopback.
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            synchronized (lock) {
+                if (current == generation && audioTrack == track && running.get()
+                        && deviceType(track.getRoutedDevice()) == AudioDeviceInfo.TYPE_REMOTE_SUBMIX) {
+                    pipelineFailed(current, new IllegalStateException("Processed audio returned to the capture route"));
+                }
+            }
+        }, 750);
     }
 
     // Sampled only by the low-frequency health poll, never in the audio hot path.
@@ -422,6 +484,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         processor.setAmplification(amplificationDb);
         processor.setSilentRecovery(silentRecovery);
         processor.setBuffering(bufferingProfile);
+        processor.setCpuLevel(cpuLevel);
         sampleRate = processor.getSampleRate();
         // app_process defaults to package "android", which Android 16 rejects
         // as audio attribution for UID 2000. Use the actual shell package.
@@ -479,18 +542,26 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                 "registerAudioPolicy",
                 audioPolicy
         );
-        if (!(registerResult instanceof Integer) || ((Integer) registerResult) != 0) {
-            throw new IllegalStateException("registerAudioPolicy returned " + registerResult);
+        submixFallback = !(registerResult instanceof Integer) || ((Integer) registerResult) != 0;
+        if (submixFallback) {
+            // Nothing was registered: never unregister it. Capture the whole remote submix instead.
+            Log.w("CleanWaveAudio", "registerAudioPolicy returned " + registerResult + "; using the remote submix fallback");
+            audioPolicy = null;
+            processor.setBuffering(creditProfile());
         }
 
         Class<?> policyClass = Class.forName("android.media.audiopolicy.AudioPolicy");
         // Equivalent to AOSP AudioPolicy.createAudioRecordSink, with an explicit
         // Context so AudioFlinger validates com.android.shell against UID 2000.
-        String addressTag = (String) HiddenApiBypass.invoke(policyClass, null, "addressForTag", audioMix);
         AudioAttributes.Builder captureAttributes = new AudioAttributes.Builder();
         HiddenApiBypass.invoke(AudioAttributes.Builder.class, captureAttributes,
                 "setInternalCapturePreset", MediaRecorder.AudioSource.REMOTE_SUBMIX);
-        HiddenApiBypass.invoke(AudioAttributes.Builder.class, captureAttributes, "addTag", addressTag);
+        // Without the policy's address tag the record captures the whole remote submix; while
+        // it records, Android sends media/game playback there instead of the speaker.
+        if (!submixFallback) {
+            String addressTag = (String) HiddenApiBypass.invoke(policyClass, null, "addressForTag", audioMix);
+            HiddenApiBypass.invoke(AudioAttributes.Builder.class, captureAttributes, "addTag", addressTag);
+        }
         // Do not request fixedVolume: AudioRecord would force STREAM_MUSIC to
         // maximum for the entire submix while recording. Respect media volume.
         AudioFormat captureFormat = new AudioFormat.Builder(format)
@@ -549,6 +620,12 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             HiddenApiBypass.invoke(AudioTrack.Builder.class, trackBuilder, "setContext", audioContext);
         }
         audioTrack = trackBuilder.build();
+        // Fallback route: Sukut's output is media too and would be sent into the submix and loop
+        // back. Pin it to the real speaker/headphones before play(), and again when devices change.
+        if (submixFallback) {
+            pinSubmixOutput();
+            submixSpeakerVolume = SubmixSpeakerVolume.prepare(audioContext, audioManager, audioTrack);
+        }
         // A normal effects-capable mixer can consume bursts longer than 32 ms.
         // Use a conservative device-minimum-based floor plus one inference hop.
         // Fast tracks retain the smaller floor; routing changes reapply the size.
@@ -669,11 +746,52 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         pipeline = null;
     }
 
+    /** The device the listener actually hears: Bluetooth, then wired/USB, then the built-in speaker. */
+    private AudioDeviceInfo realOutput() {
+        AudioDeviceInfo best = null; int bestRank = 0;
+        for (AudioDeviceInfo device : audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int type = device.getType(), rank;
+            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == AudioDeviceInfo.TYPE_HEARING_AID
+                    || (Build.VERSION.SDK_INT >= 31 && (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) rank = 4;
+            else if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES) rank = 3;
+            else if (type == AudioDeviceInfo.TYPE_USB_HEADSET || type == AudioDeviceInfo.TYPE_USB_DEVICE) rank = 2;
+            else if (type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) rank = 1;
+            else continue;
+            if (rank > bestRank) { best = device; bestRank = rank; }
+        }
+        return best;
+    }
+    private void pinSubmixOutput() {
+        if (audioTrack == null || audioManager == null) return;
+        AudioDeviceInfo device = realOutput();
+        if (device != null && !audioTrack.setPreferredDevice(device))
+            Log.w("CleanWaveAudio", "Could not pin the output to " + device.getType());
+        if (submixOutputPin == null) {
+            submixOutputPin = new AudioDeviceCallback() {
+                @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { synchronized (lock) { pinSubmixOutput(); } }
+                @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { synchronized (lock) { pinSubmixOutput(); } }
+            };
+            audioManager.registerAudioDeviceCallback(submixOutputPin, new Handler(Looper.getMainLooper()));
+        }
+    }
+
+    private void finishSubmixSpeakerVolume(boolean normalStop) {
+        if (submixSpeakerVolume == null) return;
+        submixSpeakerVolume.finish(normalStop);
+        submixSpeakerVolume = null;
+    }
+
     private void releaseAudioObjects() {
+        if (submixSpeakerVolume != null) submixSpeakerVolume.freeze();
+        if (submixOutputPin != null && audioManager != null) {
+            try { audioManager.unregisterAudioDeviceCallback(submixOutputPin); } catch (Throwable ignored) { }
+        }
+        submixOutputPin = null;
         if (audioRecord != null) {
             try { audioRecord.release(); } catch (Throwable ignored) { }
             audioRecord = null;
         }
+        finishSubmixSpeakerVolume(false);
         if (audioTrack != null) {
             try { audioTrack.removeOnRoutingChangedListener(outputRouteListener); } catch (Throwable ignored) { }
             try { audioTrack.release(); } catch (Throwable ignored) { }
@@ -682,6 +800,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     }
 
     private void unregisterPolicy() {
+        // The fallback's output pin listens on the AudioManager cleared below.
+        if (submixOutputPin != null && audioManager != null) {
+            try { audioManager.unregisterAudioDeviceCallback(submixOutputPin); } catch (Throwable ignored) { }
+            submixOutputPin = null;
+        }
         if (audioManager != null && audioPolicy != null) {
             try {
                 HiddenApiBypass.invoke(AudioManager.class, audioManager, "unregisterAudioPolicy", audioPolicy);

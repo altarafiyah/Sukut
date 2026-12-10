@@ -2,11 +2,8 @@ package com.osama.cleanwave
 
 import android.Manifest
 import android.app.Activity
-import android.app.StatusBarManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.UserManager
 import android.provider.Settings
@@ -148,16 +145,10 @@ internal object DeveloperOptionsControl {
         return success
     }
     fun requestTile(activity: Activity, result: (Boolean) -> Unit) {
-        if (Build.VERSION.SDK_INT < 33) { result(false); return }
-        runCatching {
-            activity.getSystemService(StatusBarManager::class.java).requestAddTileService(
-                ComponentName(activity, DeveloperOptionsTileService::class.java), activity.getString(R.string.dev_tile_label),
-                Icon.createWithResource(activity, R.drawable.ic_developer_tile), activity.mainExecutor
-            ) { code ->
-                val added = code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
-                if(added) markTileAdded(activity, true)
-                result(added)
-            }
-        }.onFailure { result(false) }
+        QuickSettingsTiles.request(activity, DeveloperOptionsTileService::class.java, R.string.dev_tile_label,
+            R.drawable.ic_developer_tile) { added ->
+            if (added) markTileAdded(activity, true)
+            result(added)
+        }
     }
 }

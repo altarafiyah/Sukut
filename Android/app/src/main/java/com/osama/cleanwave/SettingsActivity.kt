@@ -129,7 +129,8 @@ class SettingsActivity : Activity() {
             }.apply { tag = "settings_audio_worker" })
             // Computer activation turned Developer options on; switching them off again is one tap here.
             if (!DeveloperOptionsControl.usesWireless(this@SettingsActivity) && DeveloperOptionsControl.available(this@SettingsActivity) && DeveloperOptionsControl.developerEnabled(this@SettingsActivity))
-                addView(ui.row(R.drawable.ic_developer_tile, getString(R.string.dev_turn_off)) {
+                addView(ui.row(R.drawable.ic_developer_tile, getString(R.string.dev_turn_off),
+                    ui.valueText(getString(R.string.dev_turn_off_note)), chevron = false) {
                     DeveloperOptionsControl.changeFromGuide(this@SettingsActivity, false); recreate()
                 }.apply { tag = "settings_developer_off" })
         })
@@ -137,6 +138,12 @@ class SettingsActivity : Activity() {
         root.addView(ui.space(24))
         root.addView(ui.sectionLabel(R.string.settings_help))
         root.addView(ui.group().apply {
+            addView(ui.row(R.drawable.ic_headphones, getString(R.string.speaker_test)) {
+                startActivity(Intent(this@SettingsActivity, SpeakerTestActivity::class.java))
+            }.apply { tag = "settings_speaker_test" })
+            addView(ui.row(R.drawable.ic_sliders, getString(R.string.quick_toggles)) {
+                QuickSettingsTiles.show(this@SettingsActivity)
+            }.apply { tag = "settings_quick_toggles" })
             addView(ui.row(R.drawable.ic_setup, getString(R.string.run_setup)) {
                 AppNavigation.openSetup(this@SettingsActivity)
             })

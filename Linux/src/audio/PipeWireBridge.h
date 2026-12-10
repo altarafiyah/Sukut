@@ -30,6 +30,7 @@
 //   settings) go through Sukut too; their pins are journalled and put back on
 //   Off. A stream pinned again by someone else is left alone and reported, unless
 //   the pin is an effects sink whose output already plays into Sukut.
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -70,6 +71,11 @@ struct BridgeStats {
   bool muted = false;
 };
 
+struct SinkLevel {
+  std::array<float, kChannels> gains{1.0F, 1.0F};
+  bool muted = false;
+};
+
 class PipeWireBridge {
  public:
   struct Options {
@@ -84,6 +90,7 @@ class PipeWireBridge {
     std::uint32_t capture_frames = 16384;            // capture ring capacity
     std::uint32_t playback_frames = 16384;           // playback ring capacity (engine mode)
     std::uint32_t prebuffer_frames = 2 * kHopFrames; // buffered before playback starts
+    SinkLevel initial_level;
   };
 
   PipeWireBridge();
@@ -98,6 +105,7 @@ class PipeWireBridge {
   void RestoreRouting();
   void Stop();
   [[nodiscard]] BridgeStats Stats() const;
+  [[nodiscard]] SinkLevel Level() const;
   [[nodiscard]] std::string Output() const;
   // Routing events since the last call, one line each:
   //   OUTPUT_CHANGED to=<node> reason=<reason> description=<text to the end of the line>

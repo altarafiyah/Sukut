@@ -230,7 +230,7 @@ void ReturnToPhysical(const std::wstring& cable,const std::wstring& physical){
 void SelectPhysicalOutput(const std::wstring& cable,const std::wstring& physical,unsigned pid){
   RuntimeApartment apartment;
   const auto endpoint=InspectAudioEndpoint(physical);
-  if(Same(cable,physical) || endpoint.flow!=EndpointFlow::Render || endpoint.state!=DEVICE_STATE_ACTIVE || !endpoint.error.empty() || endpoint.name.find(L"VB-Audio")!=std::wstring::npos)
+  if(Same(cable,physical) || endpoint.flow!=EndpointFlow::Render || endpoint.state!=DEVICE_STATE_ACTIVE || !endpoint.error.empty() || IsVirtualCableEndpoint(endpoint))
     throw std::runtime_error("selected playback device is unavailable");
   if(pid){
     if(Process(pid).path.empty())throw std::runtime_error("selected source app is no longer running");

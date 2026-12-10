@@ -24,11 +24,15 @@
 
 | المنصة | التنزيل | المتطلبات |
 | --- | --- | --- |
-| ويندوز | [ZIP 0.5.9](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.9-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
-| أندرويد | [APK 0.5.9](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.9-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
-| لينكس | [Flatpak 0.5.7](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.7-Linux-x86_64.flatpak) · [.deb 0.5.7](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.7-Linux-amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
+| ويندوز | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
+| أندرويد | [APK 0.5.10](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
+| لينكس | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/sukut_0.5.14-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
-على أوبونتو، استخدم سناب. الإصدار المستقر على متجر سناب هو 0.5.7.
+[اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md)
+
+على أوبونتو، استخدم سناب. الإصدار المستقر على متجر سناب هو 0.5.14.
+
+[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/SukutToggle-2.2.3.plasmoid)
 [جميع الإصدارات وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases).
 
 ## أوضاع الصوت
@@ -53,7 +57,7 @@
 </div>
 
 ```bash
-flatpak install --user ./Sukut-0.5.7-Linux-x86_64.flatpak
+flatpak install --user ./Sukut-0.5.14-x86_64.flatpak
 ```
 
 <div lang="ar" dir="rtl">

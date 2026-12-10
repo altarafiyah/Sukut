@@ -6,12 +6,12 @@ Don't confuse a published binary with a source-build prerequisite.
 
 ## Current state and layout
 
-- Windows **0.5.6** source (Store package 0.5.6.0; the published build is 0.4.2): C# WinUI 3
+- Windows **0.5.12** source (Store candidate 0.5.12.0): C# WinUI 3
   window, native C++20 tray host (`Sukut.exe`) and CPU audio engine (`SukutEngine.dll`), VB-CABLE routing.
-- Android **0.5.6 / code 67**, package `com.altarafiyah.sukut`, internal namespace
+- Android **0.5.10 / code 80**, package `com.altarafiyah.sukut`, internal namespace
   `com.osama.cleanwave`; Kotlin/Java, framework Views only, ARM64. Sukut runs its own
   ADB-activated audio worker (Wireless debugging on Android 11+, or USB from a PC).
-- Linux **0.5.7**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,
+- Linux **0.5.14**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,
   PipeWire routing, tray (with a layer-shell flyout) and phone tools. Packaging: `Linux/debian`,
   `Linux/flatpak`, `Linux/snap`. See `Linux/README.md` and `Linux/PLAN.md`.
 - Icons: `tools/export-branding.py` writes every platform's resources from
@@ -104,6 +104,6 @@ Tests that create virtual outputs switch the default output; warn the user first
 4. Bump the affected app's version and update the English/Arabic changelogs.
 5. Publishing, uploading or changing repository visibility needs the maintainer's instruction.
 
-Tests: `Windows/tests/Sukut.UnitTests` (77), native `sukut_endpoint_tests`,
+Tests: `Windows/tests/Sukut.UnitTests` (104), native `sukut_endpoint_tests`,
 `sukut_host_routing_tests`, `sukut_tray_tests`; Android focused unit tests under
 `Android/app/src/testEngine`; Linux `Linux/scripts/test-stage2.sh` … `test-stage8.sh`.

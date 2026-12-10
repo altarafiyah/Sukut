@@ -169,7 +169,7 @@ class SukutBetaUiReviewTest {
                     var help: android.app.Dialog? = null
                     ins.runOnMainSync { help = AudioHelp.showPerformance(home) }; settle()
                     val sections = views(help!!.window!!.decorView).first { it.tag == "performance_help_sections" } as ViewGroup
-                    assertEquals(7, sections.childCount); assertFalse(help is android.app.AlertDialog)
+                    assertEquals(4, sections.childCount); assertFalse(help is android.app.AlertDialog)
                     assertPinnedAction(help!!)
                     assertTextFits(help!!.window!!.decorView); screenshot("playback-help-$locale")
                     ins.runOnMainSync { help!!.dismiss() }

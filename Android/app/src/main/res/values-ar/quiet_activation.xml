@@ -18,9 +18,12 @@
 
     <string name="fail_debugging_title">تعذّر تشغيل تصحيح الأخطاء</string>
     <string name="fail_debugging_body">لم يسمح أندرويد لسُكوت بتشغيله بنفسه. شغّل الإعداد المشار إليه أدناه، ثم اضغط «حاول مجددًا».</string>
-    <string name="fail_worker_title">تعذّر إكمال تفعيل سُكوت</string>
-    <string name="status_worker_again_phone">اضغط زر التشغيل لتفعيل سُكوت مجددًا. يستغرق ذلك بضع ثوانٍ.</string>
-    <string name="status_worker_again_pc">اضغط زر التشغيل، ثم صِل هذا الهاتف بالكمبيوتر لتفعيل سُكوت مجددًا.</string>
+    <string name="fail_worker_title">تعذّر إكمال التفعيل التلقائي</string>
+    <string name="fail_worker_retry">اضغط «حاول مجددًا». إذا طلب أندرويد السماح بتصحيح الأخطاء اللاسلكي على شبكة Wi-Fi هذه، فاضغط «سماح».</string>
+    <string name="fail_worker_manual_hint">إذا استمرّت المشكلة، اتبع خطوات إقران هذا الهاتف وتفعيله.</string>
+    <string name="activate_manually">التفعيل يدويًا</string>
+    <string name="status_worker_again_phone">اضغط الزر أعلاه لتفعيل سُكوت مجددًا.</string>
+    <string name="status_worker_again_pc">اضغط الزر أعلاه، ثم صِل هذا الهاتف بالكمبيوتر لتفعيل سُكوت مجددًا.</string>
     <string name="home_sukut_on">سُكوت يعمل</string>
     <string name="on_music_muted">الموسيقى مكتومة</string>
     <string name="on_voices_effects">الكلام والمؤثرات الصوتية باقية</string>
@@ -30,7 +33,7 @@
     <string name="on_only_voices">يبقى الكلام فقط</string>
     <string name="on_your_mix">مزيجك الخاص</string>
     <string name="status_worker_wifi_auto">لا يوجد Wi-Fi. يعود سُكوت للعمل بنفسه فور اتصال هذا الهاتف بشبكة Wi-Fi (دون حاجة إلى إنترنت).</string>
-    <string name="status_worker_wifi">لا يوجد Wi-Fi. اتصل بأي شبكة Wi-Fi (دون حاجة إلى إنترنت)، ثم اضغط زر التشغيل.</string>
+    <string name="status_worker_wifi">اتصل بشبكة Wi-Fi دون حاجة إلى الإنترنت، ثم اضغط الزر أعلاه.</string>
     <string name="guide_get_app_title">ثبّت سُكوت على الكمبيوتر</string>
     <string name="guide_get_app_body">يفعّل سُكوت على الكمبيوتر هذا الهاتف عبر كابل USB. التطبيق مجاني.</string>
     <string name="guide_store_windows_title">Windows</string>

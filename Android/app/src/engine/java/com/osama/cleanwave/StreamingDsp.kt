@@ -44,6 +44,7 @@ internal class StreamingDsp(
     val kernels = EngineSelection.choose(modelBuffer, tryFastKernels)
     private val model = kernels.model
     private val highBand = HighBandGuard()
+    private val mask = LowCpuMask()
     private val fft = FloatFFT_1D(FFT_SIZE.toLong())
 
     private val history = FloatArray(OVERLAP_FRAMES * 2)
@@ -96,6 +97,8 @@ internal class StreamingDsp(
         dryOutput: FloatArray,
         wetOutput: FloatArray,
         allowIdle: Boolean = false,
+        learnMask: Boolean = false,
+        reuseMask: Boolean = false,
     ) {
         val expectedFrames = if (first) FIRST_INPUT_FRAMES else HOP_FRAMES
         require(input.size == expectedFrames * 2)
@@ -131,9 +134,13 @@ internal class StreamingDsp(
             analyzeChannel(1, rightSpectrum, modelRight)
         }
         previousZeroAnalysis = exactSilence
-        // Always advance recurrent state, even during silence. Freezing it did
-        // not pass the real-model fixed-point check and could change resumption.
-        model.processInto(modelLeft, modelRight, voiceLeft, voiceRight, musicLeft, musicRight)
+        if (reuseMask) {
+            mask.apply(modelLeft, voiceLeft, musicLeft)
+            mask.apply(modelRight, voiceRight, musicRight)
+        } else {
+            model.processInto(modelLeft, modelRight, voiceLeft, voiceRight, musicLeft, musicRight)
+            if (learnMask) mask.learn(modelLeft, modelRight, voiceLeft, voiceRight, musicLeft, musicRight)
+        }
 
         if (exactSilence && synthesisTail.all { it == 0f } &&
             voiceLeft.all { it == 0f } && voiceRight.all { it == 0f } &&

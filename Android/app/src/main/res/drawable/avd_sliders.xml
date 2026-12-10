@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optimized tile: the three slider knobs slide to new positions and settle back. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:pathData="M6,3v18 M12,3v18 M18,3v18" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeAlpha="0.55"/>
+            <group android:name="k1"><path android:pathData="M4,8h4v4H4z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4" android:strokeLineJoin="round"/></group>
+            <group android:name="k2"><path android:pathData="M10,13h4v4h-4z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4" android:strokeLineJoin="round"/></group>
+            <group android:name="k3"><path android:pathData="M16,5h4v4h-4z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4" android:strokeLineJoin="round"/></group>
+        </vector>
+    </aapt:attr>
+    <target android:name="k1"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="6" android:duration="260" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            <objectAnimator android:propertyName="translateY" android:valueFrom="6" android:valueTo="0" android:duration="320" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+        </set></aapt:attr></target>
+    <target android:name="k2"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-7" android:duration="300" android:startOffset="40" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-7" android:valueTo="0" android:duration="320" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+        </set></aapt:attr></target>
+    <target android:name="k3"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="8" android:duration="280" android:startOffset="80" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            <objectAnimator android:propertyName="translateY" android:valueFrom="8" android:valueTo="0" android:duration="320" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+        </set></aapt:attr></target>
+</animated-vector>

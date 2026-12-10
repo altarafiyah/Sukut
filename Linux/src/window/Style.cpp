@@ -129,7 +129,10 @@ void LoadFonts() {
 void InstallStyle() {
   GdkDisplay* display = gdk_display_get_default();
   const auto icons = DataDir() / "icons";
-  gtk_icon_theme_add_search_path(gtk_icon_theme_get_for_display(display), icons.c_str());
+  auto* theme = gtk_icon_theme_get_for_display(display);
+  gtk_icon_theme_add_search_path(theme, icons.c_str());
+  if (std::getenv("SNAP") != nullptr)
+    gtk_icon_theme_add_search_path(theme, (InstallPrefix() / "share/icons").c_str());
 
   GtkCssProvider* base = gtk_css_provider_new();
   gtk_css_provider_load_from_string(base, kBase);

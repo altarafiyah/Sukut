@@ -37,6 +37,11 @@ object CleanerPrefs {
             .putInt(KEY_VOICE_DB, 0).putInt(KEY_MUSIC_DB, -10).putInt(KEY_OTHER_DB, -20)
             .apply()
         val state = prefs(context)
+        if (!state.getBoolean("four_buffers", false)) state.edit().apply {
+            for (key in listOf("buffering", "bluetooth_previous_buffering"))
+                if (state.getInt(key, 1) == 2) putInt(key, 3)
+            putBoolean("four_buffers", true)
+        }.apply()
         if (!state.getBoolean("simple_routing_v1", false)) state.edit()
             .remove("source_app_package").putBoolean("simple_routing_v1", true).apply()
         if (!state.contains(KEY_SOURCE_PRESET)) {
@@ -101,7 +106,30 @@ object CleanerPrefs {
     }
     fun silentRecovery(context: Context): Boolean = sourceMusicDb(context) <= -100
 
-    fun buffering(context: Context): Int = prefs(context).getInt("buffering", 1).coerceIn(0, 2)
+    const val LOW_CPU_MODE = "low_cpu_mode"
+    const val CPU_LEVEL = "low_cpu_level"
+    fun cpuLevel(context: Context) = prefs(context).getInt(CPU_LEVEL, 1).coerceIn(1, 4)
+    fun activeCpuLevel(context: Context) = if (lowCpuMode(context)) cpuLevel(context) else 0
+    fun setCpuLevel(context: Context, level: Int) {
+        if (cpuLevel(context) == level) return
+        prefs(context).edit().putInt(CPU_LEVEL, level.coerceIn(1, 4)).apply()
+        if (lowCpuMode(context)) reconfigure(context)
+    }
+    fun lowCpuMode(context: Context) = prefs(context).getBoolean(LOW_CPU_MODE, false)
+    fun setLowCpuMode(context: Context, enabled: Boolean) {
+        if (lowCpuMode(context) == enabled) return
+        PlaybackAlerts.clearAdvice(context)
+        prefs(context).edit().putBoolean(LOW_CPU_MODE, enabled).apply {
+            if (enabled) {
+                putBoolean("effects_compatibility", false)
+                if (prefs(context).contains("bluetooth_previous_effects")) putBoolean("bluetooth_previous_effects", false)
+            }
+            putBoolean("overload_tip", false)
+        }.apply()
+        reconfigure(context)
+    }
+
+    fun buffering(context: Context): Int = prefs(context).getInt("buffering", 1).coerceIn(0, 3)
     fun setBuffering(context: Context, profile: Int) {
         setEnginePerformance(context, effectsCompatibility(context), profile)
     }
@@ -113,7 +141,9 @@ object CleanerPrefs {
     internal const val BLUETOOTH_OUTPUT_KEY = "bluetooth_output_key"
     fun bluetoothOutput(context: Context) = prefs(context).contains(BLUETOOTH_OUTPUT_KEY)
 
-    /** Output device class for restart decisions: 0 speaker/other, 1 Bluetooth, 2 wired/USB. */
+    /** Output device class for restart decisions: 0 speaker/other, 1 Bluetooth, 2 wired/USB.
+     *  Newer type constants are only compared, never required, so older Android is fine. */
+    @android.annotation.SuppressLint("InlinedApi")
     fun outputClass(deviceType: Int): Int = when (deviceType) {
         android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
         android.media.AudioDeviceInfo.TYPE_HEARING_AID, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
@@ -141,7 +171,7 @@ object CleanerPrefs {
         val before = BluetoothPerformancePolicy.State(state.getString(BLUETOOTH_OUTPUT_KEY, null), previous)
         val change = BluetoothPerformancePolicy.observe(before, "$deviceType:$deviceId", bluetooth, current)
         if (change.state == before && change.options == current) return false
-        val options = change.options
+        val options = if (bluetooth && lowCpuMode(context)) current else change.options
         // Route marker, snapshot and both options become visible atomically.
         state.edit().apply {
             if (change.state.device == null) {
@@ -164,7 +194,7 @@ object CleanerPrefs {
     }
 
     fun setEnginePerformance(context: Context, effects: Boolean, profile: Int, custom: Boolean = false) {
-        val safe = profile.coerceIn(0, 2)
+        val safe = profile.coerceIn(0, 3)
         val changed = buffering(context) != safe || effectsCompatibility(context) != effects
         if (!changed && customPerformance(context) == custom) return
         // Publish both options together, then request exactly one active restart.

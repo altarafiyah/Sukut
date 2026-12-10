@@ -20,4 +20,27 @@
  <string name="performance_balanced_short">Smooth sound. Recommended.</string>
  <string name="performance_quality_short">Smooth wireless and Dolby sound.</string>
  <string name="performance_custom_short">Your own sound path and reserve.</string>
+ <string name="low_cpu_mode">Low CPU mode</string>
+ <string name="low_cpu_detail">Try this if sound keeps cutting out. Uses less processing power. You may hear more background music.</string>
+ <string name="use_low_cpu">Turn on Low CPU mode</string>
+ <string name="audio_alerts">Audio alerts</string>
+ <string name="audio_gaps">Audio keeps cutting out</string>
+ <string name="try_low_cpu">Try Low CPU mode. You may hear more music.</string>
+ <string name="close_heavy_apps">Close heavy apps and try again.</string>
+ <string name="filtering_stopped">Filtering stopped</string>
+ <string name="filtering_start_failed">Sukut couldn’t start</string>
+ <string name="retry_sukut">Open Sukut to retry.</string>
+ <string name="buffer_high">High</string>
+ <string name="use_high">Use High</string>
+ <string name="cpu_level">Low CPU · Level %1$d</string>
+ <string name="reserve_help">Start with Balanced. For short gaps, try High, then Maximum. More buffering adds delay but keeps the same audio quality.</string>
+ <string name="sync_help">If voices lag behind the picture, lower the buffer one step. Try Low for games. Bluetooth can add delay.</string>
+ <string name="cpu_help">If gaps continue, start at level 1. Keep your preferred buffer.</string>
+ <string name="cpu_scale">1 saves a little processing power. 2 and 3 save more. 4 saves the most but may let more music through.</string>
+ <string name="effects_help">Allows supported Dolby and equalizer effects. Low CPU turns this off to reduce delay. You can turn it back on at any level.</string>
+ <string name="speaker_gaps">The voice cuts out</string>
+ <string name="listen_gaps">Listen for gaps before answering.</string>
+ <string name="gaps_detected">Possible interruptions detected</string>
+ <string name="gaps_none">No interruption detected during the sample</string>
+ <string name="gaps_unknown">Not enough playback data</string>
 </resources>

@@ -30,6 +30,7 @@ struct SessionSettings {
   bool route = true;                 // route audio through Sukut once the engine is ready
   bool diagnostics = false;          // per-hop timing percentiles
   bool tap = false;                  // keep engine input/output for the parity test
+  SinkLevel initial_level;
 };
 
 struct SessionSnapshot {
@@ -50,6 +51,7 @@ class SukutSession {
   void SetAmplification(int db) { amplification_db_->store(std::clamp(db, 0, 12)); }  // live
   void Stop();
   [[nodiscard]] SessionSnapshot Snapshot(bool timing = false) const;
+  [[nodiscard]] SinkLevel Level() const { return bridge_.Level(); }
   [[nodiscard]] std::string Output() const { return bridge_.Output(); }
   // Routing events (output followed, app streams targeted, app closed); see PipeWireBridge.
   std::vector<std::string> TakeEvents() { bridge_.CheckSource(); return bridge_.TakeEvents(); }

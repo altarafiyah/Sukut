@@ -21,28 +21,65 @@ internal sealed partial class PhoneTools
 {
     internal const string SukutPackage = "com.altarafiyah.sukut";
     internal const string ToolsHash = "45F4D63113E895EBDE0C90F194099A4676B6AC653BD28D54314A9E022BBC1A99";
-    private readonly string _dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sukut", "PhoneTools");
-    private string Adb => Path.Combine(_dir, "platform-tools", "adb.exe");
-    public bool AdbReady => File.Exists(Adb)
-        && File.Exists(Path.Combine(_dir, "platform-tools", "AdbWinApi.dll"))
-        && File.Exists(Path.Combine(_dir, "platform-tools", "AdbWinUsbApi.dll"));
-    public async Task Prepare(IProgress<PhoneTransfer>? progress = null)
+    private static readonly SemaphoreSlim ToolLock = new(1, 1);
+    private static readonly string[] RequiredFiles = ["AdbWinApi.dll", "AdbWinUsbApi.dll", "adb.exe"];
+    private readonly string _dir;
+    internal PhoneTools(string? dataRoot = null)
     {
-        Directory.CreateDirectory(_dir);
-        if (AdbReady) return;
-        string archive = Path.Combine(_dir, "platform-tools.zip");
-        await Download("https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip", archive, ToolsHash, "USB tools", progress);
-        using var zip = ZipFile.OpenRead(archive);
-        foreach (string name in new[] { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt", "source.properties" })
+        _dir = Path.Combine(dataRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sukut"), "PhoneTools");
+    }
+    private string Tools => Path.Combine(_dir, "platform-tools-r37.0.1");
+    private string Adb => Path.Combine(Tools, "adb.exe");
+    internal static bool Complete(string directory)
+    {
+        try { return RequiredFiles.All(name => new FileInfo(Path.Combine(directory, name)) is { Exists: true, Length: > 0 }); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+    public bool AdbReady => Complete(Tools);
+
+    internal static void ExtractTools(ZipArchive zip, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (string name in RequiredFiles.Concat(["NOTICE.txt", "source.properties"]))
         {
             var entry = zip.GetEntry("platform-tools/" + name);
-            if (entry == null) { if (name.EndsWith(".exe") || name.EndsWith(".dll")) throw new IOException("Incomplete platform tools archive."); continue; }
-            if (entry.Length > 40_000_000) throw new IOException("Unexpected platform tools file size.");
-            string target = Path.Combine(_dir, "platform-tools", name);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.ExtractToFile(target, overwrite: true);
+            if (entry == null && !RequiredFiles.Contains(name)) continue;
+            if (entry == null || entry.Length <= 0 || entry.Length > 40_000_000)
+                throw new IOException("Incomplete platform tools archive.");
+            entry.ExtractToFile(Path.Combine(folder, name));
         }
-        zip.Dispose(); File.Delete(archive);
+        if (!Complete(folder)) throw new IOException("USB tools are incomplete. Please retry.");
+    }
+
+    public async Task Prepare(IProgress<PhoneTransfer>? progress = null)
+    {
+        await ToolLock.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_dir);
+            if (AdbReady) return;
+            string archive = Path.Combine(_dir, "platform-tools.zip");
+            await Download("https://dl.google.com/android/repository/platform-tools_r37.0.1-win.zip", archive, ToolsHash, "USB tools", progress);
+            string stage = Path.Combine(_dir, "install-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using (var zip = ZipFile.OpenRead(archive)) ExtractTools(zip, stage);
+                if (Directory.Exists(Tools) && !AdbReady)
+                    Directory.Move(Tools, Tools + ".incomplete-" + Guid.NewGuid().ToString("N"));
+                if (!AdbReady) Directory.Move(stage, Tools);
+                File.Delete(archive);
+            }
+            finally
+            {
+                // Only files explicitly extracted by this attempt can be in the staging folder.
+                if (Directory.Exists(stage)) {
+                    foreach (string path in Directory.EnumerateFiles(stage)) File.Delete(path);
+                    Directory.Delete(stage);
+                }
+            }
+        }
+        finally { ToolLock.Release(); }
     }
     private static async Task Download(string url, string target, string expected, string item, IProgress<PhoneTransfer>? progress)
     {
@@ -229,7 +266,8 @@ internal sealed partial class PhoneTools
     }
     private async Task<string> Run(string[] args, int seconds = 20, bool allowFailure = false)
     {
-        var info = new ProcessStartInfo(Adb) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        if (!AdbReady) await Prepare();
+        var info = new ProcessStartInfo(Adb) { WorkingDirectory = Tools, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string arg in args) info.ArgumentList.Add(arg);
         using var process = Process.Start(info) ?? throw new IOException("Could not start ADB.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));

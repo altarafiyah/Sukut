@@ -17,5 +17,7 @@ interface ICleanWaveService {
     void setOutputRouteListener(IOutputRouteListener listener) = 12;
     void stopForRestart() = 13;
     String[] getHealthSnapshot() = 14;
+    void setLowCpuMode(boolean enabled) = 15;
+    void setCpuLevel(int level) = 16;
     void destroy() = 16777114;
 }

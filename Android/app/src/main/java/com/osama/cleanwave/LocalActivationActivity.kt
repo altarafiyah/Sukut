@@ -43,10 +43,12 @@ class LocalActivationActivity : Activity() {
         val restored = state ?: Bundle().apply {
             val requested=intent.getIntExtra("guide_start_step",-1)
             if(requested>=0) {putInt("guide_step",requested);putInt("guide_method",method)}
-            else if (method == WorkerGuide.PHONE && action != null) { putInt("guide_step", 2); putInt("guide_method", method) }
+            else if (method == WorkerGuide.PHONE && action != null) { putInt("guide_step", WorkerGuide.PHONE_PAIR); putInt("guide_method", method) }
         }
         guide = WorkerGuide.Controller(this, restored, initial = method,
-            pair = { flow.begin(LocalActivationService.PAIR, true) }, cancelPair = { flow.cancel() }, changed = { refresh() })
+            pair = { flow.begin(LocalActivationService.PAIR, true) },
+            connect = { flow.begin(LocalActivationService.ACTIVATE, port = it) },
+            cancelPair = { flow.cancel() }, changed = { refresh() })
         content.addView(guide.view)
         screen.addView(ui.scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = AdaptiveColumn(this, ui.dp(680)).apply {

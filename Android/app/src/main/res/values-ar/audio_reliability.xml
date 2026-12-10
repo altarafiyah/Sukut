@@ -1,0 +1,35 @@
+<resources>
+    <string name="local_already_paired">إعادة التفعيل</string>
+    <string name="local_manual_port">إدخال منفذ الاتصال</string>
+    <string name="local_manual_port_hint">منفذ الاتصال</string>
+    <string name="local_manual_port_help">يُستخدم بعد إقران الهاتف. في الشاشة الرئيسية لتصحيح الأخطاء اللاسلكي، ابحث عن «عنوان IP والمنفذ». أدخل الأرقام بعد علامة النقطتين الرأسيتين. استخدم الشاشة الرئيسية خارج نافذة رمز الإقران.</string>
+    <string name="local_manual_port_invalid">أدخل منفذًا بين 1024 و65535.</string>
+    <string name="local_manual_failed">تعذّر الاتصال بهذا المنفذ. تحقّق من المنفذ الحالي في الشاشة الرئيسية لتصحيح الأخطاء اللاسلكي أو أعد إقران الهاتف.</string>
+    <string name="speaker_test">اختبار مكبّر الصوت</string>
+    <string name="speaker_test_activate_first">فعّل سُكوت لاختبار مكبّر الصوت.</string>
+    <string name="speaker_test_off">١ من ٢ · سُكوت متوقف</string>
+    <string name="speaker_test_on">٢ من ٢ · سُكوت يعمل</string>
+    <string name="speaker_test_heard">هل تسمع الصوت؟</string>
+    <string name="speaker_test_yes">نعم، أسمعه</string>
+    <string name="speaker_test_no">لا، لا أسمعه</string>
+    <string name="speaker_test_capturing">جارٍ فحص الصوت…</string>
+    <string name="speaker_test_replay">إعادة تشغيل الصوت</string>
+    <string name="speaker_test_complete">اكتمل الاختبار</string>
+    <string name="speaker_test_share">مشاركة تقرير الاختبار</string>
+    <string name="speaker_test_retry">إعادة الاختبار</string>
+    <string name="speaker_test_interrupted">توقف الاختبار</string>
+    <string name="speaker_test_start_failed">تعذّر تشغيل سُكوت.</string>
+    <string name="speaker_test_stop_failed">تعذّر إيقاف سُكوت.</string>
+    <string name="speaker_test_play_failed">تعذّر تشغيل المقطع الصوتي.</string>
+    <string name="quick_toggles">أزرار الإعدادات السريعة</string>
+    <string name="quick_toggles_choose">اختر الزر الذي تريد إضافته.</string>
+    <string name="quick_toggles_edit">اسحب لوحة الإعدادات السريعة واضغط «تعديل» لإضافة أزرار سُكوت.</string>
+    <string name="quick_toggle_power">إضافة تشغيل وإيقاف سُكوت</string>
+    <string name="quick_toggle_mode">إضافة تبديل وضع سُكوت</string>
+    <string name="quick_toggle_developer">إضافة وضع المطوّر</string>
+    <string name="quick_toggle_added">الزر جاهز في الإعدادات السريعة.</string>
+    <string name="guide_wireless_title">فعّل تصحيح الأخطاء اللاسلكي</string>
+    <string name="guide_wireless_body">اتصل بشبكة Wi-Fi، وافتح «تصحيح الأخطاء اللاسلكي» وفعّله، ثم ارجع إلى هنا.</string>
+    <string name="guide_open_wireless">فتح تصحيح الأخطاء اللاسلكي</string>
+    <string name="guide_manual_pair_short">اختر «إقران الجهاز باستخدام رمز الإقران». أبقِ النافذة مفتوحة وأدخل الأرقام الستة من إشعار سُكوت.</string>
+</resources>

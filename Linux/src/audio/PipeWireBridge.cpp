@@ -15,6 +15,7 @@
 #include <pipewire/extensions/metadata.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/props.h>
+#include <spa/pod/builder.h>
 #include <spa/pod/iter.h>
 #include <spa/utils/json.h>
 #include <spa/utils/result.h>
@@ -379,7 +380,10 @@ void PipeWireBridge::OnSinkProps(const spa_pod* param) {
   SPA_POD_OBJECT_FOREACH(object, prop) {
     if (prop->key == SPA_PROP_channelVolumes) {
       const uint32_t count = spa_pod_copy_array(&prop->value, SPA_TYPE_Float, values, SPA_AUDIO_MAX_CHANNELS);
-      if (count > 0) volumes_.assign(values, values + count);
+      if (count > 0) {
+        volumes_.assign(values, values + count);
+        for (float& gain : volumes_) gain = std::clamp(gain, 0.0F, 1.0F);
+      }
     } else if (prop->key == SPA_PROP_mute) {
       if (spa_pod_get_bool(&prop->value, &mute_) == 0) have_mute_ = true;
     }
@@ -554,6 +558,7 @@ bool PipeWireBridge::CreateStream(bool playback, const std::string& target, std:
       PW_KEY_NODE_NAME, playback ? kPlaybackName : "sukut_capture",
       PW_KEY_NODE_DESCRIPTION, playback ? "Sukut output" : "Sukut capture",
       PW_KEY_APP_NAME, "Sukut",
+      "state.restore-props", "false",  // volume and mute come from the virtual sink
       PW_KEY_TARGET_OBJECT, target.c_str(),
       PW_KEY_NODE_DONT_RECONNECT, "true",
       PW_KEY_NODE_LATENCY, "960/48000",
@@ -970,6 +975,7 @@ bool PipeWireBridge::Start(const Options& options, std::string& error) {
       "audio.rate", "48000",
       "object.linger", "false",            // disappears with Sukut, so apps fall back by themselves
       "monitor.channel-volumes", "false",  // capture before volume: the model sees full level
+      "state.restore-props", "false",       // a fresh session starts at unity
       nullptr);
   sink_proxy_ = static_cast<pw_proxy*>(pw_core_create_object(core_, "adapter", PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, &sink->dict, 0));
   pw_properties_free(sink);
@@ -990,6 +996,20 @@ bool PipeWireBridge::Start(const Options& options, std::string& error) {
   Roundtrip();
   Roundtrip();
   if (!stream_error_.empty()) { error = stream_error_; return false; }
+  // The real output supplies the baseline gain and mute. Set only Sukut's
+  // virtual sink, after the session manager has seen the new audio nodes.
+  std::uint8_t pod[256];
+  spa_pod_builder builder = SPA_POD_BUILDER_INIT(pod, sizeof(pod));
+  const auto& level = options.initial_level;
+  const auto* props = static_cast<const spa_pod*>(spa_pod_builder_add_object(
+      &builder, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props,
+      SPA_PROP_mute, SPA_POD_Bool(level.muted),
+      SPA_PROP_channelVolumes, SPA_POD_Array(sizeof(float), SPA_TYPE_Float, kChannels, level.gains.data())));
+  if (sink_node_ == nullptr || pw_node_set_param(sink_node_, SPA_PARAM_Props, 0, props) < 0 ||
+      !Roundtrip() || !Roundtrip() || !stream_error_.empty()) {
+    error = stream_error_.empty() ? "cannot initialize Sukut's virtual volume" : stream_error_;
+    return false;
+  }
   return !options.route || RouteLocked(error);
 }
 
@@ -1019,6 +1039,17 @@ BridgeStats PipeWireBridge::Stats() const {
   stats.volume = volume_.load();
   stats.muted = muted_.load();
   return stats;
+}
+
+SinkLevel PipeWireBridge::Level() const {
+  LoopLock lock(loop_);
+  SinkLevel level;
+  if (!volumes_.empty()) {
+    level.gains.fill(volumes_.front());
+    std::copy_n(volumes_.begin(), std::min(volumes_.size(), level.gains.size()), level.gains.begin());
+  }
+  level.muted = have_mute_ && mute_;
+  return level;
 }
 
 bool PipeWireBridge::ReadCatalog(Catalog& catalog, std::string& error) {

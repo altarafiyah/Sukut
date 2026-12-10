@@ -19,9 +19,12 @@
 
     <string name="fail_debugging_title">Couldn’t turn on debugging</string>
     <string name="fail_debugging_body">Android didn’t let Sukut turn it on by itself. Turn on the setting marked below, then tap Try again.</string>
-    <string name="fail_worker_title">Sukut couldn’t finish activating</string>
-    <string name="status_worker_again_phone">Press the power button to activate Sukut again. It takes a few seconds.</string>
-    <string name="status_worker_again_pc">Press the power button, then connect this phone to your computer to activate Sukut again.</string>
+    <string name="fail_worker_title">Automatic activation didn’t finish</string>
+    <string name="fail_worker_retry">Tap Try again. If Android asks to allow Wireless debugging on this Wi-Fi network, tap Allow.</string>
+    <string name="fail_worker_manual_hint">If it still fails, follow the steps to pair and activate this phone.</string>
+    <string name="activate_manually">Activate manually</string>
+    <string name="status_worker_again_phone">Tap the button above to activate Sukut again.</string>
+    <string name="status_worker_again_pc">Tap the button above, then connect this phone to your computer to activate Sukut again.</string>
     <string name="home_sukut_on">Sukut is on</string>
     <string name="on_music_muted">Music muted</string>
     <string name="on_voices_effects">Voices and sound effects stay</string>
@@ -31,7 +34,7 @@
     <string name="on_only_voices">Only voices stay</string>
     <string name="on_your_mix">Your own mix</string>
     <string name="status_worker_wifi_auto">No Wi-Fi. Sukut turns itself back on as soon as this phone connects to Wi-Fi (no internet needed).</string>
-    <string name="status_worker_wifi">No Wi-Fi. Connect to any Wi-Fi (no internet needed), then press the power button.</string>
+    <string name="status_worker_wifi">Connect to Wi-Fi (no internet needed), then tap the button above.</string>
     <string name="guide_get_app_title">Get Sukut on your computer</string>
     <string name="guide_get_app_body">Sukut on your computer activates this phone over a USB cable. It is free.</string>
     <string name="guide_store_windows_title">Windows</string>

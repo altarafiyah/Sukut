@@ -144,11 +144,17 @@ class SetupActivity : Activity() {
                 addView(ui.space(12))
                 guide = WorkerGuide.Controller(this@SetupActivity, guideState, showProgress=false,
                     pair = { activation.begin(LocalActivationService.PAIR, true) },
+                    connect = { activation.begin(LocalActivationService.ACTIVATE, port = it) },
                     cancelPair = { activation.cancel() }, changed = { refreshConnection() })
                 addView(guide!!.view)
             })
             2 -> root.addView(ui.card(12).apply {
-                addView(ui.text(R.string.performance_help, 14f, color = ui.secondary).apply { setPaddingRelative(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(12)) })
+                addView(ui.text("?", 22f, true, ui.accent).apply {
+                    gravity = android.view.Gravity.CENTER
+                    contentDescription = getString(R.string.performance_help_title)
+                    background = ui.pressable(ui.palette.cardAlt, 24)
+                    setOnClickListener { AudioHelp.showPerformance(this@SetupActivity) }
+                }, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { gravity = android.view.Gravity.END })
                 addView(EnginePerformance.choices(this@SetupActivity))
             })
             3 -> {

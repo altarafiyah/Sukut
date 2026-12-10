@@ -1,6 +1,7 @@
 #include "audio/WinAudio.h"
 #include "audio/AudioEndpoints.h"
 
+#include <cfgmgr32.h>
 #include <endpointvolume.h>
 #include <devicetopology.h>
 #include <functiondiscoverykeys_devpkey.h>
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <string_view>
 
 namespace cleanwave {
 using namespace audio_detail;
@@ -33,6 +35,30 @@ std::wstring DefaultId(IMMDeviceEnumerator* e, EDataFlow flow, ERole role) {
   wchar_t* id = nullptr;
   CheckHr(device->GetId(&id), "default GetId");
   std::wstring result(id); CoTaskMemFree(id); return result;
+}
+bool IsSukutCableAdapter(std::wstring instance) {
+  if (_wcsnicmp(instance.c_str(), L"ROOT\\", 5) != 0) return false;
+  DEVINST node;
+  if (CM_Locate_DevNodeW(&node, instance.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) return false;
+  ULONG type = 0;
+  ULONG bytes = 0;
+  if (CM_Get_DevNode_Registry_PropertyW(node, CM_DRP_HARDWAREID, &type, nullptr, &bytes, 0) != CR_BUFFER_SMALL ||
+      type != REG_MULTI_SZ || bytes == 0 || bytes % sizeof(wchar_t) != 0) return false;
+  std::vector<wchar_t> ids(bytes / sizeof(wchar_t));
+  if (CM_Get_DevNode_Registry_PropertyW(node, CM_DRP_HARDWAREID, &type,
+                             reinterpret_cast<BYTE*>(ids.data()), &bytes, 0) != CR_SUCCESS ||
+      type != REG_MULTI_SZ || bytes % sizeof(wchar_t) != 0) return false;
+  std::wstring_view remaining(ids.data(), bytes / sizeof(wchar_t));
+  while (!remaining.empty() && remaining.front() != L'\0') {
+    const auto length = remaining.find(L'\0');
+    if (length == std::wstring_view::npos) return false;
+    constexpr std::wstring_view hardware_id = L"ROOT\\SukutCable";
+    if (length == hardware_id.size() &&
+        CompareStringOrdinal(remaining.data(), static_cast<int>(length),
+                             hardware_id.data(), static_cast<int>(hardware_id.size()), TRUE) == CSTR_EQUAL) return true;
+    remaining.remove_prefix(length + 1);
+  }
+  return false;
 }
 EndpointInfo Inspect(IMMDevice* device, IMMDeviceEnumerator* enumerator) {
   EndpointInfo result;
@@ -64,6 +90,7 @@ EndpointInfo Inspect(IMMDevice* device, IMMDeviceEnumerator* enumerator) {
           ComPtr<IPropertyStore> adapter_store;
           if (SUCCEEDED(adapter->OpenPropertyStore(STGM_READ, &adapter_store))) {
             result.adapter_instance_id = Property(adapter_store.Get(), PKEY_Device_InstanceId);
+            result.sukut_cable = IsSukutCableAdapter(result.adapter_instance_id);
           }
         }
       }
@@ -135,6 +162,10 @@ EndpointInfo InspectAudioEndpoint(const std::wstring& id) {
   return Inspect(device.Get(), enumerator.Get());
 }
 
+bool IsVirtualCableEndpoint(const EndpointInfo& endpoint) {
+  return endpoint.sukut_cable || Lower(endpoint.name).find(L"vb-audio") != std::wstring::npos;
+}
+
 void ValidateAudioRoute(const AudioRoute& route, const std::vector<EndpointInfo>& endpoints) {
   const auto find = [&](const std::wstring& id, EndpointFlow flow, const char* label) -> const EndpointInfo& {
     const auto it = std::find_if(endpoints.begin(), endpoints.end(), [&](const auto& e) { return e.id == id; });
@@ -148,19 +179,20 @@ void ValidateAudioRoute(const AudioRoute& route, const std::vector<EndpointInfo>
   const auto& capture = find(route.capture_id, EndpointFlow::Capture, "VB-CABLE output");
   const auto& output = find(route.physical_render_id, EndpointFlow::Render, "Selected audio output");
   if (source.id == output.id || capture.id == output.id) throw std::runtime_error("feedback route rejected");
-  const auto source_name = Lower(source.name), capture_name = Lower(capture.name), output_name = Lower(output.name);
-  if (source_name.find(L"cable input") == std::wstring::npos ||
-      capture_name.find(L"cable output") == std::wstring::npos ||
-      source_name.find(L"vb-audio") == std::wstring::npos ||
-      capture_name.find(L"vb-audio") == std::wstring::npos) {
-    throw std::runtime_error("unverified virtual pair; baseline requires VB-Audio CABLE Input/Output");
-  }
+  const auto source_name = Lower(source.name), capture_name = Lower(capture.name);
+  const bool vb_pair = !source.sukut_cable && !capture.sukut_cable &&
+      source_name.find(L"cable input") != std::wstring::npos &&
+      capture_name.find(L"cable output") != std::wstring::npos &&
+      source_name.find(L"vb-audio") != std::wstring::npos &&
+      capture_name.find(L"vb-audio") != std::wstring::npos;
+  if (!(source.sukut_cable && capture.sukut_cable) && !vb_pair)
+    throw std::runtime_error("unverified virtual pair; choose both endpoints from Sukut Virtual Cable or VB-CABLE");
   if (source.adapter_instance_id.empty() || capture.adapter_instance_id.empty() ||
       Lower(source.adapter_instance_id) != Lower(capture.adapter_instance_id)) {
     throw std::runtime_error("virtual endpoint adapter pairing could not be verified");
   }
   if (output.adapter_instance_id.empty() || Lower(output.adapter_instance_id) == Lower(capture.adapter_instance_id) ||
-      output_name.find(L"vb-audio") != std::wstring::npos) {
+      IsVirtualCableEndpoint(output)) {
     throw std::runtime_error("output must be outside the virtual capture adapter");
   }
   // Bluetooth render endpoints are physical outputs too. Keep the adapter and
@@ -175,13 +207,13 @@ std::wstring ChooseRestoreOutput(const std::wstring& preferred,const std::wstrin
   const auto cable_endpoint=std::find_if(endpoints.begin(),endpoints.end(),[&](const auto& e){return Lower(e.id)==Lower(cable);});
   const auto usable=[&](const auto& e) {
     return e.flow==EndpointFlow::Render && e.state==DEVICE_STATE_ACTIVE && e.error.empty() && PhysicalBus(e.adapter_instance_id)
-      && Lower(e.id)!=Lower(cable) && Lower(e.name).find(L"vb-audio")==std::wstring::npos
+      && Lower(e.id)!=Lower(cable) && !IsVirtualCableEndpoint(e)
       && (cable_endpoint==endpoints.end() || Lower(e.adapter_instance_id)!=Lower(cable_endpoint->adapter_instance_id));
   };
   // Preserve an explicit pre-existing Windows choice, including another app's
   // virtual output. Only fallback discovery is restricted to physical buses.
   for(const auto& e:endpoints)if(Lower(e.id)==Lower(preferred) && e.flow==EndpointFlow::Render && e.state==DEVICE_STATE_ACTIVE
-      && e.error.empty() && Lower(e.id)!=Lower(cable) && Lower(e.name).find(L"vb-audio")==std::wstring::npos
+      && e.error.empty() && Lower(e.id)!=Lower(cable) && !IsVirtualCableEndpoint(e)
       && (cable_endpoint==endpoints.end() || e.adapter_instance_id.empty() || Lower(e.adapter_instance_id)!=Lower(cable_endpoint->adapter_instance_id)))return e.id;
   for(const auto& e:endpoints)if(usable(e) && e.default_multimedia)return e.id;
   for(const auto& e:endpoints)if(usable(e) && e.default_console)return e.id;

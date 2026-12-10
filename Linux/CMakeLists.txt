@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Sukut for Linux. Stage 1 (Linux/PLAN.md section 12): the engine without audio,
 # built from the same sources as Windows so both platforms run identical code.
-project(SukutLinux VERSION 0.5.7 LANGUAGES C CXX)
+project(SukutLinux VERSION 0.5.14 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -141,10 +141,11 @@ if(SUKUT_AUDIO)
 
     # Stage 5: the host (Linux/PLAN.md section 6): engine owner, tray, window socket.
     pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0>=2.80 gio-unix-2.0>=2.80)
+    pkg_check_modules(PIXBUF REQUIRED IMPORTED_TARGET gdk-pixbuf-2.0)
     add_executable(sukut-host
         src/host/HostMain.cpp src/host/HostEngine.cpp src/host/HostServer.cpp
         src/host/HostSettings.cpp src/host/Tray.cpp src/host/Desktop.cpp)
-    target_link_libraries(sukut-host PRIVATE sukut_session PkgConfig::GIO)
+    target_link_libraries(sukut-host PRIVATE sukut_session PkgConfig::GIO PkgConfig::PIXBUF)
     target_compile_options(sukut-host PRIVATE -Wall -Wextra)
 endif()
 
@@ -215,6 +216,22 @@ if(SUKUT_WINDOW)
     install(FILES data/io.github.altarafiya.Sukut.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT sukut)
     install(FILES data/io.github.altarafiya.Sukut.metainfo.xml DESTINATION "${CMAKE_INSTALL_DATADIR}/metainfo" COMPONENT sukut)
     install(FILES data/sukut.1 DESTINATION "${CMAKE_INSTALL_MANDIR}/man1" COMPONENT sukut)
+    # Plasma loads widgets from the desktop host. Native installs expose it
+    # directly, while sandboxed packages also ship the importable archive.
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(SUKUT_KDE_WIDGET "${CMAKE_CURRENT_SOURCE_DIR}/kde/sukut-toggle")
+    set(SUKUT_PLASMOID "${SUKUT_STAGE}/kde/SukutToggle.plasmoid")
+    file(GLOB_RECURSE SUKUT_PLASMOID_FILES CONFIGURE_DEPENDS "${SUKUT_KDE_WIDGET}/package/*")
+    add_custom_command(OUTPUT "${SUKUT_PLASMOID}"
+        COMMAND "${Python3_EXECUTABLE}" "${SUKUT_KDE_WIDGET}/package.py" "${SUKUT_PLASMOID}"
+        DEPENDS "${SUKUT_KDE_WIDGET}/package.py" ${SUKUT_PLASMOID_FILES}
+        VERBATIM)
+    add_custom_target(sukut_plasmoid ALL DEPENDS "${SUKUT_PLASMOID}")
+    install(DIRECTORY "${SUKUT_KDE_WIDGET}/package/"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/plasma/plasmoids/com.local.sukuttoggle"
+        COMPONENT sukut PATTERN "__pycache__" EXCLUDE)
+    install(FILES "${SUKUT_PLASMOID}" DESTINATION "${SUKUT_SHARE}/kde" COMPONENT sukut)
+
     # The licences of everything linked into sukut-host, from the pinned sources.
     set(SUKUT_LICENCES "${CMAKE_INSTALL_DATADIR}/doc/sukut/licenses")
     foreach(entry

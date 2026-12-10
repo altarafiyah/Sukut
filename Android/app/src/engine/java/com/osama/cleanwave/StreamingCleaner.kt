@@ -37,6 +37,10 @@ class StreamingCleaner(
     private data class Mix(val voice: Int, val music: Int, val other: Int)
     @Volatile private var mix = Mix(4096, 1295, 410)
     @Volatile private var screenOff = false
+    @Volatile private var cpuLevel = 0
+    private val cadence = CpuCadence()
+    private var pendingWork: CleanerWork? = null
+    private var firstHopNs = 0L
 
     init {
         // Warm both JTransforms and the TFLite graph before the live route starts.
@@ -54,15 +58,19 @@ class StreamingCleaner(
         require(input.size == frames * 4 && output.size == outputFrames * 4)
         // Nothing is playing: skip FFTs, the model and synthesis entirely. The
         // history is already all zero, and any nonzero sample resumes at once.
-        if (!first && standby.before(SilenceStandby.allZero(input))) {
+        val silentInput = SilenceStandby.allZero(input)
+        if (!first && standby.before(silentInput)) {
             output.fill(0)
             return
         }
         val start = System.nanoTime()
         val decoded = if (first) firstDecoded else hopDecoded
         decodeStereo(input, decoded)
-        val work = stats.nextWork(backlog)
+        // Finish each pair before applying a live toggle or changing recovery state.
+        val reuseMask = pendingWork != null
+        val work = pendingWork ?: stats.nextWork(backlog)
         val runAi = work != CleanerWork.BYPASS
+        val learnMask = !reuseMask && cadence.pairNext(cpuLevel, runAi && !silentInput)
         val current = mix
         dsp.process(
             input = decoded,
@@ -76,11 +84,26 @@ class StreamingCleaner(
             dryOutput = dry,
             wetOutput = wet,
             allowIdle = screenOff,
+            learnMask = learnMask,
+            reuseMask = reuseMask,
         )
-        val resetState = stats.add(System.nanoTime() - start, backlog, work)
+        val elapsed = System.nanoTime() - start
+        // A 30 ms model hop plus a 3 ms masked hop is on time for 40 ms of audio.
+        val resetState = when {
+            learnMask -> {
+                firstHopNs = elapsed
+                pendingWork = work
+                false
+            }
+            reuseMask -> {
+                pendingWork = null
+                stats.add(firstHopNs + elapsed, backlog, work, hops = 2)
+            }
+            else -> stats.add(elapsed, backlog, work)
+        }
         level.render(dry, wet, output, stats.paused, runAi)
         if (resetState) dsp.resetNeuralState()
-        if (!first) standby.after(SilenceStandby.allZero(output))
+        if (!first && !learnMask) standby.after(SilenceStandby.allZero(output))
     }
 
     override fun isStandby() = standby.active
@@ -101,7 +124,12 @@ class StreamingCleaner(
     override fun setSilentRecovery(silent: Boolean) { level.silentRecovery = silent }
     // Consume the selected timing reserve before interrupting the model for
     // recovery. Healthy packets repay this debt after short scheduler spikes.
-    override fun setBuffering(profile: Int) { stats.overloadCreditMs = when (profile) { 1 -> 60.0; 2 -> 100.0; else -> 20.0 } }
+    // Profile 3 is internal: the remote-submix fallback route (devices whose shell cannot
+    // register an audio policy, e.g. Huawei Android 12). App switches there produce
+    // 40-85 ms blocks; 400 ms of credit avoids silent fallbacks (measured on a MatePad).
+    override fun setBuffering(profile: Int) { stats.overloadCreditMs = when (profile) { 1 -> 60.0; 2 -> 100.0; 3 -> 140.0; 4 -> 400.0; else -> 20.0 } }
+    override fun setLowCpuMode(enabled: Boolean) { setCpuLevel(if (enabled) 4 else 0) }
+    override fun setCpuLevel(level: Int) { cpuLevel = level.coerceIn(0, 4) }
     override fun setScreenOff(off: Boolean) { screenOff = off }
 
     override fun isBypassed() = stats.paused
@@ -110,6 +138,7 @@ class StreamingCleaner(
         "; format=48000-stereo; audio_fft=1536; hop_frames=960; overlap_frames=576; declared_effect_latency_ms=32" +
         "; idle_dsp_active=${dsp.idleDspActive}; idle_dsp_frames=${dsp.idleDspFrames}" +
         "; standby=${standby.active}; standby_entries=${standby.entries}; standby_packets=${standby.skippedPackets}" +
+        "; low_cpu=${cpuLevel > 0}; cpu_level=$cpuLevel" +
         "; kernels=${dsp.kernels.kernels}; kernel_reference_ms=${dsp.kernels.referenceMs}" +
         "; kernel_selected_ms=${dsp.kernels.selectedMs}; kernel_error=${dsp.kernels.worstError}" +
         "; high_band_gain=${dsp.highBandGain}"

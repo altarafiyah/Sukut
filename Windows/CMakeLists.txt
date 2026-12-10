@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CleanWaveWindows VERSION 0.5.9 LANGUAGES C CXX)
+project(CleanWaveWindows VERSION 0.5.12 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -181,7 +181,7 @@ set_target_properties(sukut_efficiency_verify PROPERTIES
 
 add_library(cleanwave_audio STATIC src/audio/AudioEndpoints.cpp src/audio/WasapiAdapters.cpp)
 target_include_directories(cleanwave_audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(cleanwave_audio PUBLIC ole32 uuid propsys avrt)
+target_link_libraries(cleanwave_audio PUBLIC ole32 uuid propsys avrt cfgmgr32)
 add_executable(cleanwave_audio_probe src/audio_probe/main.cpp)
 target_link_libraries(cleanwave_audio_probe PRIVATE cleanwave_audio)
 add_executable(sukut_endpoint_tests tests/EndpointRouteTests.cpp)

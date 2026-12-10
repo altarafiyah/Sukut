@@ -12,7 +12,9 @@ public sealed partial class ShellView
     private const double PhoneIconSize = 24, PhoneSmallIconSize = 16;
     private enum PhoneTask { Choices, FullSetup, UsbHelp, ActivateWorker, SmartSukut }
     private PhoneTask _phoneTask;
-    private readonly PhoneTools _phoneTools = new();
+    // The Store redirects ordinary LocalAppData writes. Launch ADB from the actual
+    // package LocalState directory so its native DLL loader sees the same files.
+    private readonly PhoneTools _phoneTools = new(AppLocations.IsPackaged ? AppLocations.DataRoot : null);
     private List<PhoneDevice> _phoneKnown = [];
     private ComboBox? _phoneDevices;
     private InfoBar? _phoneMessage;

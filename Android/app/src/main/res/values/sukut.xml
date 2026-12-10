@@ -11,7 +11,7 @@
  <string name="mode_strict_detail">Mutes music and background. Keeps speech.</string>
  <string name="audio_issue">Audio needs attention</string>
  <string name="recently_recovered">Recently recovered</string>
- <string name="status_worker_help">Press the power button to connect and start. First time? Sukut will guide you through pairing.</string>
+ <string name="status_worker_help">Tap the button above to start. Sukut will guide you through pairing.</string>
  <string name="recovery_silent">Catching up. Unfiltered audio stays muted.</string>
  <string name="recovery_original">Catching up. Original audio is playing briefly.</string>
  <string name="recovery_recent_detail">Filtering has resumed.</string>
@@ -26,7 +26,7 @@
  <string name="output_higher_quality_hint">Uses Dolby, equalisers and Bluetooth processing. Best for wireless. Slightly slower.</string>
  <string name="output_raw_quality_hint">Straight to your speaker or headphones. Fastest. Skips phone sound effects.</string>
  <string name="buffering">Audio buffering</string>
- <string name="buffer_lowest">Lowest</string>
+ <string name="buffer_lowest">Low</string>
  <string name="buffer_balanced">Balanced</string>
  <string name="buffer_maximum">Maximum</string>
  <string name="amplification">Audio amplification</string>
@@ -51,7 +51,7 @@
  <string name="next">Next</string>
  <string name="finish_setup">Get started</string>
  <string name="developed_by">Developed by</string>
- <string name="sukut_changelog_latest">0.5.9\n• Developer mode tile: one tap turns on Developer options and Wireless debugging, another turns them off so banking apps work.\n• Activating from your computer shows the spark animation on the phone too.\n• Switching between Bluetooth, the speaker and wired headphones restarts the sound cleanly, and Sukut recovers by itself if the sound keeps cutting out.\n• One-tap activation, a clear no-Wi-Fi message, and no repeated sound in screen recordings (0.5.8).</string>
+ <string name="sukut_changelog_latest">0.5.10\n• If sound keeps cutting out, turn on Low CPU mode in Engine performance. It can make filtering less precise.</string>
  <string name="notification_mode">Audio Mode: %1$s</string>
  <string name="home_tap_to_start">Tap to start · %1$s</string>
  <string name="power_turn_on">Turn Sukut on</string>

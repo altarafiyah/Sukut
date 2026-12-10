@@ -18,6 +18,7 @@ class CleanerService : Service() {
         const val ACTION_ENABLE = "com.osama.cleanwave.action.ENABLE"
         const val ACTION_DISABLE = "com.osama.cleanwave.action.DISABLE"
         const val ACTION_CONFIGURE = "com.osama.cleanwave.action.CONFIGURE"
+        private const val ACTION_NEXT_MODE = "com.osama.cleanwave.action.NEXT_MODE"
         const val CHANNEL_ID = "cleanwave_processing"
         const val NOTIFICATION_ID = 1001
         /** Quick taps through the modes restart once, after the last tap. */
@@ -28,6 +29,7 @@ class CleanerService : Service() {
         @Volatile
         var isAlive: Boolean = false
             private set
+        internal var speakerProbe: GapProbe? = null // Main thread, only during the built-in sample.
         @Volatile internal var routeGeneration: Long = 0
             private set
     }
@@ -43,6 +45,7 @@ class CleanerService : Service() {
     private var lastProbeFailures = 0L
     private var lastUnderruns = 0L
     private val playbackAdvice = PlaybackAdvicePolicy()
+    private val alertGate = PlaybackAlertGate()
     private val packetPattern = Regex("\\bpackets=(\\d+)")
     private val counterPattern = Regex("(?:^|; )(?<name>fallback_events|recoveries|recovery_probe_failures|output_underruns)=(?<value>[0-9]+)")
     private var destroyed = false
@@ -51,9 +54,28 @@ class CleanerService : Service() {
     private var outputClass = -1
     /** Output underruns seen while playback progresses; a clean restart heals a starved route. */
     private val underrunPolls = java.util.ArrayDeque<Long>()
-    private var lastAutoRestart = 0L
+    private val repair = RouteRepair()
+    private var activeDevice = -1
+    private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+    private val disconnect = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(devices: Array<out android.media.AudioDeviceInfo>) {
+            // Some vendor tracks lose their routing callback when a headset disappears.
+            if (outputClass == 1 && devices.any { it.isSink && it.id == activeDevice } && !submixRoute)
+                settleRoute()
+        }
+    }
+    private fun settleRoute() {
+        repair.routeChanged(SystemClock.elapsedRealtime())
+        PlaybackAlerts.clearAdvice(this)
+        CleanerPrefs.setBufferingAdvice(this, false)
+        scheduleRestart(ROUTE_SETTLE_MS)
+    }
     private var routeStartedAt = 0L
     private var lastPackets = -1L
+    /** The worker runs the remote-submix fallback (no audio policy, e.g. Huawei Android 12).
+     *  There a rebuild leaves paused players stuck on the speaker, unfiltered, so the
+     *  automatic rebuilds below are skipped; the worker re-pins its own output instead. */
+    private var submixRoute = false
     /** One clean rebuild, applied after taps and route changes have settled. */
     private val restart = Runnable { restartNow() }
     private var switchingMode = false
@@ -69,6 +91,7 @@ class CleanerService : Service() {
         isAlive = true
         if (!CleanerPrefs.cancelledStart(this)) CleanerPrefs.setEnabled(this, true)
         CleanerPrefs.clearStartPending(this)
+        audio.registerAudioDeviceCallback(disconnect, handler)
         createChannel()
         startForeground(NOTIFICATION_ID, notification(uiString(R.string.notification_starting)))
     }
@@ -79,7 +102,15 @@ class CleanerService : Service() {
             return START_NOT_STICKY
         }
         if (stopRequested) return START_NOT_STICKY
-        if (intent?.action == ACTION_CONFIGURE) {
+        if (intent?.action == ACTION_CONFIGURE || intent?.action == ACTION_NEXT_MODE) {
+            if (intent.action == ACTION_NEXT_MODE) {
+                CleanerPrefs.setSourcePreset(this, AudioModes.nextFilter(CleanerPrefs.sourcePreset(this)).id)
+                ModeSwitchTileService.requestRefresh(this)
+                if (backend == null) {
+                    startBackend()
+                    return START_STICKY
+                }
+            }
             if (backend != null && (activeMode != CleanerPrefs.processingMode(this) ||
                     activeBuffering != CleanerPrefs.buffering(this) || activeEffects != CleanerPrefs.effectsCompatibility(this) ||
                     activeSource != CleanerPrefs.sourceApp(this))) {
@@ -135,16 +166,19 @@ class CleanerService : Service() {
                 val optionsChanged = CleanerPrefs.observeOutputRoute(this@CleanerService, deviceId, deviceType)
                 val kind = CleanerPrefs.outputClass(deviceType)
                 val moved = outputClass >= 0 && kind != outputClass
+                activeDevice = deviceId
                 outputClass = kind
                 // Bluetooth, speaker, wired: Android moves the playing track, but its queued
                 // reserve and size can be lost on the way and the sound can starve. Rebuild
                 // the route once, cleanly, after the new device has settled.
-                if (optionsChanged || moved) scheduleRestart(ROUTE_SETTLE_MS)
+                if ((optionsChanged || moved) && !submixRoute) settleRoute()
             }
 
             override fun onStarted(detail: String) {
                 if (destroyed || stopRequested || CleanerPrefs.cancelledStart(this@CleanerService)) return
                 switchingMode = false
+                PlaybackAlerts.recovered(this@CleanerService)
+                if (routeStarted) speakerProbe?.let { it.restarts++ }
                 routeGeneration++
                 routeStarted = true
                 routeStartedAt = SystemClock.elapsedRealtime(); underrunPolls.clear(); lastPackets = -1
@@ -167,7 +201,7 @@ class CleanerService : Service() {
                 // Sukut was filtering and lost its worker: come back on by itself once it returns.
                 if (routeStarted) CleanerPrefs.markResumeAfterWorker(this@CleanerService)
                 CleanerPrefs.setStatus(this@CleanerService, failureStatus, reason)
-                updateNotification(ErrorText.friendly(UiPrefs.wrapLocale(this@CleanerService), reason))
+                PlaybackAlerts.failed(this@CleanerService, routeStarted)
                 CleanerTileService.requestRefresh(this@CleanerService)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -178,7 +212,7 @@ class CleanerService : Service() {
             override fun onProgress(detail: String, metrics: String) {
                 if (destroyed || stopRequested || CleanerPrefs.cancelledStart(this@CleanerService)) return
                 CleanerPrefs.setStatus(this@CleanerService, "Active", detail)
-                if (metrics.isNotBlank()) recordRecovery(metrics)
+                if (metrics.isNotBlank()) { submixRoute = metrics.contains("route=submix_fallback"); recordRecovery(metrics) }
                 val bypassed = detail.startsWith("AI temporarily bypassed")
                 if (bypassed && !notifiedBypass) {
                     notifiedBypass = true
@@ -218,6 +252,8 @@ class CleanerService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        audio.unregisterAudioDeviceCallback(disconnect)
+        PlaybackAlerts.clearAdvice(this)
         handler.removeCallbacks(restart)
         backend?.stop()
         backend = null
@@ -238,6 +274,11 @@ class CleanerService : Service() {
     }
 
     private fun notification(text: String): Notification {
+        val nextMode = AudioModes.nextFilter(CleanerPrefs.sourcePreset(this))
+        val changeMode = PendingIntent.getService(
+            this, 3, Intent(this, CleanerService::class.java).setAction(ACTION_NEXT_MODE),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
         val open = PendingIntent.getActivity(
             this,
             1,
@@ -255,6 +296,8 @@ class CleanerService : Service() {
             .setContentTitle(uiString(R.string.app_name))
             .setContentText(modeNotification(text))
             .setContentIntent(open)
+            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, nextMode.icon),
+                uiString(nextMode.label), changeMode).build())
             .addAction(Notification.Action.Builder(null, uiString(R.string.turn_off), turnOff).build())
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -287,8 +330,17 @@ class CleanerService : Service() {
         if (fallbacks > lastFallbacks || recoveries > lastRecoveries || failures > lastProbeFailures)
             CleanerPrefs.recordRecovery(this, false)
         val packets = packetPattern.find(metrics)?.groupValues?.get(1)?.toLongOrNull()
-        if (packets != null) CleanerPrefs.setBufferingAdvice(this,
-            playbackAdvice.observe(now, packets, fallbacks, underruns))
+        if (packets != null && !stopRequested && !destroyed && !failed) {
+            speakerProbe?.record(underruns - lastUnderruns, fallbacks - lastFallbacks,
+                failures - lastProbeFailures, packets - lastPackets.coerceAtLeast(0))
+            // A prolonged pause can have one fallback and many failed recovery attempts.
+            // A dry output alone can be a routing glitch. Only sustained model trouble
+            // after the recovery window warrants suggesting a quality trade-off.
+            val trouble = playbackAdvice.observe(now, packets, fallbacks + failures, 0) &&
+                repair.canAdvise(now) && speakerProbe == null
+            CleanerPrefs.setBufferingAdvice(this, trouble)
+            if (alertGate.shouldAlert(now, trouble, CleanerPrefs.lowCpuMode(this))) PlaybackAlerts.gaps(this)
+        }
         healStarvedRoute(now, packets, underruns)
         lastUnderruns = underruns
         lastFallbacks = fallbacks; lastRecoveries = recoveries; lastProbeFailures = failures
@@ -296,18 +348,17 @@ class CleanerService : Service() {
 
     /**
      * Self-healing: if the output keeps running dry while audio is flowing (underruns in
-     * three health checks within 20 s, after the first seconds of a start), rebuild the
+     * two health checks within 12 s, after the first seconds of a start), rebuild the
      * route once. At most once a minute, so a phone that is simply too busy is not
      * restarted in a loop; the buffering advice still appears for that case.
      */
     private fun healStarvedRoute(now: Long, packets: Long?, underruns: Long) {
         val flowing = packets != null && lastPackets >= 0 && packets > lastPackets
         if (packets != null) lastPackets = packets
-        if (!flowing || switchingMode || now - routeStartedAt < 4_000) return
+        if (!flowing || switchingMode || submixRoute || now - routeStartedAt < 2_000) return
         if (underruns > lastUnderruns) underrunPolls.addLast(now)
-        while (underrunPolls.isNotEmpty() && now - underrunPolls.first() > 20_000) underrunPolls.removeFirst()
-        if (underrunPolls.size >= 3 && now - lastAutoRestart > 60_000) {
-            lastAutoRestart = now
+        while (underrunPolls.isNotEmpty() && now - underrunPolls.first() > 12_000) underrunPolls.removeFirst()
+        if (repair.tryRepair(now, underrunPolls.size)) {
             Log.i("CleanWaveAudio", "Output kept running dry; rebuilding the route once")
             scheduleRestart(0)
         }

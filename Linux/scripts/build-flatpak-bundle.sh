@@ -9,9 +9,9 @@ VERSION=${1:?usage: build-flatpak-bundle.sh VERSION}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DEPS=${SUKUT_DEPS_DIR:-$HOME/sukut-deps}
 RUNTIME=$(sed -n "s/^runtime-version: '\(.*\)'/\1/p" "$ROOT/Linux/flatpak/io.github.altarafiya.Sukut.yaml")
-WORK="$HOME/sukut-build/flatpak"
+WORK="${SUKUT_FLATPAK_WORK_DIR:-$HOME/sukut-build/flatpak}"
 OUT="$ROOT/Linux/dist/Sukut-$VERSION-Flatpak-x86_64.tar.xz"
-mkdir -p "$WORK"
+mkdir -p "$WORK" "$ROOT/Linux/dist"
 flatpak run --filesystem="$ROOT" --filesystem="$DEPS":ro --filesystem="$WORK" --env=CMAKE_POLICY_VERSION_MINIMUM=3.5 \
     --command=sh "org.gnome.Sdk//$RUNTIME" -eu -c '
 ROOT=$1 DEPS=$2 WORK=$3 VERSION=$4 OUT=$5 JOBS=$6

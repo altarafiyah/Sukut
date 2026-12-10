@@ -16,7 +16,11 @@ namespace {
 constexpr const char* kAppId = "io.github.altarafiya.Sukut";
 constexpr int kSizes[] = {16, 22, 24, 32, 48, 64, 128, 256, 512};
 
-std::filesystem::path ConfigFile() { return std::filesystem::path(g_get_user_config_dir()) / "sukut" / "app-icon"; }
+std::filesystem::path ConfigFile() {
+  if (const char* common = std::getenv("SNAP_USER_COMMON"); common && *common)
+    return std::filesystem::path(common) / ".config/sukut/app-icon";
+  return std::filesystem::path(g_get_user_config_dir()) / "sukut/app-icon";
+}
 std::filesystem::path UserIcons() { return std::filesystem::path(g_get_user_data_dir()) / "icons" / "hicolor"; }
 
 template <typename T> bool Known(const T& list, const std::string& id) {
@@ -30,8 +34,6 @@ void Hex(const char* hex, double& r, double& g, double& b) {
 }
 
 }  // namespace
-
-bool CanApply() { return !InSandbox(); }
 
 Choice Load() {
   Choice choice;
@@ -74,10 +76,18 @@ cairo_surface_t* Render(const Choice& choice, int size) {
 }
 
 bool Apply(const Choice& choice, std::string& error) {
-  if (!CanApply()) { error = "sandboxed"; return false; }
   std::error_code code;
-  std::filesystem::create_directories(ConfigFile().parent_path(), code);
-  { std::ofstream(ConfigFile()) << choice.mark << ' ' << choice.color << '\n'; }
+  const auto config = ConfigFile();
+  std::filesystem::create_directories(config.parent_path(), code);
+  if (code) { error = code.message(); return false; }
+  const std::string value = choice.mark + " " + choice.color + "\n";
+  GError* problem = nullptr;
+  if (!g_file_set_contents(config.c_str(), value.c_str(), value.size(), &problem)) {
+    error = problem->message;
+    g_error_free(problem);
+    return false;
+  }
+  if (InSandbox()) return true;
   const bool standard = choice == Choice{};
   for (const int size : kSizes) {
     const auto dir = UserIcons() / (std::to_string(size) + "x" + std::to_string(size)) / "apps";

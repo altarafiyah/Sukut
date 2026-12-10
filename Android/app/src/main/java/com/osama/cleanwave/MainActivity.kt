@@ -34,11 +34,14 @@ class MainActivity : Activity() {
     private lateinit var home: BounceScrollView
     private lateinit var hero: LinearLayout
     private lateinit var heroFill: GradientDrawable
+    /** The power card: its fill and a soft glow in the mode colour while Sukut is on. */
+    private var heroBackdrop: HeroBackdrop? = null
     private lateinit var power: PowerButton
     private lateinit var statusText: TextView
     private lateinit var statusDetail: TextView
     private lateinit var statusAction: TextView
     private lateinit var overloadTip: View
+    private lateinit var overloadDetail: android.widget.TextView
     private lateinit var bufferingAction: TextView
     private lateinit var bluetoothNotice: TextView
     private lateinit var modeTiles: ModeTiles
@@ -114,6 +117,7 @@ class MainActivity : Activity() {
     }
     override fun onPause() {
         resumed = false
+        heroBackdrop?.pause()
         CleanerPrefs.unregisterListener(this, preferencesListener)
         handler.removeCallbacks(expiry); handler.removeCallbacks(updateUi)
         handler.removeCallbacks(applyAppearance)
@@ -123,6 +127,7 @@ class MainActivity : Activity() {
         advancedDialog?.dismiss(); advancedDialog = null
         modeHelpDialog?.dismiss(); modeHelpDialog = null
         performanceDialog?.dismiss(); performanceDialog = null
+        heroBackdrop?.pause()
         handler.removeCallbacksAndMessages(null)
         WorkerConnection.removeListener(binderReceived); WorkerConnection.removeListener(binderDead)
         
@@ -166,7 +171,11 @@ class MainActivity : Activity() {
         } else {
             root.addView(hero); root.addView(ui.space(if (ui.short) 16 else 22)); root.addView(side)
         }
-        return ui.scroll(root).apply { id = R.id.home_scroll; tag = "home_screen" }
+        return ui.scroll(root).apply {
+            id = R.id.home_scroll; tag = "home_screen"
+            // A faint grid behind the page, softening near the bottom.
+            background = HomeGrid(ui.background, if (ui.dark) 0x10FFFFFF else 0x0D000000, ui.dp(28), maxOf(1f, ui.dp(1) * .6f))
+        }
     }
 
     private fun heroCard() {
@@ -184,6 +193,8 @@ class MainActivity : Activity() {
             setOnClickListener { ui.tap(this, strong = true); togglePower() }
         }
         hero.addView(power, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        heroBackdrop?.pause() // Home is rebuilt for a new theme or language: stop the old drift.
+        heroBackdrop = HeroBackdrop(heroFill, power, ui.dp(28).toFloat(), ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark), ui.motion).also { hero.background = it }
         statusText = centered(ui.text(R.string.off, 22f, true)).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -202,9 +213,11 @@ class MainActivity : Activity() {
         hero.addView(statusAction, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(14) })
         overloadTip = ui.notice(ui.palette.warningContainer).apply {
             addView(ui.text(R.string.overload_tip, 15f, true, ui.warning))
-            addView(ui.text(R.string.buffer_delay_warning, 13f, color = ui.warning).apply { setPadding(0, ui.dp(2), 0, ui.dp(10)) })
+            overloadDetail = ui.text(R.string.buffer_delay_warning, 13f, color = ui.warning).apply { setPadding(0, ui.dp(2), 0, ui.dp(10)) }
+            addView(overloadDetail)
             bufferingAction = ui.button(R.string.use_balanced, R.drawable.ic_buffer, MobileUi.Tone.WARNING) {
-                EnginePerformance.increaseBuffering(this@MainActivity); refresh()
+                if (!EnginePerformance.increaseBuffering(this@MainActivity)) CleanerPrefs.setLowCpuMode(this@MainActivity, true)
+                refresh()
             }.apply { tag = "increase_buffering"; background = ui.pressable(ui.cardColor, 14) }
             addView(bufferingAction)
         }
@@ -239,6 +252,14 @@ class MainActivity : Activity() {
         addView(advancedMixControl(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
     }
 
+    /** Optimized's bars on the power button: the Background slider, or the Advanced mix. */
+    private fun updateOptimizedBars(liveBackground: Int? = null) {
+        if (!::power.isInitialized) return
+        val advanced = CleanerPrefs.advancedMix(this)
+        if (advanced) power.setOptimizedMix(CleanerPrefs.advancedGain(this, 0), CleanerPrefs.advancedGain(this, 1), CleanerPrefs.advancedGain(this, 2), true)
+        else power.setOptimizedMix(0, CleanerPrefs.MUTE_DB, liveBackground ?: CleanerPrefs.optimizedBackground(this), false)
+    }
+
     private fun backgroundControl(): View {
         // Same icon and amber colour as the Background slider in Advanced mix.
         val backgroundColour = ModeStyle.buffer(1, ui.dark)
@@ -262,6 +283,8 @@ class MainActivity : Activity() {
                     override fun onStartTrackingTouch(bar: SeekBar?) { trackingBackground = true }
                     override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                         backgroundValue.text = db(progress - 20)
+                        // The power button's bars follow the slider while it moves.
+                        if (fromUser) updateOptimizedBars(progress - 20)
                         if (fromUser) bar?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         // Keyboard and accessibility steps are completed actions.
                         if (fromUser && !trackingBackground) CleanerPrefs.setOptimizedBackground(this@MainActivity, progress - 20)
@@ -401,8 +424,9 @@ class MainActivity : Activity() {
             else -> R.string.off
         }
         val color = when {
+            needsWorker -> ui.warning
             failed -> ui.errorColor
-            needsWorker || recovering || recent -> ui.warning
+            recovering || recent -> ui.warning
             else -> ui.primary
         }
         val statusLabel = getString(label)
@@ -425,14 +449,16 @@ class MainActivity : Activity() {
         }
         if (statusDetail.text.toString() != detailText.toString()) statusDetail.text = detailText
         statusDetail.visibility = if (detailText.isBlank()) View.GONE else View.VISIBLE
-        power.setModeColor(ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
+        updateOptimizedBars()
+        power.setMode(CleanerPrefs.sourcePreset(this), ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
         power.show(when {
-            needsWorker -> PowerButton.State.OFF
+            needsWorker -> PowerButton.State.ACTIVATION_NEEDED
             failed -> PowerButton.State.ATTENTION
             stopping || starting -> PowerButton.State.STARTING
             enabled -> PowerButton.State.ON
             else -> PowerButton.State.OFF
-        }, getString(if (enabled) R.string.power_turn_off else R.string.power_turn_on) + ", " + statusLabel)
+        }, if (needsWorker) getString(R.string.reactivate_now)
+        else getString(if (enabled) R.string.power_turn_off else R.string.power_turn_on) + ", " + statusLabel)
         power.isEnabled = !stopping
         // Keep the hero neutral; the power button carries the active state.
         val lit = enabled && !starting && !stopping
@@ -440,10 +466,14 @@ class MainActivity : Activity() {
             heroLit = lit
             heroFill.colors = intArrayOf(ui.cardColor, ui.cardColor)
         }
+        heroBackdrop?.setState(lit, ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
         statusAction.visibility = if (failed && !needsWorker) View.VISIBLE else View.GONE
         statusAction.setText(if (needsWorker) R.string.reactivate_now else R.string.retry_audio)
 
-        val value = EnginePerformance.bufferLabel(this); val explanation = EnginePerformance.effectsSummary(this)
+        val value = EnginePerformance.bufferLabel(this)
+        val lowCpu = CleanerPrefs.lowCpuMode(this)
+        val explanation = EnginePerformance.effectsSummary(this) +
+            if (lowCpu) " · " + getString(R.string.cpu_level, CleanerPrefs.cpuLevel(this)) else ""
         if (qualityValue.text.toString() != value) qualityValue.text = value
         val bufferMode = CleanerPrefs.buffering(this)
         val bufferColor = ModeStyle.buffer(bufferMode, ui.dark)
@@ -456,8 +486,15 @@ class MainActivity : Activity() {
         if (qualityDetail.text.toString() != explanation) qualityDetail.text = explanation
         qualityRow.contentDescription = getString(R.string.engine_performance) + ", " + value + ", " + explanation
         bluetoothNotice.visibility = if (enabled && CleanerPrefs.bluetoothOutput(this)) View.VISIBLE else View.GONE
-        overloadTip.visibility = if (enabled && CleanerPrefs.overloadTip(this) && CleanerPrefs.buffering(this) < 2) View.VISIBLE else View.GONE
-        bufferingAction.setText(if (CleanerPrefs.buffering(this) == 0) R.string.use_balanced else R.string.use_maximum)
+        val offerHelp = enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || !lowCpu)
+        overloadTip.visibility = if (offerHelp) View.VISIBLE else View.GONE
+        overloadDetail.setText(if (bufferMode == 3) R.string.low_cpu_detail else R.string.buffer_delay_warning)
+        bufferingAction.setText(when (bufferMode) {
+            0 -> R.string.use_balanced
+            1 -> R.string.use_high
+            2 -> R.string.use_maximum
+            else -> R.string.use_low_cpu
+        })
         bufferingAction.contentDescription = bufferingAction.text
 
         val advanced=CleanerPrefs.advancedMix(this)

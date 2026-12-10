@@ -36,6 +36,8 @@ class RoutedBackend final:public DesktopBackend {
   void Start()override{
     // The driver volume option is an advisory setup check, not a user checkbox
     // or a measured capability. Keep the legacy ABI setter for old callers.
+    if (source_->load() == 0 && InspectAudioEndpoint(preferences_.route.source_render_id).sukut_cable)
+      throw std::runtime_error("Choose a source app to test Sukut Virtual Cable. All system audio requires VB-CABLE in this beta.");
     if(lease_)throw std::runtime_error("bridge is already active");
     lease_=CreateMutexW(nullptr,FALSE,L"Local\\CleanWaveWindowsDesktop");
     if(!lease_ || GetLastError()==ERROR_ALREADY_EXISTS){if(lease_)CloseHandle(lease_);lease_=nullptr;throw std::runtime_error("close the CleanWave preview before starting Sukut");}
@@ -158,7 +160,7 @@ static int ReadSnapshot(void* handle,std::int64_t known_endpoints,char* output,i
       o<<",\"endpoints\":[";
       bool first=true;for(const auto& e:s.endpoints)if(e.state==1 && e.error.empty()){
         if(!first)o<<',';first=false;o<<"{\"id\":"<<Quote(e.id)<<",\"name\":"<<Quote(e.name)<<",\"flow\":"<<(e.flow==EndpointFlow::Render?1:0)<<",\"virtual\":"
-          <<(e.name.find(L"VB-Audio")!=std::wstring::npos)<<'}';}
+          <<IsVirtualCableEndpoint(e)<<",\"defaultMultimedia\":"<<e.default_multimedia<<",\"sukutCableAdapter\":"<<Quote(e.sukut_cable ? e.adapter_instance_id : L"")<<'}';}
       o<<']';
     }
     o<<'}';return Copy(o.str(),output,capacity);

@@ -17,6 +17,7 @@ internal object AudioModes {
     /** The three filtering choices shown on Home; Off is the power button. */
     val filtering = modes.filter { it.id != OFF }
     fun mode(id: Int) = modes.find { it.id == id } ?: modes[1]
+    fun nextFilter(id: Int): Mode = filtering[(filtering.indexOfFirst { it.id == id } + 1) % filtering.size]
     fun levels(context: Context, id: Int): CharSequence {
         val palette = UiPalette(context)
         val advanced = id == CleanerPrefs.SOURCE_OPTIMIZED && CleanerPrefs.advancedMix(context)

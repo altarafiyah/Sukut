@@ -1,6 +1,7 @@
 #include "host/Desktop.h"
 
 #include "audio/Sandbox.h"
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <unistd.h>
 
 #include <cstdlib>
@@ -15,6 +16,26 @@ namespace {
 
 constexpr const char* kAppId = "io.github.altarafiya.Sukut";
 guint32 g_last_notice = 0;  // main thread only
+
+const std::filesystem::path& NotificationIconPath() {
+  static const auto path = InstallPrefix() / "share/icons/hicolor/48x48/apps" / (std::string(kAppId) + ".png");
+  return path;
+}
+
+GVariant* NotificationIconData() {
+  // The desktop notification service runs outside the snap's icon theme.
+  static GVariant* const image = []() -> GVariant* {
+    g_autoptr(GdkPixbuf) icon = gdk_pixbuf_new_from_file(NotificationIconPath().c_str(), nullptr);
+    if (icon == nullptr) return nullptr;
+    GVariant* pixels = g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, gdk_pixbuf_read_pixels(icon),
+                                                 gdk_pixbuf_get_byte_length(icon), sizeof(guint8));
+    return g_variant_ref_sink(g_variant_new("(iiibii@ay)",
+        gdk_pixbuf_get_width(icon), gdk_pixbuf_get_height(icon), gdk_pixbuf_get_rowstride(icon),
+        gdk_pixbuf_get_has_alpha(icon), gdk_pixbuf_get_bits_per_sample(icon),
+        gdk_pixbuf_get_n_channels(icon), pixels));
+  }();
+  return image;
+}
 
 // In Flatpak the portal stands in for RealtimeKit (the sandbox has no system bus).
 bool PortalHighPriority(long thread_id, int nice) {
@@ -74,10 +95,13 @@ void Notify(GDBusConnection* session_bus, const std::string& title, const std::s
   GVariantBuilder hints;
   g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
   g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string(kAppId));
+  GVariant* image = NotificationIconData();
+  if (image != nullptr) g_variant_builder_add(&hints, "{sv}", "image-data", image);
+  g_autofree gchar* icon_uri = image != nullptr ? g_filename_to_uri(NotificationIconPath().c_str(), nullptr, nullptr) : nullptr;
   g_dbus_connection_call(
       session_bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
       "Notify",
-      g_variant_new("(susss@asa{sv}i)", "Sukut", g_last_notice, kAppId, title.c_str(), body.c_str(),
+      g_variant_new("(susss@asa{sv}i)", "Sukut", g_last_notice, icon_uri != nullptr ? icon_uri : kAppId, title.c_str(), body.c_str(),
                     g_variant_new_strv(nullptr, 0), &hints, -1),
       G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 5000, nullptr,
       [](GObject* source, GAsyncResult* result, gpointer) {

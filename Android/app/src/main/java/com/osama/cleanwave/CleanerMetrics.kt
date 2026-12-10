@@ -55,14 +55,15 @@ internal class CleanerMetrics(
     }
 
     /** Returns true when recurrent model state should be reset before the next AI run. */
-    @Synchronized fun add(ns: Long, backlog: Int, work: CleanerWork): Boolean {
-        packets++
+    @Synchronized fun add(ns: Long, backlog: Int, work: CleanerWork, hops: Int = 1): Boolean {
+        packets += hops
         if (work == CleanerWork.BYPASS) return false
         count++; total += ns; maximum = maxOf(maximum, ns)
         histogram?.let { it[(ns / 5_000_000).toInt().coerceIn(0, 400)]++ }
         if (!enforceBudget) return false
 
-        val overloaded = ns / 1e6 > budgetMs || (fallbackOnBacklog && backlog >= 2)
+        val windowMs = budgetMs * hops
+        val overloaded = ns / 1e6 > windowMs || (fallbackOnBacklog && backlog >= 2)
         if (work == CleanerWork.FALLBACK_FADE) return true
         if (work == CleanerWork.RECOVERY_PROBE) {
             if (overloaded) {
@@ -83,7 +84,7 @@ internal class CleanerMetrics(
         }
 
         missed = if (overloaded) missed + 1 else 0
-        debtMs = (debtMs + ns / 1e6 - budgetMs).coerceAtLeast(0.0)
+        debtMs = (debtMs + ns / 1e6 - windowMs).coerceAtLeast(0.0)
         if ((missed >= 2 && debtMs > overloadCreditMs) || (fallbackOnBacklog && backlog >= 2)) {
             enterFallback()
             return true
