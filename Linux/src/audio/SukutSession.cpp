@@ -39,6 +39,7 @@ bool SukutSession::Start(const SessionSettings& settings, std::string& error) {
     options.capture_frames = buffering.capture_ms * kRate / 1000;
     options.playback_frames = buffering.render_ms * kRate / 1000;
     options.prebuffer_frames = buffering.prefill_ms * kRate / 1000;
+    options.initial_level = settings.initial_level;
     if (!bridge_.Start(options, error)) return false;
 
     tap_ = {};

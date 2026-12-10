@@ -263,7 +263,16 @@ GtkWidget* SukutWindow::SidebarToggle(const char* name) {
 GtkWidget* SukutWindow::BuildSidebar() {
   GtkWidget* view = adw_toolbar_view_new();
   GtkWidget* header = adw_header_bar_new();
-  adw_header_bar_set_title_widget(ADW_HEADER_BAR(header), adw_window_title_new("سُكوت · Sukut", ""));
+  GtkWidget* title = adw_window_title_new("سُكوت · Sukut", "");
+  if (InSandbox()) {
+    GtkWidget* brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    sidebar_app_icon_ = gtk_image_new();
+    gtk_image_set_pixel_size(GTK_IMAGE(sidebar_app_icon_), 24);
+    gtk_box_append(GTK_BOX(brand), sidebar_app_icon_);
+    gtk_box_append(GTK_BOX(brand), title);
+    title = brand;
+  }
+  adw_header_bar_set_title_widget(ADW_HEADER_BAR(header), title);
   adw_header_bar_pack_start(ADW_HEADER_BAR(header), SidebarToggle(L("Hide sidebar", "إخفاء الشريط الجانبي")));
   adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
   GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -613,12 +622,54 @@ GtkWidget* SukutWindow::BuildSettings() {
   adw_preferences_group_add(ADW_PREFERENCES_GROUP(general), autostart_row_);
   gtk_widget_set_visible(autostart_row_, !InSandbox());  // writes to the autostart folder, outside the sandbox
 
+  const char* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (desktop != nullptr && (g_strrstr(desktop, "KDE") || g_strrstr(desktop, "Plasma"))) {
+    GtkWidget* kde = group(L("KDE Plasma 6 widget", "ودجة كيدي بلازما ٦"));
+    adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(kde),
+        L("Right-click the desktop or panel, enter Edit Mode, then choose Add Widgets. For Snap or Flatpak, "
+          "save the widget below and choose Get New Widgets → Install Widget From Local File. Add Sukut Toggle and use its Appearance settings to pick a desktop layout.",
+          "انقر بزر الفأرة الأيمن على سطح المكتب أو اللوحة، وادخل وضع التحرير، ثم اختر إضافة ودجات. "
+          "في Snap أو Flatpak، احفظ الودجة أدناه واختر الحصول على ودجات جديدة ← التثبيت من ملف محلي. أضف مفتاح سُكوت واختر تخطيط سطح المكتب من إعدادات المظهر."));
+    GtkWidget* save = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(save), L("Save Sukut Toggle widget", "حفظ ودجة مفتاح سُكوت"));
+    icon(save, "document-save-symbolic");
+    adw_action_row_add_suffix(ADW_ACTION_ROW(save), Icon("go-next-symbolic"));
+    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(save), TRUE);
+    Connect(save, "activated", +[](AdwActionRow* row, gpointer self) {
+      auto* s = static_cast<SukutWindow*>(self);
+      auto* dialog = gtk_file_dialog_new();
+      gtk_file_dialog_set_initial_name(dialog, "SukutToggle.plasmoid");
+      GtkRoot* root = gtk_widget_get_root(GTK_WIDGET(row));
+      gtk_file_dialog_save(dialog, GTK_WINDOW(root), nullptr, +[](GObject* dialog, GAsyncResult* result, gpointer data) {
+        auto* window = GTK_WIDGET(data);
+        GError* error = nullptr;
+        GFile* destination = gtk_file_dialog_save_finish(GTK_FILE_DIALOG(dialog), result, &error);
+        if (destination != nullptr) {
+          GFile* source = g_file_new_for_path((DataDir() / "kde/SukutToggle.plasmoid").c_str());
+          g_file_copy(source, destination, G_FILE_COPY_OVERWRITE, nullptr, nullptr, nullptr, &error);
+          g_object_unref(source);
+          g_object_unref(destination);
+        }
+        if (error != nullptr && !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
+          auto* overlay = ADW_TOAST_OVERLAY(window);
+          adw_toast_overlay_add_toast(overlay, adw_toast_new(error->message));
+        }
+        g_clear_error(&error);
+        g_object_unref(window);
+      }, g_object_ref(s->toasts_));
+      g_object_unref(dialog);
+    }, this);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(kde), save);
+  }
+
   // App icon: five marks on a rounded square of the chosen colour (window/AppIcon.h).
   GtkWidget* appearance = group(L("App icon", "أيقونة التطبيق"));
-  if (app_icon::CanApply()) {
-    adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(appearance),
-        L("Used in the menu, the taskbar and this window. The tray keeps the س icon.",
-          "تظهر في القائمة وشريط المهام وهذه النافذة. تبقى أيقونة س في منطقة الإشعارات."));
+  adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(appearance),
+      InSandbox() ? L("Used inside Sukut. Your desktop launcher uses the package icon. Save your choice to use it in a custom launcher.",
+                      "تظهر داخل سُكوت. يستخدم مُشغّل سطح المكتب أيقونة الحزمة. احفظ اختيارك لاستخدامه في مُشغّل مخصص.")
+                  : L("Used in the menu, the taskbar and this window. The tray keeps the س icon.",
+                      "تظهر في القائمة وشريط المهام وهذه النافذة. تبقى أيقونة س في منطقة الإشعارات."));
+  {
     GtkWidget* row = adw_preferences_row_new();
     gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), FALSE);
     gtk_widget_set_focusable(row, FALSE);  // the choices inside take focus
@@ -632,11 +683,15 @@ GtkWidget* SukutWindow::BuildSettings() {
     gtk_box_append(GTK_BOX(box), icon_colors_);
     gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(appearance), row);
-    RenderAppIcon();
-  } else {
-    adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(appearance),
-        L("In the Flatpak and Snap versions the desktop shows the standard icon; install the .deb to choose another.",
-          "في نسختي Flatpak وSnap يعرض سطح المكتب الأيقونة الافتراضية؛ ثبّت حزمة .deb لاختيار أيقونة أخرى."));
+  }
+  if (InSandbox()) {
+    GtkWidget* save = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(save), L("Save app icon", "حفظ أيقونة التطبيق"));
+    icon(save, "document-save-symbolic");
+    adw_action_row_add_suffix(ADW_ACTION_ROW(save), Icon("go-next-symbolic"));
+    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(save), TRUE);
+    Connect(save, "activated", +[](AdwActionRow*, gpointer self) { static_cast<SukutWindow*>(self)->ExportAppIcon(); }, this);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(appearance), save);
   }
 
   // Audio: amplification.
@@ -715,10 +770,10 @@ GtkWidget* SukutWindow::BuildSettings() {
   GtkWidget* about_group = group(L("About", "حول"));
   GtkWidget* about = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   AddClasses(about, {"card", "about-card"});
-  GtkWidget* logo = gtk_image_new_from_icon_name(kAppId);
-  gtk_image_set_pixel_size(GTK_IMAGE(logo), 64);
-  gtk_accessible_update_property(GTK_ACCESSIBLE(logo), GTK_ACCESSIBLE_PROPERTY_LABEL, "Sukut", -1);
-  gtk_box_append(GTK_BOX(about), logo);
+  about_app_icon_ = gtk_image_new();
+  gtk_image_set_pixel_size(GTK_IMAGE(about_app_icon_), 64);
+  gtk_accessible_update_property(GTK_ACCESSIBLE(about_app_icon_), GTK_ACCESSIBLE_PROPERTY_LABEL, "Sukut", -1);
+  gtk_box_append(GTK_BOX(about), about_app_icon_);
   auto centered = [](GtkWidget* label) { gtk_label_set_xalign(GTK_LABEL(label), 0.5); gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER); return label; };
   gtk_box_append(GTK_BOX(about), centered(Label("سُكوت · Sukut", "about-name", false)));
   GtkWidget* version = centered(Label(SUKUT_VERSION, "dim-label", false));
@@ -745,14 +800,13 @@ GtkWidget* SukutWindow::BuildSettings() {
   gtk_list_box_append(GTK_LIST_BOX(changes_list), changes);
   GtkWidget* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
   for (auto edge : {gtk_widget_set_margin_top, gtk_widget_set_margin_bottom, gtk_widget_set_margin_start, gtk_widget_set_margin_end}) edge(list, 12);
-  const char* items[4][2] = {
-      {"A GNOME window with a sidebar, Start and Stop, mode rows and an always-visible Playback card.",
-       "نافذة GNOME بشريط جانبي وزر تشغيل وإيقاف وصفوف للأوضاع وبطاقة تشغيل ظاهرة دائمًا."},
-      {"Audio through PipeWire, with no driver to install. Sukut follows the output you pick and gives your audio back on exit.",
-       "الصوت عبر PipeWire دون تثبيت أي برنامج تشغيل. يتبع سُكوت المخرج الذي تختاره ويعيد صوتك كما كان عند الخروج."},
-      {"A tray menu with the modes, buffering, output and source app. Closing the window keeps Sukut there.",
-       "قائمة في منطقة الإشعارات بالأوضاع والتخزين المؤقت والمخرج والتطبيق المصدر، ويبقى سُكوت فيها عند إغلاق النافذة."},
-      {"The same sealed audio engine as Windows and Android.", "محرك الصوت المحمي نفسه المستخدم في ويندوز وأندرويد."}};
+  const char* items[][2] = {
+      {"Snap includes Settings icons and a tray icon with contrast on light and dark panels.",
+       "تتضمّن نسخة Snap أيقونات الإعدادات وأيقونة إشعارات واضحة على اللوحات الفاتحة والداكنة."},
+      {"Choose an icon and background colour in Snap and Flatpak. Save your choice as a PNG.",
+       "اختر أيقونة ولون خلفية في Snap وFlatpak، واحفظ اختيارك كملف PNG."},
+      {"Resize the Plasma 6 widget to see filtering modes and audio amplification.",
+       "كبّر ودجة بلازما ٦ لإظهار أوضاع الترشيح وتضخيم الصوت."}};
   for (const auto& item : items) {
     GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget* bullet = gtk_label_new("•");
@@ -771,6 +825,7 @@ GtkWidget* SukutWindow::BuildSettings() {
   adw_expander_row_add_row(ADW_EXPANDER_ROW(changes), changes_row);
   gtk_box_append(GTK_BOX(about), changes_list);
   adw_preferences_group_add(ADW_PREFERENCES_GROUP(about_group), about);
+  RenderAppIcon();
   return settings_page_;
 }
 
@@ -1470,14 +1525,15 @@ void SukutWindow::CopyDiagnostics() {
 
 
 namespace {
-// A cairo image (premultiplied ARGB, native order) as a GdkTexture for GtkPicture.
-GdkTexture* Texture(cairo_surface_t* surface) {
+GdkTexture* IconTexture(const app_icon::Choice& choice, int size) {
+  auto* surface = app_icon::Render(choice, size);
   cairo_surface_flush(surface);
   const int w = cairo_image_surface_get_width(surface), h = cairo_image_surface_get_height(surface);
   const int stride = cairo_image_surface_get_stride(surface);
   GBytes* bytes = g_bytes_new(cairo_image_surface_get_data(surface), static_cast<gsize>(stride) * h);
   GdkTexture* texture = gdk_memory_texture_new(w, h, GDK_MEMORY_DEFAULT, bytes, stride);
   g_bytes_unref(bytes);
+  cairo_surface_destroy(surface);
   return texture;
 }
 }  // namespace
@@ -1485,6 +1541,13 @@ GdkTexture* Texture(cairo_surface_t* surface) {
 void SukutWindow::RenderAppIcon() {
   if (!icon_marks_) return;
   const app_icon::Choice current = app_icon::Load();
+  auto show_icon = [&current](GtkWidget* image, int size) {
+    GdkTexture* texture = IconTexture(current, size);
+    gtk_image_set_from_paintable(GTK_IMAGE(image), GDK_PAINTABLE(texture));
+    g_object_unref(texture);
+  };
+  show_icon(about_app_icon_, 64);
+  if (sidebar_app_icon_) show_icon(sidebar_app_icon_, 24);
   for (GtkWidget* box : {icon_marks_, icon_colors_})
     while (GtkWidget* child = gtk_widget_get_first_child(box)) gtk_box_remove(GTK_BOX(box), child);
   auto choose = [](GtkWidget* button, gpointer self) {
@@ -1494,8 +1557,9 @@ void SukutWindow::RenderAppIcon() {
     if (const char* color = static_cast<const char*>(g_object_get_data(G_OBJECT(button), "color"))) next.color = color;
     std::string error;
     if (!app_icon::Apply(next, error)) s->Toast(error);
-    else s->Toast(s->L("App icon changed. Some desktops show it after you sign in again.",
-                       "تغيّرت أيقونة التطبيق. تظهر في بعض أسطح المكتب بعد تسجيل الدخول مجددًا."));
+    else if (!InSandbox())
+      s->Toast(s->L("App icon changed. Some desktops show it after you sign in again.",
+                    "تغيّرت أيقونة التطبيق. تظهر في بعض أسطح المكتب بعد تسجيل الدخول مجددًا."));
     // Rebuild after the click has finished.
     g_idle_add_once(+[](gpointer data) { static_cast<SukutWindow*>(data)->RenderAppIcon(); }, s);
   };
@@ -1503,11 +1567,9 @@ void SukutWindow::RenderAppIcon() {
     GtkWidget* button = gtk_toggle_button_new();
     gtk_widget_add_css_class(button, "flat");
     gtk_widget_add_css_class(button, "icon-choice");
-    cairo_surface_t* image = app_icon::Render({mark.id, current.color}, 112);
-    GdkTexture* texture = Texture(image);
+    GdkTexture* texture = IconTexture({mark.id, current.color}, 112);
     GtkWidget* picture = gtk_picture_new_for_paintable(GDK_PAINTABLE(texture));
     g_object_unref(texture);
-    cairo_surface_destroy(image);
     gtk_widget_set_size_request(picture, 56, 56);
     gtk_picture_set_content_fit(GTK_PICTURE(picture), GTK_CONTENT_FIT_CONTAIN);
     gtk_button_set_child(GTK_BUTTON(button), picture);
@@ -1531,6 +1593,32 @@ void SukutWindow::RenderAppIcon() {
     g_signal_connect(button, "clicked", G_CALLBACK(+choose), this);
     gtk_box_append(GTK_BOX(icon_colors_), button);
   }
+}
+
+void SukutWindow::ExportAppIcon() {
+  auto* dialog = gtk_file_dialog_new();
+  gtk_file_dialog_set_initial_name(dialog, "Sukut.png");
+  auto* texture = IconTexture(app_icon::Load(), 512);
+  g_object_set_data_full(G_OBJECT(dialog), "sukut-icon", gdk_texture_save_to_png_bytes(texture),
+                         +[](gpointer bytes) { g_bytes_unref(static_cast<GBytes*>(bytes)); });
+  g_object_unref(texture);
+  gtk_file_dialog_save(dialog, GTK_WINDOW(window_), nullptr, +[](GObject* source, GAsyncResult* result, gpointer data) {
+    auto* overlay = ADW_TOAST_OVERLAY(data);
+    GError* error = nullptr;
+    GFile* file = gtk_file_dialog_save_finish(GTK_FILE_DIALOG(source), result, &error);
+    if (file) {
+      gsize length = 0;
+      auto* bytes = static_cast<GBytes*>(g_object_get_data(source, "sukut-icon"));
+      const char* contents = static_cast<const char*>(g_bytes_get_data(bytes, &length));
+      g_file_replace_contents(file, contents, length, nullptr, FALSE, G_FILE_CREATE_NONE, nullptr, nullptr, &error);
+      g_object_unref(file);
+    }
+    if (error && !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED))
+      adw_toast_overlay_add_toast(overlay, adw_toast_new(error->message));
+    g_clear_error(&error);
+    g_object_unref(overlay);
+  }, g_object_ref(toasts_));
+  g_object_unref(dialog);
 }
 
 }  // namespace sukut::window

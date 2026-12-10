@@ -20,11 +20,15 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 
 | Platform | Download | Needs |
 | --- | --- | --- |
-| Windows | [ZIP 0.5.9](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.9-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
-| Android | [APK 0.5.9](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.9-Android-arm64.apk) | Android 10+, ARM64 |
-| Linux | [Flatpak 0.5.7](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.7-Linux-x86_64.flatpak) · [.deb 0.5.7](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.7-Linux-amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
+| Windows | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
+| Android | [APK 0.5.10](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-Android-arm64.apk) | Android 10+, ARM64 |
+| Linux | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/sukut_0.5.14-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
-On Ubuntu, use Snap. The stable Snap Store version is 0.5.7.
+[Android speaker test and playback settings](docs/Android-playback.md)
+
+On Ubuntu, use Snap. The stable Snap Store version is 0.5.14.
+
+[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/SukutToggle-2.2.3.plasmoid)
 [All releases and checksums](https://github.com/altarafiyah/Sukut/releases).
 
 ## Audio modes
@@ -44,7 +48,7 @@ Choose English or Arabic, light or dark themes, and your app icon. Windows and L
 
 - **Windows:** Install from Microsoft Store, or extract the ZIP and open `Sukut.exe`. Install [VB-CABLE](https://vb-audio.com/Cable/), then follow the welcome guide. The ZIP is unsigned.
 - **Android:** Install from [Google Play](https://play.google.com/store/apps/details?id=com.altarafiyah.sukut), or install the APK. Follow the guide to activate through Wireless debugging (Android 11+) or USB from Sukut on Windows or Linux (Android 10+).
-- **Other Linux:** Download the Flatpak above, then run `flatpak install --user ./Sukut-0.5.7-Linux-x86_64.flatpak`. Open Sukut from your apps.
+- **Other Linux:** Download the Flatpak above, then run `flatpak install --user ./Sukut-0.5.14-x86_64.flatpak`. Open Sukut from your apps.
 - **Ubuntu:** Run `sudo snap install sukut`, then open Sukut. Follow any audio permission steps shown in the app. For other packages, see the [Linux guide](Linux/README.md#packages).
 
 The GitHub APK and Google Play app have different signatures. Uninstall one before switching to the other.

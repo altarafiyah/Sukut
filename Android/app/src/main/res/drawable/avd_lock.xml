@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strict tile: the shackle lifts open, drops shut, and the lock takes a small push-and-shake impact.
+     The lock sits 1 unit low so the lifted shackle stays inside the icon (top at about 0.2). -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <group android:name="lock" android:pivotX="12" android:pivotY="17" android:translateY="1">
+                <group android:name="shackle">
+                    <path android:pathData="M7,10V7a5,5 0,0 1,10 0v3" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+                        android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+                </group>
+                <path android:pathData="M6,10h12a1,1 0,0 1,1 1v9a1,1 0,0 1,-1 1H6a1,1 0,0 1,-1 -1v-9a1,1 0,0 1,1 -1 M12,14v3"
+                    android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="shackle"><aapt:attr name="android:animation">
+        <set android:ordering="sequentially">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-1.9" android:duration="200" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-1.9" android:valueTo="0" android:duration="150" android:startOffset="90" android:interpolator="@android:interpolator/accelerate_quad"/>
+        </set></aapt:attr></target>
+    <target android:name="lock"><aapt:attr name="android:animation">
+        <set android:ordering="together">
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="1" android:duration="440"/>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="0.86" android:duration="70" android:interpolator="@android:interpolator/decelerate_quad"/>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.86" android:valueTo="1" android:duration="260" android:interpolator="@android:interpolator/overshoot"/>
+            </set>
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="1" android:duration="440"/>
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="0.86" android:duration="70" android:interpolator="@android:interpolator/decelerate_quad"/>
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.86" android:valueTo="1" android:duration="260" android:interpolator="@android:interpolator/overshoot"/>
+            </set>
+            <set android:ordering="sequentially">
+                <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="0" android:duration="470"/>
+                <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="-7" android:duration="60"/>
+                <objectAnimator android:propertyName="rotation" android:valueFrom="-7" android:valueTo="6" android:duration="80"/>
+                <objectAnimator android:propertyName="rotation" android:valueFrom="6" android:valueTo="-3" android:duration="80"/>
+                <objectAnimator android:propertyName="rotation" android:valueFrom="-3" android:valueTo="0" android:duration="90"/>
+            </set>
+        </set></aapt:attr></target>
+</animated-vector>

@@ -36,6 +36,8 @@ public class BufferedAudioPipelineTest {
         public void setSourceMix(int voiceDb,int musicDb,int otherDb){}
         public void setAmplification(int db){} public void setSilentRecovery(boolean silent){}
         public void setBuffering(int profile){}
+        public void setLowCpuMode(boolean enabled){}
+        public void setCpuLevel(int level){}
         public void setScreenOff(boolean off){}
         public boolean isBypassed(){return false;} public boolean isStandby(){return false;} public String metrics(){return "fake";}
         public void close(){closed=true;}

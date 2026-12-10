@@ -1,43 +1,53 @@
 package com.osama.cleanwave
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputFilter
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.FrameLayout
+import android.widget.EditText
 
 /** One resumable guide. Never opens another guide in response to a worker event. */
 internal object WorkerGuide {
     const val PHONE = 0
     const val WINDOWS = 1
+    const val DEVELOPER = 0
+    const val PHONE_WIRELESS = 1
+    const val PHONE_PAIR = 2
+    val supportsPhoneActivation get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
     /** Computer route only: install Sukut on the computer. Runs first, before Developer options. */
     const val GET_APP = 4
     class Controller(
         private val activity: Activity, state: Bundle?, initial: Int = UiPrefs.activationMethod(activity), private val showProgress: Boolean = true,
-        private val pair: () -> Unit, private val cancelPair: () -> Unit, private val changed: () -> Unit
+        private val pair: () -> Unit, private val connect: (Int) -> Unit, private val cancelPair: () -> Unit,
+        private val changed: () -> Unit
     ) {
         private val ui = MobileUi(activity)
         val view = FrameLayout(activity)
         private lateinit var content:LinearLayout
-        var method = if(Build.VERSION.SDK_INT<30) WINDOWS else (state?.getInt("guide_method",initial)?:initial).coerceIn(PHONE,WINDOWS)
+        var method = if(!supportsPhoneActivation) WINDOWS else (state?.getInt("guide_method",initial)?:initial).coerceIn(PHONE,WINDOWS)
             private set
         var step = (state?.getInt("guide_step",-1)?:-1).coerceIn(-1,GET_APP)
             private set
         // Every page asks for something: the computer route starts by getting Sukut on the
         // computer and ends on Activate (connecting the cable is part of it); the phone route
         // explains the code beside the Pair button. Steps run in list order.
-        private val steps get() = if(method==PHONE) listOf(0,2,3) else listOf(GET_APP,0,1,3)
+        private val steps get() = if(method==PHONE) listOf(DEVELOPER,PHONE_WIRELESS,PHONE_PAIR) else listOf(GET_APP,0,1,3)
         val progressCount get()=steps.size+1 // Choosing a method belongs inside Activation too.
         val progressIndex get()=if(step<0)0 else steps.indexOf(step)+1
         private var snapshot=""
         val canNext get() = when {
             step<0 -> true
-            step==(if(method==WINDOWS)3 else 2) -> WorkerConnection.ready
+            method == PHONE && step == PHONE_WIRELESS -> WorkerConnection.ready || DeveloperOptionsControl.wirelessEnabled(activity)
+            step == steps.last() -> WorkerConnection.ready
             else -> true
         }
         val nextLabel get()=if(step==steps.last())R.string.guide_continue else R.string.next
@@ -61,7 +71,8 @@ internal object WorkerGuide {
                 step=when {
                     method==WINDOWS && developer && DeveloperOptionsControl.usbEnabled(activity) -> 3
                     method==WINDOWS && developer -> 1
-                    method==PHONE && developer -> 2
+                    method==PHONE && developer && DeveloperOptionsControl.wirelessEnabled(activity) -> PHONE_PAIR
+                    method==PHONE && developer -> PHONE_WIRELESS
                     else -> 0
                 }
                 render(direction=1);return false
@@ -69,7 +80,7 @@ internal object WorkerGuide {
             val at=steps.indexOf(step);step=steps.getOrElse(at+1){steps.last()};render(direction=1);return false
         }
         fun refresh() {
-            val now="${WorkerConnection.ready}:${WorkerConnection.debuggingTethered}:${DeveloperOptionsControl.available(activity)}:${DeveloperOptionsControl.developerEnabled(activity)}:${DeveloperOptionsControl.usbEnabled(activity)}:${DeveloperOptionsControl.wirelessEnabled(activity)}:${DeveloperOptionsControl.tileAdded(activity)}"
+            val now="${WorkerConnection.ready}:${WorkerConnection.debuggingTethered}:${DeveloperOptionsControl.available(activity)}:${DeveloperOptionsControl.developerEnabled(activity)}:${DeveloperOptionsControl.usbEnabled(activity)}:${DeveloperOptionsControl.wirelessEnabled(activity)}:${DeveloperOptionsControl.tileAdded(activity)}:${LocalActivationState.message}:${LocalActivationState.busy}"
             if(now!=snapshot) {snapshot=now;render()}
         }
         private fun body(id:Int) {content.addView(ui.text(id,15f,color=ui.secondary).apply {setPadding(0,ui.dp(8),0,ui.dp(18));setLineSpacing(ui.dp(2).toFloat(),1f)})}
@@ -105,18 +116,23 @@ internal object WorkerGuide {
         }
         private fun choice(value:Int,title:Int,detail:Int,icon:Int) {
             val selected=method==value
+            val recommended = value == (if (supportsPhoneActivation) PHONE else WINDOWS)
             content.addView(ui.card(18).apply {
                 tag=if(value==WINDOWS)"guide_choose_computer" else "guide_choose_phone"
                 background=ui.rounded(if(selected)ui.selectedColor else ui.cardColor,20).apply {setStroke(ui.dp(if(selected)2 else 1),if(selected)ui.accent else ui.dividerColor)}
                 isSelected=selected;isClickable=true;isFocusable=true
                 accessibilityDelegate=object:View.AccessibilityDelegate() {override fun onInitializeAccessibilityNodeInfo(host:View,info:AccessibilityNodeInfo) {super.onInitializeAccessibilityNodeInfo(host,info);info.className="android.widget.RadioButton";info.isCheckable=true;info.isChecked=selected}}
-                contentDescription=activity.getString(title)+". "+activity.getString(detail)
+                contentDescription = buildList {
+                    add(activity.getString(title))
+                    if (recommended) add(activity.getString(R.string.guide_recommended))
+                    add(activity.getString(detail))
+                }.joinToString(". ")
                 addView(LinearLayout(activity).apply {gravity=Gravity.CENTER_VERTICAL;addView(ui.icon(icon,if(selected)ui.accent else ui.secondary,26));addView(ui.text(title,19f,true),LinearLayout.LayoutParams(0,-2,1f).apply {marginStart=ui.dp(12)})})
-                if(value==WINDOWS)addView(ui.text(R.string.guide_recommended,12f,true,ui.accent).apply {setPadding(0,ui.dp(10),0,0)})
+                if(recommended)addView(ui.text(R.string.guide_recommended,12f,true,ui.accent).apply {setPadding(0,ui.dp(10),0,0)})
                 addView(ui.text(detail,14f,color=ui.secondary).apply {setPadding(0,ui.dp(8),0,0)})
                 ui.springPress(this)
-                setOnClickListener {if(value==PHONE && Build.VERSION.SDK_INT<30)return@setOnClickListener;ui.tap(this);cancelPair();method=value;UiPrefs.setActivationMethod(activity,value);render()}
-                if(value==PHONE && Build.VERSION.SDK_INT<30){isEnabled=false;alpha=.55f}
+                setOnClickListener {if(value==PHONE && !supportsPhoneActivation)return@setOnClickListener;ui.tap(this);cancelPair();method=value;UiPrefs.setActivationMethod(activity,value);render()}
+                if(value==PHONE && !supportsPhoneActivation){isEnabled=false;alpha=.55f}
             },LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(14)})
         }
         private fun render(notify:Boolean=true,direction:Int=0) {
@@ -125,8 +141,9 @@ internal object WorkerGuide {
             progress()
             if(step<0) {
                 title(R.string.guide_choose_title,R.drawable.ic_worker);body(R.string.guide_choose_intro)
-                choice(WINDOWS,R.string.guide_method_windows,R.string.guide_computer_benefit,R.drawable.ic_setup_pc)
-                choice(PHONE,R.string.guide_method_phone,if(Build.VERSION.SDK_INT>=30)R.string.guide_phone_benefit else R.string.guide_wireless_min_api,R.drawable.ic_phone)
+                if (supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_phone_benefit, R.drawable.ic_phone)
+                choice(WINDOWS, R.string.guide_method_windows, R.string.guide_computer_benefit, R.drawable.ic_setup_pc)
+                if (!supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_wireless_min_api, R.drawable.ic_phone)
             } else {
                 when {
                     step==0 -> {
@@ -171,7 +188,7 @@ internal object WorkerGuide {
                 background=ui.pressable(ui.cardColor,20);isClickable=true;isFocusable=true
                 contentDescription=activity.getString(R.string.guide_store_linux_title)+". "+activity.getString(R.string.guide_store_linux_detail)
                 setOnClickListener {ui.tap(this);AudioTools.website(activity,ReleaseLinks.SNAP_STORE)}
-                addView(android.widget.ImageView(activity).apply {setImageResource(R.drawable.ic_store_ubuntu);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(ui.dp(30),ui.dp(30)).apply {marginEnd=ui.dp(14)})
+                addView(android.widget.ImageView(activity).apply {setImageResource(R.drawable.ic_store_ubuntu);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(ui.dp(40),ui.dp(40)).apply {marginEnd=ui.dp(14)})
                 addView(LinearLayout(activity).apply {
                     orientation=LinearLayout.VERTICAL
                     addView(ui.text(R.string.guide_store_linux_title,16f))
@@ -189,8 +206,8 @@ internal object WorkerGuide {
                     title(R.string.guide_phone_ready_title,R.drawable.ic_worker)
                     statuses(0,1,2)
                     instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor)
+                    body(R.string.dev_turn_off_note)
                     if(DeveloperOptionsControl.available(activity) && DeveloperOptionsControl.developerEnabled(activity)) {
-                        body(R.string.dev_turn_off_note)
                         action(R.string.dev_turn_off,R.drawable.ic_developer_tile,tag="guide_developer_off"){DeveloperOptionsControl.changeFromGuide(activity,false);refresh()}
                     }
                 } else {
@@ -200,30 +217,74 @@ internal object WorkerGuide {
                     instruction(R.string.route_open_computer,R.string.route_open_computer_body,R.drawable.ic_setup_pc)
                     instruction(R.string.route_phone,R.string.route_phone_body,R.drawable.ic_phone,ui.warning)
                     instruction(R.string.route_activate,R.string.route_activate_body,R.drawable.ic_worker)
+                    body(R.string.dev_turn_off_note)
                 }
             }
         }}
         private fun phoneStep() {when(step) {
-            2 -> {
-                title(R.string.guide_pair_title,R.drawable.ic_setup_wireless);statuses(3,2)
-                if(!WorkerConnection.ready) {
-                    instruction(R.string.phone_wifi_title,R.string.phone_wifi_note,R.drawable.ic_setup_wireless,ui.warning)
-                    instruction(R.string.guide_code_title,R.string.guide_phone_1_body,R.drawable.ic_pair_key)
-                    picture(GuidePictures.Picture.NOTIFICATION)
-                    body(R.string.guide_phone_2_body)
-                    action(R.string.local_pair_button,R.drawable.ic_pair_key,true,"guide_pair_phone",pair)
+            PHONE_WIRELESS -> {
+                title(R.string.guide_wireless_title, R.drawable.ic_setup_wireless)
+                statuses(3)
+                if (!DeveloperOptionsControl.wirelessEnabled(activity)) {
+                    body(R.string.guide_wireless_body)
+                    action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless, true, "guide_open_wireless") {
+                        AudioTools.openWirelessDebugging(activity)
+                    }
                     picture(GuidePictures.Picture.WIRELESS)
-                    action(R.string.guide_watch_video,R.drawable.ic_tutorial_video){AudioTools.website(activity,ReleaseLinks.TUTORIAL_VIDEO)}
                 }
             }
-            3 -> {
-                title(if(WorkerConnection.ready)R.string.guide_phone_ready_title else R.string.status_activation_needed,R.drawable.ic_worker)
-                statuses(0,3,2)
-                if(WorkerConnection.ready)instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor) else body(R.string.worker_needed_detail)
-                instruction(R.string.ready_reconnect,R.string.ready_reconnect_body,R.drawable.ic_setup_wireless)
-                instruction(R.string.shortcut_optional_title,R.string.shortcut_optional_detail,R.drawable.ic_developer_tile,ui.warning)
-                if(DeveloperOptionsControl.available(activity) && Build.VERSION.SDK_INT>=33)action(R.string.dev_add_tile,R.drawable.ic_developer_tile) {DeveloperOptionsControl.requestTile(activity){refresh()}}
+            PHONE_PAIR -> {
+                if (WorkerConnection.ready) {
+                    title(R.string.guide_phone_ready_title, R.drawable.ic_worker)
+                    statuses(0,3,2)
+                    instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor)
+                    instruction(R.string.ready_reconnect,R.string.ready_reconnect_body,R.drawable.ic_setup_wireless)
+                    instruction(R.string.shortcut_optional_title,R.string.shortcut_optional_detail,R.drawable.ic_developer_tile,ui.warning)
+                    if (DeveloperOptionsControl.available(activity) && Build.VERSION.SDK_INT >= 33)
+                        action(R.string.dev_add_tile,R.drawable.ic_developer_tile) { DeveloperOptionsControl.requestTile(activity) { refresh() } }
+                } else {
+                    title(R.string.guide_pair_title, R.drawable.ic_pair_key)
+                    statuses(2)
+                    val result = LocalActivationState.message
+                    if (result != 0 && result != R.string.local_ready && result != R.string.local_cancelled) body(result)
+                    if (!LocalActivationState.busy) {
+                        body(R.string.guide_manual_pair_short)
+                        action(R.string.local_pair_button,R.drawable.ic_pair_key,true,"guide_pair_phone",pair)
+                        if (DeveloperOptionsControl.wirelessEnabled(activity)) {
+                            action(R.string.local_already_paired, R.drawable.ic_worker) { connect(0) }
+                            action(R.string.local_manual_port, R.drawable.ic_setup_wireless) { showPortEntry() }
+                        } else action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless) { AudioTools.openWirelessDebugging(activity) }
+                    } else action(R.string.cancel, R.drawable.ic_info) { cancelPair() }
+                    picture(GuidePictures.Picture.NOTIFICATION)
+                }
             }
         }}
+        private fun showPortEntry() {
+            val input = EditText(activity).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf(InputFilter.LengthFilter(5))
+                setHint(R.string.local_manual_port_hint)
+            }
+            val field = FrameLayout(activity).apply {
+                setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0)
+                addView(input, FrameLayout.LayoutParams(-1, -2))
+            }
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle(R.string.local_manual_port)
+                .setMessage(R.string.local_manual_port_help)
+                .setView(field)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.local_activate_button, null)
+                .show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val port = input.text.toString().toIntOrNull()
+                if (port == null || !AdbWire.validPort(port)) {
+                    input.error = activity.getString(R.string.local_manual_port_invalid)
+                } else {
+                    dialog.dismiss()
+                    connect(port)
+                }
+            }
+        }
     }
 }

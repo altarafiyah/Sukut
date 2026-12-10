@@ -14,6 +14,7 @@
 //   select MODE OUTPUT PID BUFFERING BG_DB   apply a mode (0 = Off) with that route and save it; from Off,
 //                                            the output follows a system choice made while Off (PrepareStart)
 //   amp DB                                   amplification, 0 to 12 dB
+//   background DB                            Optimized background, -20 to +10 dB
 //   settings KEY=VALUE...                    Language, Theme, CloseToTray, SetupCompleted, StartWithSystem,
 //                                            and while Off: PreferredMode, Output, SourcePid, Buffering,
 //                                            OptimizedBackgroundDb (saved for the next Start)
@@ -84,6 +85,8 @@ void FillDefaults(Options& o) {
                                                              : sukut::InstallPrefix() / "share/sukut/engine";
   }
   if (o.icon_theme_path.empty() && std::filesystem::exists(staged / "icons")) o.icon_theme_path = (staged / "icons").lexically_normal().string();
+  if (o.icon_theme_path.empty() && std::getenv("SNAP") != nullptr)
+    o.icon_theme_path = (sukut::InstallPrefix() / "share/icons").string();
   if (o.window_command.empty()) o.window_command = std::filesystem::exists(ExeDir() / "sukut") ? (ExeDir() / "sukut").string() : "sukut";
 }
 
@@ -523,7 +526,7 @@ std::string Host::ReadJson() {
     << "\",\"theme\":\"" << JsonEscape(s.theme) << "\",\"chosenOutput\":\"" << JsonEscape(s.output)
     << "\",\"sourcePid\":" << s.source_pid << ",\"preferredMode\":" << s.preferred_mode << ",\"buffering\":" << s.buffering
     << ",\"amplificationDb\":" << s.amplification_db << ",\"optimizedBackgroundDb\":" << s.optimized_background_db
-    << ",\"advancedOptimized\":" << Flag(s.optimized_mix.advanced)
+    << ",\"liveBackground\":true,\"advancedOptimized\":" << Flag(s.optimized_mix.advanced)
     << ",\"advancedVoiceDb\":" << s.optimized_mix.voice_db << ",\"advancedMusicDb\":" << s.optimized_mix.music_db
     << ",\"advancedBackgroundDb\":" << s.optimized_mix.background_db
     << ",\"setupCompleted\":" << Flag(s.setup_completed) << ",\"closeToTray\":" << Flag(s.close_to_tray)
@@ -583,6 +586,21 @@ std::string Host::Handle(const std::vector<std::string>& f) {
     const int db = std::clamp(static_cast<int>(number(1)), 0, 12);
     Change([db](HostSettings& s) { s.amplification_db = db; }, false);
     engine_.SetAmplification(db);
+    return ok("");
+  }
+  if (verb == "background") {
+    const EngineState current = engine_.State();
+    if (current.busy) return fail("Sukut is switching");
+    const int mode = current.mode > 0 ? current.mode : Settings().preferred_mode;
+    if (mode != 2) return fail("Background level is available in Optimized mode");
+    const int db = static_cast<int>(std::clamp(number(1), -20LL, 10LL));
+    Change([&](HostSettings& s) {
+      const bool advanced = s.optimized_mix.advanced;
+      if (advanced) s.optimized_mix.background_db = db;
+      else s.optimized_background_db = db;
+      engine_.SetOptimizedBackground(db, advanced);
+    }, false);
+    Later([this] { Refresh(); });
     return ok("");
   }
   if (verb == "settings") {

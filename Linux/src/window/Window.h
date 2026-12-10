@@ -92,6 +92,7 @@ class SukutWindow {
   void RenderApps();
   void RenderSettings();
   void RenderAppIcon();
+  void ExportAppIcon();
   void RenderSetup();
   void RenderBuffering(GtkWidget* group);
 
@@ -188,6 +189,8 @@ class SukutWindow {
   GtkWidget* autostart_row_ = nullptr;
   GtkWidget* icon_marks_ = nullptr;
   GtkWidget* icon_colors_ = nullptr;
+  GtkWidget* sidebar_app_icon_ = nullptr;
+  GtkWidget* about_app_icon_ = nullptr;
   GtkWidget* amp_scale_ = nullptr;
   GtkWidget* amp_value_ = nullptr;
   // Setup.

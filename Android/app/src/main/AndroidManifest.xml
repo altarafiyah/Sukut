@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Development permission: granted explicitly by authorised ADB, never by an app dialog. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -199,6 +200,7 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false" />
+        <activity android:name=".SpeakerTestActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" />
         <activity
             android:name=".TileStartActivity"
@@ -215,6 +217,7 @@
             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
         <service android:name=".LocalActivationService" android:exported="false" android:foregroundServiceType="shortService" />
 
+        <receiver android:name=".LowCpuReceiver" android:exported="false" />
         <service
             android:name=".CleanerService"
             android:exported="false"
@@ -224,7 +227,7 @@
                 android:value="Keeps a user-enabled system-wide output audio DSP effect active" />
         </service>
 
-        <!-- Music Filter / Strict switch: offered only in the Quick Settings editor. -->
+        <!-- Cycles through the three filters, independently of the power tile. -->
         <service
             android:name=".ModeSwitchTileService"
             android:exported="true"

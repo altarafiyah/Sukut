@@ -7,11 +7,11 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Sukut;
 
-// The app icon the user picks: one of five marks on a rounded square of one of six
+// The app icon the user picks: one of five marks on a rounded square of one of nine
 // colours. Same ids and order as tools/export-branding.py (which writes
 // Assets/AppIcons/<mark>-<color>.ico), Android's AppIcon.kt and Linux's AppIcon.h.
-// It changes this window and its taskbar button; the tray keeps the س icon, and the
-// Start menu shortcut and the EXE keep the default icon.
+// The choice applies to the window. Windows supplies the packaged shortcut icon,
+// and the tray owns its separate س status icon.
 internal static class AppIcons
 {
     internal record Mark(string Id, string English, string Arabic);
@@ -57,7 +57,7 @@ internal static class AppIcons
 
     internal static string CurrentIconPath() { var (mark, color) = Load(); return IconPath(mark, color); }
 
-    // The picker: five icon buttons in the current colour, then six colour buttons.
+    // The picker shows the five marks in the current colour, then the available colours.
     internal static void Render(StackPanel marks, StackPanel colors, bool arabic, Action<string, string> changed)
     {
         var (current, color) = Load();

@@ -104,6 +104,15 @@ void HostEngine::SetAmplification(int db) {
   });
 }
 
+void HostEngine::SetOptimizedBackground(int db, bool advanced) {
+  Post([this, db, advanced] {
+    if (advanced) applied_.optimized_mix.background_db = db;
+    else applied_.optimized_background_db = db;
+    if (session_ && applied_mode_ == 2)
+      session_->SetMode(applied_mode_, applied_.optimized_background_db, applied_.optimized_mix);
+  });
+}
+
 bool HostEngine::Apply(int mode, const HostSettings& settings, bool by_user, std::string& error) {
   if (by_user) { attempts_ = 0; restart_at_.reset(); healthy_since_.reset(); }
   Update([](EngineState& s) { s.busy = true; });
@@ -144,9 +153,15 @@ bool HostEngine::Apply(int mode, const HostSettings& settings, bool by_user, std
     Update([mode](EngineState& s) { s.mode = mode; s.state = 1; s.busy = false; s.attention.clear(); });
     return true;
   }
-  if (session_) { session_->Stop(); session_.reset(); }
-  auto session = std::make_unique<linux_audio::SukutSession>();
   linux_audio::SessionSettings start;
+  if (session_) {
+    start.initial_level = session_->Level();
+    session_->Stop();
+    session_.reset();
+  } else if (!by_user) {
+    start.initial_level = restart_level_;
+  }
+  auto session = std::make_unique<linux_audio::SukutSession>();
   start.engine_dir = engine_dir_;
   start.mode = mode;
   start.buffering = settings.buffering;
@@ -252,6 +267,7 @@ void HostEngine::Tick() {
       // Bounded automatic restart (1, 2, 4 s), then ask the user.
       const std::string failure = snapshot.pipeline.failure.empty() ? "audio stopped" : snapshot.pipeline.failure;
       restart_mode_ = applied_mode_;
+      restart_level_ = session_->Level();
       session_->Stop();
       session_.reset();
       healthy_since_.reset();

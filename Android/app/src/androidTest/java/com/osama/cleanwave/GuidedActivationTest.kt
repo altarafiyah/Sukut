@@ -47,9 +47,10 @@ class GuidedActivationTest {
         }
         ins.waitForIdleSync();SystemClock.sleep(250)
     }
-    private fun launch(type: Class<out Activity>, page: Int? = null): Activity {
+    private fun launch(type: Class<out Activity>, page: Int? = null, startStep: Int? = null): Activity {
         val intent = Intent(context, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (page != null) intent.putExtra("page", page)
+        if (startStep != null) intent.putExtra("guide_start_step", startStep)
         return ins.startActivitySync(intent).also { ins.waitForIdleSync(); SystemClock.sleep(350) }
     }
     private fun recreated(activity: Activity): Activity {
@@ -67,46 +68,55 @@ class GuidedActivationTest {
         val preferences = context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE)
         val originalLanguage = UiPrefs.language(context)
         val hadMethod = preferences.contains("activation_method")
+        val hadSetup = preferences.contains("sukut_setup_v1")
+        val originalSetup = UiPrefs.setupCompleted(context)
         val originalMethod = UiPrefs.activationMethod(context)
         try { block() }
         finally {
             UiPrefs.setLanguage(context, originalLanguage)
             if (hadMethod) UiPrefs.setActivationMethod(context, originalMethod)
             else preferences.edit().remove("activation_method").commit()
+            if (hadSetup) preferences.edit().putBoolean("sukut_setup_v1", originalSetup).commit()
+            else preferences.edit().remove("sukut_setup_v1").commit()
         }
     }
 
-    @Test fun firstRunShowsRecommendedComputerThenOnlyTheCurrentStep() = preservingPreferences {
+    @Test fun firstRunRecommendsTheSupportedActivationMethod() = preservingPreferences {
         assumeFalse("Use an inactive test installation", LocalActivationState.busy)
-        context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE).edit().remove("activation_method").commit()
+        val preferences = context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE)
+        preferences.edit().remove("activation_method").putBoolean("sukut_setup_v1", true).commit()
+        assertEquals(WorkerGuide.WINDOWS, UiPrefs.activationMethod(context))
+        preferences.edit().remove("sukut_setup_v1").commit()
         UiPrefs.setLanguage(context, "en")
-        var page: Activity? = launch(SetupActivity::class.java, 1)
+        val page = launch(SetupActivity::class.java, 1)
+        val supportsWireless = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
         try {
             ins.runOnMainSync {
-                assertTrue(byTag(page!!, "guide_choose_computer").isSelected)
-                assertFalse(byTag(page!!, "guide_choose_phone").isSelected)
-                assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_recommended)))
-                assertFalse(all(page!!).any { it.tag == "guide_step_counter" || it.tag == "guide_pair_phone" })
-                assertFalse(labels(page!!).contains(page!!.getString(R.string.guide_usb_title)))
+                val phoneCard = byTag(page, "guide_choose_phone")
+                val computerCard = byTag(page, "guide_choose_computer")
+                assertEquals(supportsWireless, phoneCard.isEnabled)
+                assertEquals(supportsWireless, phoneCard.isSelected)
+                assertEquals(!supportsWireless, computerCard.isSelected)
+                val recommended = page.getString(R.string.guide_recommended)
+                assertEquals(supportsWireless, phoneCard.contentDescription.contains(recommended))
+                assertEquals(!supportsWireless, computerCard.contentDescription.contains(recommended))
+                assertTrue(labels(page).contains(page.getString(R.string.guide_computer_benefit)))
+                assertFalse(all(page).any { it.tag == "guide_step_counter" || it.tag == "guide_pair_phone" })
+                assertFalse(labels(page).contains(page.getString(R.string.guide_usb_title)))
             }
-            click(page!!, R.string.next)
+            val developerOn = DeveloperOptionsControl.developerEnabled(page)
+            click(page, R.string.next)
             ins.runOnMainSync {
-                assertEquals(page!!.getString(R.string.setup_activation_progress,2,4,2,4), (byTag(page!!, "setup_step_counter") as TextView).text.toString())
-                assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_dev_title)))
-                assertTrue(all(page!!).any {it.tag=="activation_status_0"})
-                assertFalse(all(page!!).any {it.tag=="activation_status_2"})
-                assertFalse(labels(page!!).contains(page!!.getString(R.string.guide_usb_title)))
-            }
-            click(page!!, R.string.next)
-            page = recreated(page!!)
-            ins.runOnMainSync {
-                assertEquals(page!!.getString(R.string.setup_activation_progress,2,4,3,4), (byTag(page!!, "setup_step_counter") as TextView).text.toString())
-                assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_usb_title)))
-                assertTrue(all(page!!).any {it.tag=="activation_status_1"})
-                assertFalse(all(page!!).any {it.tag=="activation_status_0" || it.tag=="activation_status_2"})
-                assertFalse(all(page!!).any { it.tag == "guide_choose_computer" })
-                val footer = byTag(page!!, "setup_navigation")
-                assertFalse(views(byTag(page!!, "setup_pages")).contains(footer))
+                val expectedTitle = when {
+                    !supportsWireless -> R.string.guide_get_app_title
+                    developerOn && DeveloperOptionsControl.wirelessEnabled(page) -> R.string.guide_pair_title
+                    developerOn -> R.string.guide_wireless_title
+                    else -> R.string.guide_dev_title
+                }
+                assertTrue(labels(page).contains(page.getString(expectedTitle)))
+                assertFalse(all(page).any { it.tag == "guide_choose_computer" })
+                val footer = byTag(page, "setup_navigation")
+                assertFalse(views(byTag(page, "setup_pages")).contains(footer))
             }
         } finally { finish(page) }
     }
@@ -114,26 +124,58 @@ class GuidedActivationTest {
     @Test fun phoneSelectionAndBackSurviveRecreationWithoutStartingPairing() = preservingPreferences {
         assumeTrue(android.os.Build.VERSION.SDK_INT >= 30)
         assumeFalse("Use an inactive test installation", LocalActivationState.busy)
+        assumeFalse(WorkerConnection.ready)
         UiPrefs.setLanguage(context, "en"); UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
         var page: Activity? = launch(LocalActivationActivity::class.java)
         try {
-            ins.runOnMainSync { assertTrue(byTag(page!!, "guide_choose_computer").isSelected); byTag(page!!, "guide_choose_phone").performClick() }
+            ins.runOnMainSync {
+                assertTrue(byTag(page!!, "guide_choose_computer").isSelected)
+                val phoneCard = byTag(page!!, "guide_choose_phone")
+                assertTrue(phoneCard.contentDescription.contains(page!!.getString(R.string.guide_recommended)))
+                phoneCard.performClick()
+            }
+            val developerOn = DeveloperOptionsControl.developerEnabled(context)
+            val goesDirectlyToPair = developerOn && DeveloperOptionsControl.wirelessEnabled(context)
             click(page!!, R.string.next)
-            click(page!!, R.string.next)
+            if (!developerOn) click(page!!, R.string.next)
             page = recreated(page!!)
             ins.runOnMainSync {
-                assertEquals(page!!.getString(R.string.guide_progress, 3, 4), (byTag(page!!, "guide_step_counter") as TextView).text.toString())
-                // The code help sits beside the Pair button; showing it starts nothing.
-                assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_code_title)))
-                assertTrue(all(page!!).any { it.tag == "guide_pair_phone" })
+                assertEquals(page!!.getString(R.string.guide_progress, if (goesDirectlyToPair) 4 else 3, 4),
+                    (byTag(page!!, "guide_step_counter") as TextView).text.toString())
+                assertEquals(goesDirectlyToPair, all(page!!).any { it.tag == "guide_pair_phone" })
+                if (!goesDirectlyToPair) assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_wireless_title)))
                 assertFalse(LocalActivationState.busy)
             }
+            if (goesDirectlyToPair) click(page!!, R.string.back)
             click(page!!, R.string.back)
             ins.runOnMainSync { assertTrue(labels(page!!).contains(page!!.getString(R.string.guide_dev_title))) }
             click(page!!, R.string.back)
             ins.runOnMainSync {
                 assertTrue(byTag(page!!, "guide_choose_phone").isSelected)
                 assertEquals(page!!.getString(R.string.guide_progress,1,4),(byTag(page!!,"guide_step_counter") as TextView).text.toString())
+                assertFalse(LocalActivationState.busy)
+            }
+        } finally { finish(page) }
+    }
+
+    @Test fun pairingGuideOffersManualPairingOnly() = preservingPreferences {
+        assumeTrue(android.os.Build.VERSION.SDK_INT >= 30)
+        assumeFalse(WorkerConnection.ready)
+        assumeFalse(LocalActivationState.busy)
+        val page = launch(LocalActivationActivity::class.java)
+        try {
+            ins.runOnMainSync {
+                var pairCalls = 0
+                val saved = Bundle().apply {
+                    putInt("guide_method", WorkerGuide.PHONE)
+                    putInt("guide_step", WorkerGuide.PHONE_PAIR)
+                }
+                val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ },
+                    connect = {}, cancelPair = {}, changed = {})
+                val controls = views(guide.view)
+                assertTrue(controls.first { it.tag == "guide_pair_phone" }.performClick())
+                assertEquals(1, pairCalls)
+                assertFalse(controls.any { it.tag == "guide_pair_auto" || it.tag == "guide_pair_reader" })
                 assertFalse(LocalActivationState.busy)
             }
         } finally { finish(page) }
@@ -147,7 +189,7 @@ class GuidedActivationTest {
             ins.runOnMainSync {
                 var pairCalls = 0
                 val saved = Bundle().apply { putInt("guide_method", WorkerGuide.WINDOWS); putInt("guide_step", 3) }
-                val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ }, cancelPair = {}, changed = {})
+                val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ }, connect = {}, cancelPair = {}, changed = {})
                 assertFalse(guide.canNext)
                 assertFalse(guide.next())
                 assertEquals(3, guide.step)
@@ -160,17 +202,29 @@ class GuidedActivationTest {
     }
 
     @Test fun finalSummariesExplainStatusAndContainNoCleanupStep() = preservingPreferences {
+        assumeTrue(android.os.Build.VERSION.SDK_INT >= 30)
+        assumeFalse(WorkerConnection.ready)
         val page=launch(LocalActivationActivity::class.java)
+        val binder = Binder()
         try {ins.runOnMainSync {
-            for(method in listOf(WorkerGuide.PHONE)) {
-                val guide=WorkerGuide.Controller(page,Bundle().apply {putInt("guide_method",method);putInt("guide_step",3)},pair={},cancelPair={},changed={})
-                val all=views(guide.view)
-                assertEquals(3,all.count {it.tag in listOf("activation_status_0","activation_status_1","activation_status_2","activation_status_3")})
-                assertEquals(3,all.count {it.tag?.toString()?.startsWith("activation_status_detail_")==true})
-                assertFalse(all.filterIsInstance<TextView>().any {it.text.toString()==page.getString(R.string.guide_turn_off_title)})
-                assertTrue(guide.canNext)
-            }
-        }} finally {finish(page)}
+            val guide = WorkerGuide.Controller(page, Bundle().apply {
+                putInt("guide_method", WorkerGuide.PHONE)
+                putInt("guide_step", WorkerGuide.PHONE_PAIR)
+            }, pair = {}, connect = {}, cancelPair = {}, changed = {})
+            assertFalse(guide.canNext)
+            WorkerConnection.attach(Bundle().apply {
+                putBinder("worker", binder)
+                putInt("protocol", WorkerProtocol.VERSION)
+                putInt("version", BuildConfig.VERSION_CODE)
+                putInt("pid", 12345)
+            })
+            guide.refresh()
+            val all = views(guide.view)
+            assertEquals(WorkerGuide.PHONE_PAIR, guide.step)
+            assertEquals(3, all.count { it.tag?.toString()?.startsWith("activation_status_detail_") == true })
+            assertFalse(all.any { it.tag == "guide_pair_phone" })
+            assertTrue(guide.canNext)
+        }} finally {ins.runOnMainSync { WorkerConnection.clear(binder) }; finish(page)}
     }
 
     @Test fun desktopLaunchResumesTheOpenGuideWithoutResettingItsStep() = preservingPreferences {
@@ -262,6 +316,46 @@ class GuidedActivationTest {
         }} finally {finish(page);ins.runOnMainSync {LocalActivationState.update(0,false)}}
     }
 
+    @Test fun automaticFailureShowsRetryAndOpensTheRemainingWirelessStep() = preservingPreferences {
+        assumeFalse(WorkerConnection.ready)
+        assumeFalse(LocalActivationState.busy)
+        assumeTrue(DeveloperOptionsControl.wifiConnected(context))
+        assumeTrue(DeveloperOptionsControl.developerEnabled(context))
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE)
+        val originalMessage = LocalActivationState.message
+        val recovery = launch(ReactivationActivity::class.java)
+        val monitor = ins.addMonitor(LocalActivationActivity::class.java.name, null, false)
+        var guide: Activity? = null
+        try {
+            ins.runOnMainSync {
+                // Deliver a failed background attempt without changing the phone's pairing or settings.
+                LocalActivationState.update(R.string.local_searching, true)
+                LocalActivationState.update(R.string.local_activate_failed, false)
+                assertTrue(byTag(recovery, "recovery_auto_failed").isShown)
+                assertTrue(byTag(recovery, "recovery_retry").isEnabled)
+                assertTrue(labels(recovery).contains(recovery.getString(R.string.fail_worker_retry)))
+                assertTrue(labels(recovery).contains(recovery.getString(R.string.fail_worker_manual_hint)))
+                assertFalse(labels(recovery).contains(recovery.getString(R.string.phone_wifi_note)))
+                assertFalse(labels(recovery).contains(recovery.getString(R.string.worker_needed_detail)))
+                assertTrue(byTag(recovery, "recovery_manual").performClick())
+            }
+            guide = requireNotNull(ins.waitForMonitorWithTimeout(monitor, 4000))
+            ins.waitForIdleSync()
+            val page = guide
+            ins.runOnMainSync {
+                val tag = if (DeveloperOptionsControl.wirelessEnabled(context)) "guide_pair_phone" else "guide_open_wireless"
+                assertTrue(byTag(page, tag).isShown)
+                assertFalse(all(page).any { it.tag == "guide_choose_phone" })
+                assertFalse(LocalActivationState.busy)
+            }
+        } finally {
+            ins.removeMonitor(monitor)
+            finish(guide)
+            finish(recovery)
+            ins.runOnMainSync { LocalActivationState.update(originalMessage, false) }
+        }
+    }
+
     @Test fun liveWorkerReadyReplacesRecoveryHelpAndQuickActions() = preservingPreferences {
         assumeFalse(WorkerConnection.ready);assumeFalse(LocalActivationState.busy)
         UiPrefs.setActivationMethod(context,WorkerGuide.WINDOWS)
@@ -328,14 +422,13 @@ class GuidedActivationTest {
         assumeFalse(WorkerConnection.ready)
         for(language in listOf("en","ar")) {
             UiPrefs.setLanguage(context,language);UiPrefs.setActivationMethod(context,WorkerGuide.PHONE)
-            val page=launch(LocalActivationActivity::class.java);val binder=Binder()
+            val page=launch(LocalActivationActivity::class.java, startStep = WorkerGuide.PHONE_PAIR);val binder=Binder()
             fun capture(name:String) {
                 ins.waitForIdleSync();SystemClock.sleep(300)
                 val bitmap=requireNotNull(ins.uiAutomation.takeScreenshot())
                 File(context.getExternalFilesDir("guided-activation-qa"),"$language-$name.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
             }
             try {
-                click(page,R.string.next);click(page,R.string.next)
                 ins.runOnMainSync {
                     val photo=byTag(page,"guide_picture_notification")
                     assertTrue((photo.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin>=12*context.resources.displayMetrics.density)
@@ -343,7 +436,7 @@ class GuidedActivationTest {
                 capture("pair")
                 // Next waits for a real worker on the Pair page.
                 ins.runOnMainSync {WorkerConnection.attach(Bundle().apply {putBinder("worker",binder);putInt("protocol",WorkerProtocol.VERSION);putInt("version",BuildConfig.VERSION_CODE);putInt("pid",12345)})}
-                ins.waitForIdleSync();SystemClock.sleep(300);click(page,R.string.next);capture("phone-ready")
+                ins.waitForIdleSync();SystemClock.sleep(300);capture("phone-ready")
             } finally {ins.runOnMainSync {WorkerConnection.clear(binder)};finish(page)}
         }
     }

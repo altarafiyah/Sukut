@@ -13,6 +13,8 @@ interface AudioCleaner : AutoCloseable {
     fun setAmplification(db: Int) = Unit
     fun setSilentRecovery(silent: Boolean) = Unit
     fun setBuffering(profile: Int) = Unit
+    fun setLowCpuMode(enabled: Boolean) = Unit
+    fun setCpuLevel(level: Int) = setLowCpuMode(level > 0)
     fun setScreenOff(off: Boolean) = Unit
     fun isBypassed(): Boolean
     /** True while nothing is playing and the route may rest (no model work, track paused). */

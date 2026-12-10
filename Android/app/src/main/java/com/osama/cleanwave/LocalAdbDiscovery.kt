@@ -35,18 +35,23 @@ internal class LocalAdbDiscovery(context: Context, private val found: (Boolean, 
     private fun resolveNext() {
         if (closed || resolving || pending.isEmpty()) return
         val (pairing, info) = pending.removeFirst(); resolving = true
-        nsd.resolveService(info, object : NsdManager.ResolveListener {
+        val listener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, code: Int) { handler.post { resolving = false; resolveNext() } }
             override fun onServiceResolved(info: NsdServiceInfo) { handler.post {
                 resolving = false
                 if (!closed && AdbWire.validPort(info.port)) {
                     val host = info.host
-                    val local = host != null && (host.isLoopbackAddress || NetworkInterface.getNetworkInterfaces().toList().any { it.inetAddresses.toList().any { address -> address == host } })
+                    val local = host != null && (host.isLoopbackAddress ||
+                        runCatching { NetworkInterface.getByInetAddress(host) != null }.getOrDefault(false))
                     if (local) found(pairing, info.port)
                 }
                 resolveNext()
             } }
-        })
+        }
+        runCatching { nsd.resolveService(info, listener) }.onFailure {
+            resolving = false
+            resolveNext()
+        }
     }
     override fun close() {
         closed = true; pending.clear(); handler.removeCallbacksAndMessages(null)

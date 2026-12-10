@@ -1,6 +1,12 @@
 #include "window/PhoneTools.h"
 
+#if defined(__APPLE__)
+#include "window/Sha256.h"
+#else
 #include "audio/Sandbox.h"
+#include "window/Style.h"
+#include <glib.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -13,15 +19,12 @@
 #include <sstream>
 #include <thread>
 
-#include <glib.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
-#include "window/Style.h"
 
 extern char** environ;
 
@@ -51,12 +54,18 @@ std::string ReadText(const std::filesystem::path& path) {
 std::string Sha256(const std::filesystem::path& path) {
   std::ifstream in(path, std::ios::binary);
   if (!in) return "";
+#if defined(__APPLE__)
+  std::ostringstream contents;
+  contents << in.rdbuf();
+  return Sha256Hex(contents.str());
+#else
   GChecksum* checksum = g_checksum_new(G_CHECKSUM_SHA256);
   char buffer[65536];
   while (in.read(buffer, sizeof(buffer)) || in.gcount() > 0) g_checksum_update(checksum, reinterpret_cast<const guchar*>(buffer), in.gcount());
   std::string hex = g_checksum_get_string(checksum);
   g_checksum_free(checksum);
   return hex;
+#endif
 }
 
 // The value of one getprop line: "[key]: [value]".
@@ -77,6 +86,7 @@ bool Field(const std::string& state, const std::string& pattern) {
 
 }  // namespace
 
+#if !defined(__APPLE__)
 PhoneTools::PhoneTools() {
   const auto env = [](const char* name, const char* fallback) {
     const char* value = std::getenv(name);
@@ -88,13 +98,21 @@ PhoneTools::PhoneTools() {
   usb_helper_ = env("SUKUT_USB_HELPER", "/usr/libexec/sukut/sukut-usb-access");
   bundle_ = DataDir() / "android";
 }
+#endif
+
+PhoneTools::PhoneTools(std::filesystem::path bundle, std::string adb)
+    : adb_(std::move(adb)), bundle_(std::move(bundle)) {}
 
 bool PhoneTools::AdbAvailable() const {
   if (adb_.find('/') != std::string::npos) return access(adb_.c_str(), X_OK) == 0;
+#if defined(__APPLE__)
+  return false;  // the Mac app checks known SDK paths or an explicit selection
+#else
   gchar* found = g_find_program_in_path(adb_.c_str());
   const bool ok = found != nullptr;
   g_free(found);
   return ok;
+#endif
 }
 
 // Runs program with args and returns stdout and stderr together; status is the
@@ -102,7 +120,16 @@ bool PhoneTools::AdbAvailable() const {
 std::string PhoneTools::Exec(const std::string& program, const std::vector<std::string>& args, int seconds, int& status) {
   status = -1;
   int pipe_fds[2];
+#if defined(__APPLE__)
+  if (::pipe(pipe_fds) != 0) return "";
+  if (fcntl(pipe_fds[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(pipe_fds[1], F_SETFD, FD_CLOEXEC) < 0) {
+    ::close(pipe_fds[0]);
+    ::close(pipe_fds[1]);
+    return "";
+  }
+#else
   if (::pipe2(pipe_fds, O_CLOEXEC) != 0) return "";
+#endif
   posix_spawn_file_actions_t actions;
   posix_spawn_file_actions_init(&actions);
   posix_spawn_file_actions_adddup2(&actions, pipe_fds[1], STDOUT_FILENO);
@@ -198,8 +225,12 @@ std::optional<PhoneDevice> PhoneTools::Select(const std::vector<PhoneDevice>& de
 
 std::string PhoneTools::NotReady(const PhoneDevice& device) {
   if (device.state == "unauthorized") return "Allow USB debugging on the phone, then try again.";
+#if defined(__APPLE__)
+  if (device.state == "no permissions") return "Reconnect an unlocked phone and allow USB debugging.";
+#else
   if (device.state == "no permissions" && InSandbox()) return "USB access is closed to Sukut on this computer. On Android 11 or newer, open Sukut on the phone and activate it with Wireless debugging.";  // the sandbox can't install a USB rule
   if (device.state == "no permissions") return "Sukut can't access the phone yet. Choose Allow access.";
+#endif
   return "The phone is offline. Reconnect the USB cable.";
 }
 
@@ -260,7 +291,7 @@ SukutInstallation PhoneTools::Status(const PhoneDevice& device) {
   lines >> version >> code;
   if (!std::regex_match(version, std::regex(R"(^\d+\.\d+(?:\.\d+)?(?:-beta\.\d+)?$)")) || code.empty() ||
       !std::all_of(code.begin(), code.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); }) || std::stoll(code) <= 0)
-    throw PhoneError("Sukut APK version information is missing or invalid. Reinstall Sukut for Linux.");
+    throw PhoneError("Sukut APK version information is missing or invalid. Reinstall Sukut.");
   return {ParseVersionCode(installed), std::stoll(code), version};
 }
 
@@ -268,7 +299,7 @@ std::filesystem::path PhoneTools::Verified(const std::string& name, const std::s
   const auto file = bundle_ / name;
   const std::string expected = Lower(Trim(ReadText(bundle_ / (name + ".sha256"))));
   if (!std::filesystem::exists(file) || !std::regex_match(expected, std::regex("^[a-f0-9]{64}$")) || Sha256(file) != expected)
-    throw PhoneError(what + " verification failed. Reinstall Sukut for Linux.");
+    throw PhoneError(what + " verification failed. Reinstall Sukut.");
   return file;
 }
 
@@ -283,6 +314,17 @@ std::string PhoneTools::Install(const PhoneDevice& device, bool update) {
   if (Status(device).installed_code != status.bundled_code)
     throw PhoneError("Sukut APK installation did not report the expected version. Check the phone and retry.");
   return status.installed_code ? "Sukut updated. Your settings are kept." : "Sukut installed. Continue to open it on the phone.";
+}
+
+bool PhoneTools::OpenPlayStore(const PhoneDevice& device) {
+  EnsureAuthorized(device);
+  const std::string user = std::to_string(CurrentUser(device));
+  const auto path = RunOn(device, {"shell", "pm", "path", "--user", user, "com.android.vending"}, 15, true);
+  if (path.find("package:") == std::string::npos) return false;
+  const auto result = RunOn(device, {"shell", "am", "start", "--user", user, "-a", "android.intent.action.VIEW",
+      "-d", std::string("market://details?id=") + kPackage, "-p", "com.android.vending"});
+  if (Lower(result).find("error:") != std::string::npos) throw PhoneError(Trim(result));
+  return true;
 }
 
 std::string PhoneTools::Open(const PhoneDevice& device) {
@@ -364,6 +406,7 @@ std::string PhoneTools::Deactivate(const PhoneDevice& device) {
   return "Sukut audio worker deactivated. Activate it again before using Start.";
 }
 
+#if !defined(__APPLE__)
 std::string PhoneTools::AllowUsbAccess() {
   if (::access(usb_helper_.c_str(), X_OK) != 0) throw PhoneError("USB access can't be fixed from this build. Install Sukut for Linux.");
   int status = 0;
@@ -377,5 +420,7 @@ std::string PhoneTools::AllowUsbAccess() {
     return "USB access allowed. Unplug the phone and plug it in again. If it still isn't listed, sign out and sign in again.";
   return "USB access allowed. Unplug the phone and plug it in again.";
 }
+
+#endif
 
 }  // namespace sukut::window

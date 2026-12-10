@@ -17,5 +17,5 @@
  <string name="ready_start">Start on Home</string>
  <string name="ready_start_body">Choose your audio mode, then press the power button. You can unplug USB.</string>
  <string name="ready_reconnect">If activation is needed again</string>
- <string name="ready_reconnect_body">Enable Wireless debugging, then choose Activate Sukut. Pair again only if Android forgot the pairing.</string>
+ <string name="ready_reconnect_body">If you turn Developer options off, you can reactivate on this phone. Connect to Wi-Fi, turn Developer options and Wireless debugging back on, then tap Activate Sukut. Pair again if Android asks.</string>
 </resources>

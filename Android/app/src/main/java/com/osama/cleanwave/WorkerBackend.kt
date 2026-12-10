@@ -71,6 +71,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
     private val startTimeout = Runnable {
         if (!stopping) fail("Sukut model initialization timed out. Turn Off and retry.")
     }
+    private var fastChecks = 0
     private val health = object : Runnable {
         override fun run() {
             val api = remote ?: return
@@ -88,7 +89,8 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                         listener.onProgress(detail, metrics)
                         // Binder death and output-route changes have their own callbacks.
                         // This is a health watchdog, not an audio processing clock.
-                        handler.postDelayed(this, ControlPlanePolicy.healthInterval(SukutApplication.uiVisible))
+                        if (fastChecks > 0) fastChecks--
+                        handler.postDelayed(this, ControlPlanePolicy.healthInterval(SukutApplication.uiVisible || fastChecks > 0 || CleanerService.speakerProbe != null))
                     }.onFailure { fail("Audio route stopped: ${it.message ?: it.javaClass.simpleName}") }
                 }
             }
@@ -120,6 +122,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                     api.setProcessingMode(mode); api.setMusicReduction(reduction); api.setVoiceBoost(boost)
                     api.setSourceMix(voiceDb, musicDb, otherDb)
                     api.setPlaybackOptions(buffering, amplification, silent, effects, sourceUid)
+                    applyCpuLevel(api)
                     api.setOutputRouteListener(routeListener(request))
                     sentReduction = reduction; sentBoost = boost
                     sentVoiceDb = voiceDb; sentMusicDb = musicDb; sentOtherDb = otherDb
@@ -130,7 +133,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                 handler.post {
                     if (stopping || request != epoch) return@post
                     handler.removeCallbacks(startTimeout)
-                    result.onSuccess { listener.onStarted(it); handler.postDelayed(health, 1000) }
+                    result.onSuccess { fastChecks = 12; listener.onStarted(it); handler.postDelayed(health, 1000) }
                         .onFailure { fail(it.message ?: it.javaClass.simpleName) }
                 }
             }
@@ -186,6 +189,17 @@ class WorkerBackend(private val context: Context, private val listener: Listener
         }
     }
 
+    private fun applyCpuLevel(api: ICleanWaveService) {
+        val level = CleanerPrefs.activeCpuLevel(context)
+        try {
+            api.setCpuLevel(level)
+        } catch (error: android.os.RemoteException) {
+            // An earlier sideload of code 80 can leave a worker with only transaction 15.
+            if (error.message?.contains("unimplemented") != true) throw error
+            api.setLowCpuMode(level > 0)
+        }
+    }
+
     fun updateMusicReduction() {
         val api = remote ?: return
         if (stopping) return
@@ -203,6 +217,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
             if (stopping || request != configuration) return@execute
             runCatching {
                 api.setPlaybackOptions(buffering, amplification, silent, effects, sourceUid)
+                applyCpuLevel(api)
                 if (reduction != sentReduction) {
                     api.setMusicReduction(reduction); sentReduction = reduction
                 }
@@ -242,6 +257,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                 api.setProcessingMode(CleanerPrefs.processingMode(context))
                 api.setMusicReduction(reduction); api.setVoiceBoost(boost)
                 api.setSourceMix(voice, music, other)
+                applyCpuLevel(api)
                 api.setPlaybackOptions(CleanerPrefs.buffering(context), CleanerPrefs.amplification(context),
                     CleanerPrefs.silentRecovery(context), CleanerPrefs.effectsCompatibility(context), CleanerPrefs.sourceUid(context))
                 api.setOutputRouteListener(routeListener(request))
@@ -254,7 +270,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
             handler.post {
                 if (stopping || request != epoch) return@post
                 handler.removeCallbacks(startTimeout)
-                result.onSuccess { listener.onStarted(it); handler.postDelayed(health, 1000) }
+                result.onSuccess { fastChecks = 12; listener.onStarted(it); handler.postDelayed(health, 1000) }
                     .onFailure { fail("Could not restart audio: ${it.message}") }
             }
         }

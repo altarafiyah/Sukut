@@ -2,9 +2,9 @@
 <resources>
     <string name="guide_choose_title">كيف تريد تفعيل سُكوت؟</string>
     <string name="guide_choose_intro">اختر طريقة واحدة، وسنرشدك خطوة بخطوة.</string>
-    <string name="guide_recommended">موصى به · ويندوز أو لينكس</string>
-    <string name="guide_computer_benefit">فعّل سُكوت عبر USB باستخدام ويندوز أو لينكس، دون الحاجة إلى إقران لاسلكي.</string>
-    <string name="guide_phone_benefit">دون كمبيوتر. استخدم Wi-Fi وتصحيح الأخطاء اللاسلكي في أندرويد لإقران هذا الهاتف.</string>
+    <string name="guide_recommended">موصى به</string>
+    <string name="guide_computer_benefit">استخدم USB مع ويندوز أو لينكس. إذا أوقفت خيارات المطوّر، فستحتاج إلى الكمبيوتر لإعادة التفعيل.</string>
+    <string name="guide_phone_benefit">استخدم Wi-Fi وتصحيح الأخطاء اللاسلكي. يمكنك إعادة التفعيل على هذا الهاتف بعد تشغيل خيارات المطوّر مجددًا.</string>
     <string name="guide_progress">التفعيل · الخطوة %1$d من %2$d</string>
     <string name="guide_continue">متابعة</string>
     <string name="guide_dev_title">فعّل خيارات المطوّر</string>

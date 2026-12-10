@@ -17,5 +17,5 @@
  <string name="ready_start">شغّل من الرئيسية</string>
  <string name="ready_start_body">اختر وضع الصوت، ثم اضغط زر التشغيل. يمكنك فصل كابل USB.</string>
  <string name="ready_reconnect">عندما تحتاج إلى التفعيل مجددًا</string>
- <string name="ready_reconnect_body">فعّل تصحيح الأخطاء اللاسلكي، ثم اختر «تفعيل سُكوت». لا تُعد الإقران إلا إذا نسيه أندرويد.</string>
+ <string name="ready_reconnect_body">إذا أوقفت خيارات المطوّر، يمكنك إعادة التفعيل على هذا الهاتف. اتصل بشبكة Wi-Fi، وشغّل خيارات المطوّر وتصحيح الأخطاء اللاسلكي مجددًا، ثم اضغط «تفعيل سُكوت». أعد الإقران إذا طلب أندرويد ذلك.</string>
 </resources>

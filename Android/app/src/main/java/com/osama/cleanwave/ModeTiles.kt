@@ -21,7 +21,12 @@ internal class ModeTiles(
     private val onSelect: (Int) -> Unit,
 ) : LinearLayout(activity) {
     private val ui = MobileUi(activity)
-    private class Tile(val id: Int, val view: LinearLayout, val fill: GradientDrawable, val icon: ImageView, val label: TextView)
+    private class Tile(val id: Int, val view: LinearLayout, val fill: GradientDrawable, val icon: ImageView, val label: TextView) {
+        fun paint(fill: Int, stroke: Int, icon: Int, text: Int, strokeWidth: Int) {
+            this.fill.setColor(fill); this.fill.setStroke(strokeWidth, stroke)
+            this.icon.imageTintList = ColorStateList.valueOf(icon); label.setTextColor(text)
+        }
+    }
     private val tiles = mutableListOf<Tile>()
     private var selectedId = Int.MIN_VALUE
 
@@ -31,7 +36,7 @@ internal class ModeTiles(
         modes.forEachIndexed { index, mode ->
             val fill = ui.rounded(ui.cardColor, 18)
             val icon = ImageView(activity).apply {
-                setImageResource(mode.icon); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                setImageResource(animatedIcon(mode.id) ?: mode.icon); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             val label = ui.text(mode.label, 14f, true).apply {
                 minLines = 2; maxLines = 2; includeFontPadding = true
@@ -66,18 +71,36 @@ internal class ModeTiles(
         }
     }
 
+    private fun animatedIcon(id: Int): Int? = when (id) {
+        CleanerPrefs.SOURCE_MUSIC_FILTER -> R.drawable.avd_music_filter
+        CleanerPrefs.SOURCE_OPTIMIZED -> R.drawable.avd_sliders
+        CleanerPrefs.SOURCE_STRICT -> R.drawable.avd_lock
+        else -> null
+    }
+
     fun select(id: Int, available: Boolean = true) {
+        val previous = selectedId
         selectedId = id
+        val animate = previous != Int.MIN_VALUE && previous != id && ui.motion && isAttachedToWindow
         tiles.forEach { tile ->
             val on = tile.id == id
             tile.view.isSelected = on; tile.view.isEnabled = available; tile.view.alpha = if (available) 1f else .5f
-            val color = ui.accent
+            // Each mode in its own colour.
+            val color = ModeStyle.audio(tile.id, ui.dark)
             val surface = ThemeColors.mix(ui.cardColor, color, if (ui.dark) .18f else .09f)
-            tile.fill.setColor(if (on) surface else ui.cardColor)
-            tile.fill.setStroke(ui.dp(2), if (on) color else ui.cardColor)
             val ink = ThemeColors.readableAccent(color, if (on) surface else ui.cardColor, ui.dark)
-            tile.icon.imageTintList = ColorStateList.valueOf(if (on) ink else ui.secondary)
-            tile.label.setTextColor(if (on) ink else ui.primary)
+            val fill = if (on) surface else ui.cardColor
+            val stroke = if (on) color else ui.cardColor
+            val iconTint = if (on) ink else ui.secondary
+            val text = if (on) ink else ui.primary
+            tile.paint(fill, stroke, iconTint, text, ui.dp(2))
+            if (animate && on) {
+                // The border changes immediately. Only the selected mode's icon animates.
+                (tile.icon.drawable as? android.graphics.drawable.AnimatedVectorDrawable)?.let {
+                    it.stop()
+                    it.start()
+                }
+            }
         }
     }
 }

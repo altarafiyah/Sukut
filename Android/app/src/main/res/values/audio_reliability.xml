@@ -1,0 +1,35 @@
+<resources>
+    <string name="local_already_paired">Activate again</string>
+    <string name="local_manual_port">Enter connection port</string>
+    <string name="local_manual_port_hint">Connection port</string>
+    <string name="local_manual_port_help">For a phone you already paired. In Android’s Wireless debugging settings, find IP address &amp; port. Enter the digits after the last colon. Use the main screen, outside the pairing code window.</string>
+    <string name="local_manual_port_invalid">Enter a port from 1024 to 65535.</string>
+    <string name="local_manual_failed">Could not connect to that port. Check the current port on the main Wireless debugging screen, or pair this phone again.</string>
+    <string name="speaker_test">Speaker test</string>
+    <string name="speaker_test_activate_first">Activate Sukut to test the speaker.</string>
+    <string name="speaker_test_off">1 of 2 · Sukut Off</string>
+    <string name="speaker_test_on">2 of 2 · Sukut On</string>
+    <string name="speaker_test_heard">Can you hear the voice?</string>
+    <string name="speaker_test_yes">Yes, I can hear it</string>
+    <string name="speaker_test_no">No, I can’t hear it</string>
+    <string name="speaker_test_capturing">Checking audio…</string>
+    <string name="speaker_test_replay">Replay voice</string>
+    <string name="speaker_test_complete">Test complete</string>
+    <string name="speaker_test_share">Share test report</string>
+    <string name="speaker_test_retry">Run test again</string>
+    <string name="speaker_test_interrupted">Test interrupted</string>
+    <string name="speaker_test_start_failed">Sukut couldn’t turn on.</string>
+    <string name="speaker_test_stop_failed">Sukut couldn’t turn off.</string>
+    <string name="speaker_test_play_failed">The voice sample couldn’t play.</string>
+    <string name="quick_toggles">Quick Settings toggles</string>
+    <string name="quick_toggles_choose">Choose a toggle to add.</string>
+    <string name="quick_toggles_edit">Swipe down and use Edit to add Sukut’s toggles.</string>
+    <string name="quick_toggle_power">Add Sukut On / Off</string>
+    <string name="quick_toggle_mode">Add Sukut mode</string>
+    <string name="quick_toggle_developer">Add Developer mode</string>
+    <string name="quick_toggle_added">Toggle ready in Quick Settings.</string>
+    <string name="guide_wireless_title">Turn on Wireless debugging</string>
+    <string name="guide_wireless_body">Connect to Wi-Fi, open Wireless debugging, and turn it on. Then come back here.</string>
+    <string name="guide_open_wireless">Open Wireless debugging</string>
+    <string name="guide_manual_pair_short">Open Pair device with pairing code. Leave it open and enter the six digits through Sukut’s notification.</string>
+</resources>

@@ -11,9 +11,7 @@
    <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double><x:Double x:Key="RadioButtonsRowSpacing">8</x:Double>
   </Grid.Resources>
   <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <TitleBar x:Name="AppTitleBar" Title="سُكوت · Sukut" FontFamily="{StaticResource SukutTitleFontFamily}" Height="32" MinHeight="32">
-   <TitleBar.IconSource><ImageIconSource><ImageIconSource.ImageSource><BitmapImage UriSource="ms-appx:///Assets/Sukut.png" DecodePixelWidth="16"/></ImageIconSource.ImageSource></ImageIconSource></TitleBar.IconSource>
-  </TitleBar>
+  <TitleBar x:Name="AppTitleBar" Title="سُكوت · Sukut" FontFamily="{StaticResource SukutTitleFontFamily}" Height="32" MinHeight="32"/>
   <!-- Native NavigationView stays in place while deferred page content changes. -->
   <NavigationView x:Name="DesktopNavigation" Grid.Row="1" PaneDisplayMode="Left" IsPaneOpen="False" OpenPaneLength="176" CompactPaneLength="48" ExpandedModeThresholdWidth="1000" CompactModeThresholdWidth="620" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="True" IsTitleBarAutoPaddingEnabled="False" DisplayModeChanged="DesktopNavigation_DisplayModeChanged" SelectionChanged="DesktopNavigation_SelectionChanged" AutomationProperties.AutomationId="DesktopNavigation">
    <NavigationView.MenuItems><NavigationViewItem x:Name="DesktopHomeItem" Content="Audio" Tag="0" AutomationProperties.AutomationId="HomePage"><NavigationViewItem.Icon><FontIcon Glyph="&#xE767;"/></NavigationViewItem.Icon></NavigationViewItem><NavigationViewItem x:Name="HomePhoneButton" Content="Phone" Tag="3" AutomationProperties.AutomationId="HomePhoneButton"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8EA;"/></NavigationViewItem.Icon></NavigationViewItem></NavigationView.MenuItems>
@@ -219,7 +217,7 @@
                             </Border>
                             <StackPanel x:Name="SetupInstallInstructions" Spacing="8">
                                 <TextBlock Loaded="Typography_Loaded" x:Name="SetupInstallSteps" TextWrapping="Wrap" />
-                                <HyperlinkButton x:Name="SetupDownloadButton" NavigateUri="https://vb-audio.com/Cable/" HorizontalAlignment="Left" Padding="0" />
+                                <HyperlinkButton x:Name="SetupDownloadButton" Click="SetupCableInstall_Click" HorizontalAlignment="Left" Padding="0" />
                             </StackPanel>
                             <Button x:Name="SetupRefreshButton" Click="SetupRefresh_Click" HorizontalAlignment="Left" />
                         </StackPanel>

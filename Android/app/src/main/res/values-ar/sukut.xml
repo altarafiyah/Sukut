@@ -11,7 +11,7 @@
  <string name="mode_strict_detail">يكتم الموسيقى والخلفية ويبقي الكلام.</string>
  <string name="audio_issue">الصوت يحتاج إلى انتباه</string>
  <string name="recently_recovered">عاد الصوت إلى طبيعته</string>
- <string name="status_worker_help">اضغط زر التشغيل للاتصال والبدء. في المرة الأولى، يرشدك سُكوت لخطوات الإقران.</string>
+ <string name="status_worker_help">اضغط الزر أعلاه للبدء. سيرشدك سُكوت خلال خطوات الإقران.</string>
  <string name="recovery_silent">المعالجة تلحق بالصوت. يُكتم الصوت الأصلي مؤقتًا.</string>
  <string name="recovery_original">المعالجة تلحق بالصوت. قد تسمع الصوت الأصلي للحظة.</string>
  <string name="recovery_recent_detail">استؤنف الترشيح.</string>
@@ -26,7 +26,7 @@
  <string name="output_higher_quality_hint">يستخدم Dolby والمعادل ومعالجة البلوتوث. الأفضل للاسلكي. أبطأ قليلًا.</string>
  <string name="output_raw_quality_hint">مباشرة إلى السماعة. الأسرع. يتجاوز مؤثرات الهاتف.</string>
  <string name="buffering">التخزين المؤقت للصوت</string>
- <string name="buffer_lowest">الأقل</string>
+ <string name="buffer_lowest">منخفض</string>
  <string name="buffer_balanced">متوازن</string>
  <string name="buffer_maximum">الأكبر</string>
  <string name="amplification">تضخيم الصوت</string>
@@ -51,7 +51,7 @@
  <string name="next">التالي</string>
  <string name="finish_setup">ابدأ الاستخدام</string>
  <string name="developed_by">تطوير</string>
- <string name="sukut_changelog_latest">الإصدار 0.5.9\n• زر «وضع المطوّر»: لمسة تشغّل خيارات المطوّر والتصحيح اللاسلكي، ولمسة أخرى توقفها لتعمل تطبيقات البنوك.\n• التفعيل من الحاسوب يعرض حركة الشرارة على الهاتف أيضًا.\n• التبديل بين البلوتوث ومكبّر الصوت والسماعات السلكية يعيد تشغيل الصوت بسلاسة، ويتعافى سُكوت بنفسه إذا ظل الصوت يتقطّع.\n• تفعيل بلمسة واحدة، ورسالة واضحة عند غياب Wi-Fi، ولا تكرار للصوت في تسجيل الشاشة (0.5.8).</string>
+ <string name="sukut_changelog_latest">الإصدار 0.5.10\n• إذا استمر تقطّع الصوت، فعّل وضع المعالجة الخفيفة من «أداء المحرّك». قد تقلّ دقّة الفلترة قليلًا.</string>
  <string name="notification_mode">وضع الصوت: %1$s</string>
  <string name="home_tap_to_start">اضغط للتشغيل · %1$s</string>
  <string name="power_turn_on">تشغيل سُكوت</string>

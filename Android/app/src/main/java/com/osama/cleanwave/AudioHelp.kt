@@ -64,13 +64,14 @@ internal object AudioHelp {
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             tag = "performance_help_sections"
-            addView(section(activity, R.drawable.ic_headphones, R.string.phone_effects, ui.accent, listOf(R.string.help_effects_1, R.string.help_effects_2, R.string.help_effects_3)))
-            addView(section(activity, ModeStyle.bufferIcon(CleanerPrefs.buffering(activity)), R.string.buffering, ModeStyle.buffer(CleanerPrefs.buffering(activity), ui.dark), listOf(R.string.help_buffer_intro)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
-            listOf(R.string.buffer_lowest to R.string.help_buffer_lowest, R.string.buffer_balanced to R.string.help_buffer_balanced, R.string.buffer_maximum to R.string.help_buffer_maximum).forEachIndexed { index, text ->
-                addView(section(activity, ModeStyle.bufferIcon(index), text.first, ModeStyle.buffer(index, ui.dark), listOf(text.second)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+            fun topic(icon: Int, title: Int, vararg lines: Int) {
+                addView(section(activity, icon, title, ui.accent, lines.toList()),
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
             }
-            addView(section(activity, R.drawable.ic_delay, R.string.help_delay_title, ui.accent, listOf(R.string.help_delay_1, R.string.help_delay_2, R.string.help_delay_3)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
-            addView(section(activity, R.drawable.ic_info, R.string.help_good_to_know, ui.accent, listOf(R.string.help_same_filter)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+            topic(R.drawable.ic_buffer, R.string.buffering, R.string.reserve_help)
+            topic(R.drawable.ic_delay, R.string.help_delay_title, R.string.sync_help)
+            topic(R.drawable.ic_fast_output, R.string.low_cpu_mode, R.string.cpu_help, R.string.cpu_scale)
+            topic(R.drawable.ic_headphones, R.string.phone_effects, R.string.effects_help)
         }
         return sheet(activity, R.string.engine_performance, body)
     }

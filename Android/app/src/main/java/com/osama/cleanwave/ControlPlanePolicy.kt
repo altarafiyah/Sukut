@@ -14,6 +14,6 @@ internal object ControlPlanePolicy {
     private val homeKeys = tileKeys + setOf(
         "error", "recovery_until", "overload_tip", "optimized_background_db",
         "advanced_mix_enabled", "advanced_voice_db", "advanced_music_db", "advanced_background_db",
-        "buffering", "effects_compatibility", "engine_performance_custom", "bluetooth_output_key",
+        CleanerPrefs.LOW_CPU_MODE, CleanerPrefs.CPU_LEVEL, "buffering", "effects_compatibility", "engine_performance_custom", "bluetooth_output_key",
     )
 }

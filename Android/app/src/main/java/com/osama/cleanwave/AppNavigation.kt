@@ -52,8 +52,9 @@ internal object AppNavigation {
                 motion(if (rtl(activity)) R.anim.home_exit_rtl else R.anim.home_exit))
         }
     }
-    fun openActivation(activity: Activity, method: Int = UiPrefs.activationMethod(activity), action: String? = null, startStep: Int = -1) {
-        activity.startActivity(Intent(activity, LocalActivationActivity::class.java).putExtra("method", method).putExtra("activation_action", action).putExtra("guide_start_step",startStep).putExtra("return_to_setup",activity is SetupActivity))
+    fun openActivation(activity: Activity, method: Int = UiPrefs.activationMethod(activity), action: String? = null,
+                       startStep: Int = -1, returnToCaller: Boolean = activity is SetupActivity) {
+        activity.startActivity(Intent(activity, LocalActivationActivity::class.java).putExtra("method", method).putExtra("activation_action", action).putExtra("guide_start_step",startStep).putExtra("return_to_setup",returnToCaller))
         if (Build.VERSION.SDK_INT < 34) {
             @Suppress("DEPRECATION")
             activity.overridePendingTransition(motion(if (rtl(activity)) R.anim.settings_enter_rtl else R.anim.settings_enter),

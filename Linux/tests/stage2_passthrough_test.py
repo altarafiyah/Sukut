@@ -185,9 +185,9 @@ def main():
     sink_id = node_id("sukut_sink")
     run("wpctl", "set-volume", str(sink_id), "0.5")
     time.sleep(0.6)
+    half = record_through("test_speakers", "half.wav")
     stats_line = [l for l in session.lines if l.startswith("STATS")][-1]
     volume = float(re.search(r"volume=([0-9.e-]+)", stats_line).group(1))
-    half = record_through("test_speakers", "half.wav")
     # The recording holds one copy of the signal plus silence, so the energy
     # ratio is the applied gain. Pre-volume capture scales it once; post-volume
     # capture would scale it twice (volume squared).
@@ -199,7 +199,6 @@ def main():
     time.sleep(0.6)
     muted = record_through("test_speakers", "muted.wav")
     check("B_mute_follows_sink", max((abs(v) for v in muted), default=0) == 0, f"peak={max((abs(v) for v in muted), default=0)}")
-    run("wpctl", "set-mute", str(sink_id), "0")
 
     session.stop()
     stats = [l for l in session.lines if l.startswith("STATS")]
@@ -214,6 +213,26 @@ def main():
     check("C_no_underruns_or_overruns", underruns == 0 and overruns == 0, final)
     buffered_ms = (sum(fills) / len(fills) / 48.0) if fills else 0.0
     log(f"buffered_between_capture_and_playback_ms={buffered_ms:.1f} (prebuffer 1920 frames = 40 ms)")
+
+    # The previous virtual sink was muted. A fresh session uses unity on that
+    # sink and keeps the selected output's volume and mute entirely in place.
+    run("wpctl", "set-volume", str(speakers), "0.5", check=True)
+    run("wpctl", "set-mute", str(speakers), "1", check=True)
+    baseline = run("wpctl", "get-volume", str(speakers), check=True).stdout.strip()
+    fresh = Passthrough()
+    try:
+        check("F_fresh_session_started", fresh.wait_for("STARTED") is not None)
+        time.sleep(1)  # allow asynchronous session-manager settings to take effect
+        virtual = run("wpctl", "get-volume", str(node_id("sukut_sink")), check=True).stdout.strip()
+        real = run("wpctl", "get-volume", str(speakers), check=True).stdout.strip()
+        check("F_virtual_starts_at_unity", virtual == "Volume: 1.00", virtual)
+        check("F_physical_level_and_mute_unchanged", real == baseline == "Volume: 0.50 [MUTED]", real)
+    finally:
+        fresh.stop()
+        after = run("wpctl", "get-volume", str(speakers), check=True).stdout.strip()
+        check("F_physical_level_and_mute_preserved_after_stop", after == baseline, after)
+        run("wpctl", "set-volume", str(speakers), "1.0", check=True)
+        run("wpctl", "set-mute", str(speakers), "0", check=True)
 
     # D: killed while running.
     crashed = Passthrough()

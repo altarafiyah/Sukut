@@ -15,6 +15,7 @@ class LocalActivationService : Service() {
     private var session: LocalAdb? = null
     private var pairingPort = 0
     private var connectPort = 0
+    private var manualConnect = false
     private var code: String? = null
     private var paired = false
     private var working = false
@@ -36,27 +37,34 @@ class LocalActivationService : Service() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         if (intent?.action == CANCEL) { finish(R.string.local_cancelled); return START_NOT_STICKY }
-        val reply = intent?.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(CODE)?.toString()?.trim()
+        val reply = intent?.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(CODE)?.toString()
         val supplied = reply ?: intent?.getStringExtra(CODE)
         if (supplied != null) {
-            if (!AdbWire.validCode(supplied)) { update(R.string.local_bad_code); return START_NOT_STICKY }
-            code = supplied; preferPair = true
+            val entered = AdbWire.pairingCodeFromInput(supplied)
+            if (entered == null) { update(R.string.local_bad_code); return START_NOT_STICKY }
+            code = entered; preferPair = true
         }
-        if (intent?.action == PAIR) preferPair = true
-        if (intent?.action == ACTIVATE && !working) preferPair = false
+        when (intent?.action) {
+            PAIR -> preferPair = true
+            ACTIVATE -> if (!working) preferPair = false
+        }
         intent?.getIntExtra("pair_port", 0)?.takeIf(AdbWire::validPort)?.let { pairingPort = it }
-        intent?.getIntExtra("connect_port", 0)?.takeIf(AdbWire::validPort)?.let { connectPort = it }
+        if (intent?.action == ACTIVATE && !working) {
+            val port = intent.getIntExtra(CONNECT_PORT, 0)
+            manualConnect = AdbWire.validPort(port)
+            if (manualConnect) connectPort = port
+        }
         if (WorkerConnection.ready && !preferPair) { finish(R.string.local_ready); return START_NOT_STICKY }
         // No Wi-Fi means no Wireless debugging: stop at once with a clear reason.
         if (!DeveloperOptionsControl.wifiConnected(this)) { finish(R.string.local_no_wifi); return START_NOT_STICKY }
-        discover()
+        if (!manualConnect) discover()
         attempt(); return START_NOT_STICKY
     }
     private fun discover() {
         if (destroyed || discovery != null) return
         update(if (preferPair) R.string.local_pair_wait else R.string.local_searching)
         discovery = LocalAdbDiscovery(this) { pairing, port ->
-            if (pairing) pairingPort = port else connectPort = port
+            if (pairing) pairingPort = port else if (!manualConnect) connectPort = port
             attempt()
         }.also { it.start() }
     }
@@ -65,12 +73,13 @@ class LocalActivationService : Service() {
         val pairing = preferPair && !paired
         if (pairing && (pairingPort == 0 || code == null)) { update(R.string.local_pair_wait); return }
         if (!pairing && connectPort == 0) return
+        val port = if (pairing) pairingPort else connectPort
         working = true
         val entered = code; code = null
         update(if (pairing) R.string.local_pairing else R.string.local_activating)
         val client = LocalAdb(); session = client
         executor.execute {
-            val result = runCatching { if (pairing) client.pair(pairingPort, entered!!) else client.activate(this, connectPort) }
+            val result = runCatching { if (pairing) client.pair(port, entered!!) else client.activate(this, port) }
             client.close()
             main.post {
                 if (destroyed) return@post
@@ -84,11 +93,14 @@ class LocalActivationService : Service() {
                     android.util.Log.w("SukutLocalActivation", "${client.stage}: ${failure?.javaClass?.simpleName}/${failure?.cause?.javaClass?.simpleName}")
                     if (pairing) { code = null; update(R.string.local_pair_failed) }
                     else if(preferPair) { update(R.string.local_pair_wait); attempt() }
+                    else if (manualConnect) finish(failure(R.string.local_manual_failed))
                     else if(client.stage == "ADB connect" && failure is java.net.ConnectException && connectRetries < 2) {
                         // Android can replace its listening port while the old NSD
                         // record is still cached. Keep the paired identity, discard
                         // this session's ports and resolve afresh within its deadline.
-                        connectRetries++; connectPort=0; pairingPort=0
+                        connectRetries++
+                        if (connectPort != port) { attempt(); return@post }
+                        connectPort=0; pairingPort=0
                         discovery?.close(); discovery=null
                         update(R.string.local_searching)
                         main.postDelayed({ discover() },300)
@@ -122,7 +134,11 @@ class LocalActivationService : Service() {
         getSystemService(NotificationManager::class.java).notify(ID, notification(text))
         LocalActivationState.update(text, true, posted = true)
     }
-    private fun finish(text: Int) { LocalActivationState.update(text, false); stopSelf() }
+    private fun finish(text: Int) {
+        code = null
+        LocalActivationState.update(text, false)
+        stopSelf()
+    }
     /** Wi-Fi dropped during the attempt: that is the reason to show, not a generic failure. */
     private fun failure(text: Int) = if (DeveloperOptionsControl.wifiConnected(this)) text else R.string.local_no_wifi
     override fun onTimeout(startId: Int) { finish(failure(R.string.local_timeout)) }
@@ -140,6 +156,7 @@ class LocalActivationService : Service() {
         const val ACTIVATE = BuildConfig.APPLICATION_ID + ".LOCAL_ACTIVATE"
         const val CANCEL = BuildConfig.APPLICATION_ID + ".LOCAL_CANCEL"
         const val CODE = "pairing_code"
+        const val CONNECT_PORT = "connect_port"
         const val QUIET = "quiet"
         const val CHANNEL = "local_activation"
         private const val ID = 41

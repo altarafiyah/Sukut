@@ -24,9 +24,14 @@ class DefaultOutputChanges {
     if (!Pending()) return {};
     const auto find = [&](const auto& id) { return std::find_if(endpoints.begin(), endpoints.end(), [&](const auto& e) { return e.id == id; }); };
     const auto take = [&](std::string id) { pending_.clear(); arrivals_.clear(); return std::optional<std::string>(std::move(id)); };
-    const auto e = find(pending_);
-    if (e != endpoints.end() && e->flow == 1 && !e->is_virtual) return take(e->id);
-    if (e != endpoints.end() || ++reads_ >= 40) pending_.clear();
+    if (!pending_.empty()) {
+      const auto e = find(pending_);
+      if (e != endpoints.end() && e->flow == 1 && !e->is_virtual) return take(e->id);
+      // An explicit Windows choice can arrive before enumeration. An unrelated
+      // connection must not consume the request while that choice is pending.
+      if (e == endpoints.end() && ++reads_ < 40) return {};
+      pending_.clear();
+    }
     // Connection/state notifications are independent of our own default-route
     // writes. A Bluetooth connection during a command must not be discarded.
     // Capture/virtual endpoints arriving in the same burst cannot hide it.

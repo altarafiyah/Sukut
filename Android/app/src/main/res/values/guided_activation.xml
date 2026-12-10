@@ -2,9 +2,9 @@
 <resources>
     <string name="guide_choose_title">How would you like to activate?</string>
     <string name="guide_choose_intro">Choose one method. We will guide you one step at a time.</string>
-    <string name="guide_recommended">Recommended · Windows or Linux</string>
-    <string name="guide_computer_benefit">Activate with Windows or Linux using USB. No wireless pairing needed.</string>
-    <string name="guide_phone_benefit">No computer needed. Use Wi-Fi and Android’s Wireless debugging to pair this phone.</string>
+    <string name="guide_recommended">Recommended</string>
+    <string name="guide_computer_benefit">Use USB with Windows or Linux. If you turn Developer options off, you’ll need your computer to reactivate.</string>
+    <string name="guide_phone_benefit">Use Wi-Fi and Wireless debugging. You can reactivate on this phone after turning Developer options back on.</string>
     <string name="guide_progress">Activation · Step %1$d of %2$d</string>
     <string name="guide_continue">Continue</string>
     <string name="guide_dev_title">Enable Developer options</string>

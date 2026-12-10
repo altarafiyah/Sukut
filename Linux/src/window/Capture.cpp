@@ -9,6 +9,7 @@
 #include <set>
 #include <vector>
 
+#include "audio/Sandbox.h"
 #include "window/Style.h"
 #include "window/Widgets.h"
 #include "window/Window.h"
@@ -198,8 +199,15 @@ class Runner {
         window_->ShowPage(SukutWindow::Page::Settings);
         // The headless display lays out a long page slowly; Tab sorts by position, so wait for it.
         Later(1500, [this] {
-          Walk("settings", {"Language", "App theme", "Close to tray", "Start with system", "White and blue", "Black", "Audio amplification", "Sound settings",
-                            "Open guide", "Refresh devices", "Copy diagnostics", "What’s new"});
+          std::vector<const char*> settings{"Language", "App theme", "Close to tray", "White and blue", "Black",
+                                            "Audio amplification", "Open guide", "Refresh devices", "Copy diagnostics", "What’s new"};
+          if (InSandbox()) {
+            settings.push_back("Save app icon");
+          } else {
+            settings.push_back("Start with system");
+            settings.push_back("Sound settings");
+          }
+          Walk("settings", settings);
           window_->OpenHelp();
           Later(3000, [this] {
             // Tab from the dialog must reach its Done button.
@@ -247,7 +255,7 @@ class Runner {
     });
   }
 
-  void Walk(const std::string& page, std::initializer_list<const char*> required) {
+  void Walk(const std::string& page, const std::vector<const char*>& required) {
     if (g_getenv("SUKUT_FOCUS_DEBUG")) DumpFocusables(GTK_WIDGET(window_->Window()));
     const auto stops = FocusWalk(GTK_WIDGET(window_->Window()), window_->FocusStart());
     std::ofstream out(dir_ / ("keyboard-" + page + ".txt"));

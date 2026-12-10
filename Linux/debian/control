@@ -12,6 +12,7 @@ Build-Depends: debhelper-compat (= 13),
                libgtk-4-dev (>= 4.18),
                libadwaita-1-dev (>= 1.7),
                libglib2.0-dev,
+               libgdk-pixbuf-2.0-dev,
                python3
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
@@ -28,7 +29,7 @@ Depends: ${shlibs:Depends},
          adb,
          pkexec
 Recommends: rtkit
-Suggests: gnome-shell-extension-appindicator
+Suggests: gnome-shell-extension-appindicator, python3, plasma-workspace
 Description: removes music from your computer's audio
  Sukut filters what your computer plays and removes the music, while
  keeping speech and other sounds. Everything is processed locally.
@@ -36,4 +37,5 @@ Description: removes music from your computer's audio
  It offers three modes (Music Filter, Optimized and Strict), works on all
  system audio or one app through its own PipeWire output, rests while
  nothing is playing, and stays in the tray. It can also install and
- activate Sukut on an Android phone over USB.
+ activate Sukut on an Android phone over USB. The optional Plasma 6 widget
+ controls filtering from the desktop or panel.

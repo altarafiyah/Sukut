@@ -1,5 +1,7 @@
 #include "host/Tray.h"
 
+#include <cstdlib>
+
 #include <unistd.h>
 
 namespace sukut::host {
@@ -152,7 +154,10 @@ void Tray::OnRegistered(bool ok) {
 
 std::string Tray::IconName() const {
   // The tray keeps the س glyph: gold while filtering, symbolic (panel-coloured) when Off.
-  return state_.on ? std::string(kAppId) + "-tray-on" : std::string(kAppId) + "-tray-idle-symbolic";
+  if (state_.on) return std::string(kAppId) + "-tray-on";
+  // Some Snap indicator hosts force white symbolic icons, even on light panels.
+  // A dark Seen with a light outline stays legible on either panel.
+  return std::string(kAppId) + (std::getenv("SNAP") ? "-tray-contrast" : "-tray-idle-symbolic");
 }
 
 void Tray::Update(const State& state) {

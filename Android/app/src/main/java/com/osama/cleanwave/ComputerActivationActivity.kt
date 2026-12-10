@@ -44,16 +44,21 @@ class ComputerActivationActivity:Activity() {
         hint=ui.text(R.string.pc_auto_hint,13f,color=ui.secondary).apply {gravity=Gravity.CENTER;alpha=.8f;setPadding(0,ui.dp(4),0,0)}
         page.addView(title,LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(4)})
         page.addView(step,LinearLayout.LayoutParams(-1,-2));page.addView(hint,LinearLayout.LayoutParams(-1,-2))
+        page.addView(ui.text(R.string.dev_turn_off_note, 13f, color = ui.secondary).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
         cancel=ui.button(R.string.pc_auto_close,0,MobileUi.Tone.PLAIN){close()}.apply {tag="auto_cancel"}
         page.addView(cancel,LinearLayout.LayoutParams(-2,-2).apply {topMargin=ui.dp(28);gravity=Gravity.CENTER_HORIZONTAL})
         root.addView(page)
         setContentView(ui.scroll(root));AppNavigation.handleBack(this){close()}
         SukutTypography.apply(page)
         if(ui.motion)StartupMotion.hero(page)
+        if(state==null)SukutFeedback.sparks(this)
     }
     private fun update() {
         if(isFinishing || isDestroyed || closing || !WorkerConnection.ready)return
         closing=true;step.removeCallbacks(slow)
+        SukutFeedback.activated(this)
         spark.ready()
         title.setText(R.string.auto_ready);step.setText(R.string.pc_auto_ready_detail)
         title.setTextColor(ActivationStatus.readyColor(this,ui.background))

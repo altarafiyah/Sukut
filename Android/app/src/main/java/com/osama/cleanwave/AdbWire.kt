@@ -32,5 +32,15 @@ internal object AdbWire {
         output.write(data); output.flush()
     }
     fun validCode(code: String) = code.length == 6 && code.all { it in '0'..'9' }
+    fun pairingCodeFromInput(input: String): String? {
+        val text = input.trim()
+        if (text.length != 6) return null
+        return buildString(6) {
+            for (character in text) {
+                val digit = character.digitToIntOrNull() ?: return null
+                append('0' + digit)
+            }
+        }
+    }
     fun validPort(port: Int) = port in 1024..65535
 }

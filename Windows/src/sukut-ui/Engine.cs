@@ -77,6 +77,8 @@ public sealed class Endpoint
     public string Name { get => _name; set { _name = value; _glyph = ""; } }
     public int Flow { get; set; }
     public int Virtual { get; set; }
+    public int DefaultMultimedia { get; set; }
+    public string SukutCableAdapter { get; set; } = "";
 
     /// <summary>
     /// Maps Windows audio endpoint names to Fluent Segoe Icons.

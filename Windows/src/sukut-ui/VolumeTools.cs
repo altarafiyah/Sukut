@@ -13,6 +13,7 @@ public sealed partial class ShellView
     private void RenderVolumeTools()
     {
         if (SettingsPanel == null) return;
+        CablePanelButton.Visibility = UsingSukutCable ? Visibility.Collapsed : Visibility.Visible;
         CablePanelLabel.Text = "VB-CABLE";
         AutomationProperties.SetName(CablePanelButton, L("Open VB-CABLE control panel as administrator", "فتح لوحة تحكم VB-CABLE كمسؤول"));
         EffectsHelpHeader.Text = L("Headphone effects / Dolby", "مؤثرات السماعات / Dolby");

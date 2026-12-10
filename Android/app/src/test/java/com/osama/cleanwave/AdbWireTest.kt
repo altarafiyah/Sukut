@@ -32,4 +32,13 @@ class AdbWireTest {
         listOf(-1, 0, 22, 1023, 65536).forEach { assertFalse(AdbWire.validPort(it)) }
         assertTrue(AdbWire.validPort(1024)); assertTrue(AdbWire.validPort(65535))
     }
+
+    @Test fun pairingInputNormalizesLocalizedDigitsBeforeSending() {
+        assertEquals("012345", AdbWire.pairingCodeFromInput(" ٠١٢٣٤٥ "))
+        assertEquals("012345", AdbWire.pairingCodeFromInput("۰۱۲۳۴۵"))
+        assertEquals("012345", AdbWire.pairingCodeFromInput("012345"))
+        listOf("٠١ ٣٤٥", "٠١٢٣٤", "1234567", "12345a").forEach {
+            assertNull(AdbWire.pairingCodeFromInput(it))
+        }
+    }
 }

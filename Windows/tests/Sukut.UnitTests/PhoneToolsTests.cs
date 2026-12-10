@@ -3,6 +3,37 @@ using Xunit;
 namespace Sukut;
 public sealed class PhoneToolsTests
 {
+    [Theory]
+    [InlineData("AdbWinApi.dll")]
+    [InlineData("AdbWinUsbApi.dll")]
+    [InlineData("adb.exe")]
+    [InlineData(null)]
+    public void UsbToolsMustBeCompleteBeforeLaunch(string? missing)
+    {
+        string folder = Directory.CreateTempSubdirectory("sukut-usb-").FullName;
+        try
+        {
+            using var stream = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, true))
+                foreach (string name in new[] { "AdbWinApi.dll", "AdbWinUsbApi.dll", "adb.exe" })
+                {
+                    if (name == missing) continue;
+                    using var file = zip.CreateEntry("platform-tools/" + name).Open();
+                    file.WriteByte(42);
+                }
+            stream.Position = 0;
+            using var input = new System.IO.Compression.ZipArchive(stream);
+            if (missing == null) PhoneTools.ExtractTools(input, folder);
+            else Assert.Throws<IOException>(() => PhoneTools.ExtractTools(input, folder));
+            Assert.Equal(missing == null, PhoneTools.Complete(folder));
+        }
+        finally
+        {
+            foreach (var path in Directory.EnumerateFiles(folder)) File.Delete(path);
+            Directory.Delete(folder);
+        }
+    }
+
     [Fact]
     public async Task TransientOfflineStateIsRefreshedWithoutResettingAdb()
     {

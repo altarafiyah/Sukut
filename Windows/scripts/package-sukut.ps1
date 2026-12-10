@@ -1,4 +1,4 @@
-param([string]$AppDirectory='', [switch]$NoArchive)
+param([string]$AppDirectory='', [string]$DriverSetupDirectory='', [switch]$NoArchive)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $paths=Get-Content -LiteralPath (Join-Path $projectRoot 'local.build.json') -Raw | ConvertFrom-Json
@@ -35,10 +35,31 @@ foreach($asset in @('separator.tflite','window_576_q15.bin','window_960_q15.bin'
     Copy-Item -Force -LiteralPath (Join-Path (Join-Path $projectRoot 'assets\engine') $asset) -Destination (Join-Path (Join-Path $packageRoot 'assets\engine') $asset)
 }
 # App-local Microsoft CRT deployment for the native engine.
-$crtSource='C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT'
+$visualStudio=if($paths.visual_studio){$paths.visual_studio}else{'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools'}
+$crtSource=Get-ChildItem -LiteralPath (Join-Path $visualStudio 'VC\Redist\MSVC') -Directory |
+    Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+    Sort-Object { [version]$_.Name } -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64\Microsoft.VC143.CRT' } |
+    Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+    Select-Object -First 1
+if(-not $crtSource){throw 'The x64 Visual C++ redistribution files are missing from Visual Studio Build Tools.'}
 Get-ChildItem -LiteralPath $crtSource -Filter '*.dll' -File | ForEach-Object {Copy-Item -Force -LiteralPath $_.FullName -Destination $packageApp}
 foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.txt')){Copy-Item -Force -LiteralPath (Join-Path (Join-Path $projectRoot 'packaging') $guide) -Destination (Join-Path $packageRoot $guide)}
 Copy-Item -Force -LiteralPath (Join-Path $projectRoot 'CHANGELOG.md') -Destination (Join-Path $packageRoot 'CHANGELOG.md')
+if($DriverSetupDirectory){
+    $driverStage=(Resolve-Path -LiteralPath $DriverSetupDirectory).Path
+    $setupTarget=Join-Path $packageRoot 'driver'
+    New-Item -ItemType Directory -Force -Path $setupTarget | Out-Null
+    foreach($action in 'Install','Uninstall','Check'){
+        Copy-Item -Force -LiteralPath (Join-Path $driverStage "$action Sukut Cable.exe") -Destination $packageRoot
+    }
+    foreach($name in 'LICENSE','Sukut-Cable-VM-Test.cer','sukut-cable.inf','sukut-cable.cat','sukut-cable.sys','Sukut-Cable-Setup.ps1','SHA256SUMS.txt'){
+        Copy-Item -Force -LiteralPath (Join-Path $driverStage "driver/$name") -Destination $setupTarget
+    }
+}
+$runtimeConfig=Get-Content -LiteralPath (Join-Path $appSource 'SukutWindow.runtimeconfig.json') -Raw | ConvertFrom-Json
+$dotnetVersion=($runtimeConfig.runtimeOptions.includedFrameworks | Where-Object name -eq 'Microsoft.NETCore.App').version
+if(-not $dotnetVersion){throw 'Could not determine the self-contained .NET runtime version.'}
 $licenseDirectories=[ordered]@{
     'TensorFlow-Lite'=(Join-Path $paths.dependencies 'src\tensorflow-2.16.1')
     'KissFFT'=(Join-Path $paths.dependencies 'src\kissfft-131.1.0')
@@ -48,7 +69,7 @@ $licenseDirectories=[ordered]@{
     'Eigen'=(Join-Path $paths.dependency_sources 'eigen')
     'Gemmlowp'=(Join-Path $paths.dependency_sources 'gemmlowp')
     'Pthreadpool'=(Join-Path $paths.dependency_sources 'pthreadpool-source')
-    'NET-Runtime'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.netcore.app.runtime.win-x64\8.0.31')
+    'NET-Runtime'=(Join-Path $paths.dependencies ('nuget-sukut\microsoft.netcore.app.runtime.win-x64\'+$dotnetVersion))
     'WindowsAppSDK'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk\2.5.1')
     'WindowsAppSDK-WinUI'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk.winui\2.3.9')
     'WindowsAppSDK-Runtime'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk.runtime\2.5.1')
@@ -81,7 +102,7 @@ TensorFlow Lite 2.16.1 — Apache 2.0.
 https://github.com/tensorflow/tensorflow
 KissFFT, FXdiv, Abseil, RUY, Eigen, Gemmlowp and Pthreadpool — original
 component license/copyright texts are retained under licenses/.
-Microsoft Windows App SDK 2.5.1, .NET 8.0.31 and VC143 runtime files —
+Microsoft Windows App SDK 2.5.1, .NET $dotnetVersion and VC143 runtime files —
 original runtime components and applicable notices are retained.
 CommunityToolkit WinUI — MIT.
 IBM Plex Sans Arabic, Readex Pro and Handjet — SIL Open Font License 1.1.
@@ -106,9 +127,15 @@ shared driver installed. No installer test has installed or changed it here.
 No personal settings, endpoint IDs, routing journals, audio recordings,
 developer symbols or old application data are included in this package.
 '@
-$notices=$notices.Replace('$taskAndroidVersion',$taskAndroidVersion)
+$notices=$notices.Replace('$taskAndroidVersion',$taskAndroidVersion).Replace('$dotnetVersion',$dotnetVersion)
 Set-Content -LiteralPath (Join-Path $packageRoot 'THIRD_PARTY_NOTICES.txt') -Value $notices -Encoding UTF8
-$metadata=[ordered]@{name='Sukut';version=$taskVersion;revision=$taskVersion;channel=if($taskVersion.Contains('-beta.')){'beta'}else{'release'};platform='win-x64';packaged_at=(Get-Date -Format o);entrypoint='Sukut.exe';application='app/SukutWindow.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';validation='See VERIFICATION.json and docs/release-0.4/WINDOWS.md in the source workspace'}
+$metadata=[ordered]@{name='Sukut';version=$taskVersion;revision=$taskVersion;channel=if($taskVersion.Contains('-beta.')){'beta'}else{'release'};platform='win-x64';packaged_at=(Get-Date -Format o);entrypoint='Sukut.exe';application='app/SukutWindow.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';validation=('See docs/releases/release-'+$taskVersion+'/WINDOWS.md in the source workspace')}
+if($DriverSetupDirectory){
+    $metadata.external_driver='Sukut Virtual Cable 0.1.1 (test-signed)'
+    $metadata.driver_setup='Install Sukut Cable.exe'
+    $metadata.driver_remove='Uninstall Sukut Cable.exe'
+    $metadata.driver_check='Check Sukut Cable.exe'
+}
 $metadata | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $packageRoot 'sukut-package.json') -Encoding UTF8
 # Only the generated package directory is archived. Existing runtime settings,
 # docs/route.json, project sources, build evidence and caches are never inputs.
@@ -123,7 +150,13 @@ if(-not $NoArchive){
     [System.IO.File]::Move($stagedZip,$zipPath)
 }
 $record=[ordered]@{package_directory=$packageRoot;zip=$zipPath;created_at=(Get-Date -Format o);executed_or_checked=$false}
-$taskRecord=if($taskVersion.Contains('-beta.')){Join-Path (Split-Path -Parent $projectRoot) 'docs/beta-0.4'}else{Join-Path $projectRoot ('docs\redesign\release-'+$taskVersion)}
+$taskRecord=if($taskVersion -like '0.4*-beta.*'){
+    Join-Path (Split-Path -Parent $projectRoot) 'docs/beta-0.4'
+}elseif($taskVersion.Contains('-beta.')){
+    Join-Path (Split-Path -Parent $projectRoot) ('docs/releases/release-'+$taskVersion)
+}else{
+    Join-Path $projectRoot ('docs\redesign\release-'+$taskVersion)
+}
 New-Item -ItemType Directory -Force -Path $taskRecord | Out-Null
 $record | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskRecord 'package-created.json') -Encoding UTF8
 Write-Output ('Package: '+$zipPath)

@@ -1,3 +1,46 @@
+sukut (0.5.14-1) resolute; urgency=medium
+
+  * Restore the original Plasma status pill with just its left power button.
+
+ -- الطرفية <altarafiyah@gmail.com>  Fri, 11 Dec 2026 00:00:00 +0800
+
+sukut (0.5.13-1) resolute; urgency=medium
+
+  * Use one left-hand power control in the Plasma widget.
+  * Include the desktop notification icon fix.
+
+ -- الطرفية <altarafiyah@gmail.com>  Thu, 10 Dec 2026 00:00:00 +0800
+
+sukut (0.5.11-1) resolute; urgency=medium
+
+  * Restyle Sukut Toggle with automatic and fixed Plasma layouts.
+  * Adjust Optimized background sound directly from the full widget.
+
+ -- الطرفية <altarafiyah@gmail.com>  Tue, 08 Dec 2026 00:00:00 +0800
+
+sukut (0.5.10-1) resolute; urgency=medium
+
+  * Fix Snap tray contrast and include an indexed fallback for symbolic icons.
+  * Allow icon and colour selection in the Snap and Flatpak settings.
+  * Add resizing, mode buttons and amplification to the Plasma widget.
+
+ -- الطرفية <altarafiyah@gmail.com>  Tue, 08 Dec 2026 00:00:00 +0800
+
+sukut (0.5.9-1) resolute; urgency=medium
+
+  * Start the virtual volume at 100% of the current output level.
+  * Refresh the KDE Plasma widget and add setup and export in Settings.
+
+ -- الطرفية <altarafiyah@gmail.com>  Tue, 08 Dec 2026 00:00:00 +0800
+
+sukut (0.5.8-1) resolute; urgency=medium
+
+  * Add the Sukut Toggle widget for KDE Plasma 6.
+  * Use the saved audio mode and route from the desktop or panel.
+  * Preserve the system volume unless full volume is enabled in widget settings.
+
+ -- الطرفية <altarafiyah@gmail.com>  Thu, 03 Dec 2026 00:00:00 +0800
+
 sukut (0.5.7-1) resolute; urgency=medium
 
   * EasyEffects following the default output (apps -> EasyEffects -> Sukut):

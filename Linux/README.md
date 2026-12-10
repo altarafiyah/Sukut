@@ -1,9 +1,16 @@
-# Sukut for Linux
+## Linux 0.5.14 and Sukut Toggle 2.2.3
 
-The plan is in [PLAN.md](PLAN.md): Debian 13 first, with stages and owner gates.
+[Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7)
 
-Stable releases: **0.5.7** as Flatpak and `.deb`; **0.5.1** on the Snap Store.
-For Ubuntu, the Snap is recommended: it bundles its own libraries and avoids the older `.deb`’s PipeWire dependency issue ([#2](https://github.com/altarafiyah/Sukut/issues/2)).
+The status pill uses the original Plasma layout with its green power symbol, divider and On or Off text. Use the left button to toggle filtering. The right button is gone. Button-only and full-size layouts remain available. If you installed a user copy, upgrade it with the new archive. A Snap update alone cannot replace the user copy.
+
+From the folder containing the downloaded widget, run the following command for an existing installation.
+
+```sh
+kpackagetool6 --type Plasma/Applet --upgrade SukutToggle-2.2.3.plasmoid
+```
+
+للتشغيل والإيقاف اضغط على زر الطاقة الأيسر. حُذف الزر الأيمن وبقي التصميم الأصلي. إذا ثبّتّ الويدجت يدويًا، حدّثه باستخدام الملف الجديد.
 
 ## Packages
 
@@ -11,9 +18,9 @@ Three builds of the same Sukut. Pick one; they don't share settings.
 
 | Package | Version | Where | Works on |
 |---|---|---|---|
-| Snap | 0.5.1 (stable) | [Snap Store](https://snapcraft.io/sukut) | Ubuntu 24.04 and 26.04 (tested), other distributions with snapd |
-| Flatpak | 0.5.7 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
-| `.deb` | 0.5.7 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
+| Snap | 0.5.14 (stable) | [Snap Store](https://snapcraft.io/sukut) | Ubuntu 24.04 and 26.04 (tested), other distributions with snapd |
+| Flatpak | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
+| `.deb` | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
 
 All three need PipeWire and an x86-64 PC.
 
@@ -34,7 +41,7 @@ sudo snap connect sukut:pipewire && sudo snap connect sukut:audio-record && sudo
 **Flatpak**
 
 ```bash
-flatpak install --user ./Sukut-0.5.7-Linux-x86_64.flatpak
+flatpak install --user ./Sukut-0.5.14-x86_64.flatpak
 ```
 
 - The first time the Phone page needs it, Sukut downloads Google's adb and checks it.
@@ -47,7 +54,7 @@ flatpak install --user ./Sukut-0.5.7-Linux-x86_64.flatpak
 Open it with your software installer, or:
 
 ```bash
-sudo apt install ./Sukut-0.5.7-Linux-amd64.deb
+sudo apt install ./sukut_0.5.14-1_amd64.deb
 ```
 
 It brings `adb`, and **Allow access** on the Phone page sets up USB access to the phone.

@@ -54,6 +54,7 @@ class HostEngine {
   // The same without waiting; `done` runs on the worker.
   void SelectAsync(int mode, HostSettings settings, std::function<void(bool, std::string)> done = {});
   void SetAmplification(int db);
+  void SetOptimizedBackground(int db, bool advanced);
   [[nodiscard]] EngineState State() const;
 
   // Called about once a second by the host. Queues a health check and returns
@@ -78,6 +79,7 @@ class HostEngine {
   HostSettings applied_;     // the settings the session runs with
   int applied_mode_ = 0;
   int restart_mode_ = 0;     // the mode a scheduled restart brings back
+  linux_audio::SinkLevel restart_level_;
   int attempts_ = 0;
   std::optional<std::chrono::steady_clock::time_point> restart_at_, healthy_since_;
 

@@ -73,6 +73,15 @@ int main() {
     changes.ObserveArrival("headphones", "cable");
     changes.Observe("speakers",false,"cable");
     Check(changes.Resolve(after)=="speakers","a subsequent Windows default choice was overridden by arrival");
+    changes.ObserveArrival("speakers", "cable");
+    changes.Observe("headphones", false, "cable");
+    Check(!changes.Resolve(before) && changes.Pending(), "an available arrival replaced a pending Windows choice");
+    Check(changes.Resolve(after) == "headphones", "late explicit Windows output was discarded");
+    changes.Observe("missing", false, "cable");
+    changes.ObserveArrival("speakers", "cable");
+    for (int i = 0; i < 39; ++i) Check(!changes.Resolve(before), "arrival applied before the Windows choice expired");
+    Check(changes.Resolve(before) == "speakers", "expired choice blocked an available physical arrival");
+    std::cout << "PASS explicit Windows selection wins while its endpoint is enumerating\n";
     std::cout << "PASS delayed enumeration, own-cable suppression, coalescing, physical-render validation, bounded retry, repeated external choice\n";
     std::cout << "PASS connection during command, capture/virtual arrival burst, slow Bluetooth readiness, bounded arrival retry and later Windows choice\n";
     return 0;
