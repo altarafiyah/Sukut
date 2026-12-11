@@ -25,10 +25,10 @@
 | المنصة | التنزيل | المتطلبات |
 | --- | --- | --- |
 | ويندوز | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
-| أندرويد | [APK 0.5.10](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
+| أندرويد | [APK 0.5.10](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-code80-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
 | لينكس | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/sukut_0.5.14-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
-[اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md)
+[اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md) · [دليل بناء إصدار أندرويد](docs/Android-release-builds.md)
 
 على أوبونتو، استخدم سناب. الإصدار المستقر على متجر سناب هو 0.5.14.
 

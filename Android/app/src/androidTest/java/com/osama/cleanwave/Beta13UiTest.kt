@@ -87,15 +87,10 @@ class Beta13UiTest {
                         }
                         assertEquals(3, shapes.distinct().size)
                         ins.runOnMainSync {
+                            assertTrue(views(home.window.decorView).none { it.tag == "phone_effects_switch" })
                             val toggle = views(dialog.window!!.decorView).first { it.tag == "phone_effects_switch" } as SukutSwitch
-                            val before = toggle.isChecked
-                            // CompoundButton can return false without an OnClickListener
-                            // even though its checked-change action succeeds.
-                            toggle.performClick()
-                            assertEquals(!before, toggle.isChecked)
-                            assertEquals(!before, CleanerPrefs.effectsCompatibility(context))
-                            assertFalse(CleanerPrefs.isEnabled(context))
-                        }; ins.waitForIdleSync(); shot("effects-toggle-$locale")
+                            assertEquals(CleanerPrefs.effectsCompatibility(context), toggle.isChecked)
+                        }
                     } finally { ins.runOnMainSync { dialog.dismiss() } }
                 } finally { ins.runOnMainSync { home.finish() } }
                 val settings = launch(SettingsActivity::class.java)

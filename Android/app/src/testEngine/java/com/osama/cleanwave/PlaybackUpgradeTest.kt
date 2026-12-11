@@ -5,16 +5,16 @@ import org.junit.Test
 
 class PlaybackUpgradeTest {
     @Test fun qualityLevelsNeverReuseTwoConsecutiveBlocks() {
-        for (level in 0..4) {
+        for (level in 0..3) {
             val cadence = CpuCadence()
             var hops = 0
             var calls = 0
-            while (hops < 60) {
+            while (hops < 240) {
                 hops += if (cadence.pairNext(level, true)) 2 else 1
                 calls++
             }
-            assertEquals(60, hops)
-            assertEquals(listOf(60,48,45,40,30)[level], calls)
+            assertEquals(240, hops)
+            assertEquals(listOf(240,225,216,200)[level], calls)
             assertFalse(cadence.pairNext(level, false))
         }
     }

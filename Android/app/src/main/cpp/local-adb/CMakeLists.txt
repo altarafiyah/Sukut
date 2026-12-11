@@ -7,4 +7,5 @@ add_subdirectory(../../../../vendor/boringssl boringssl EXCLUDE_FROM_ALL)
 add_library(sukut_pairing SHARED pairing.cpp)
 target_link_libraries(sukut_pairing PRIVATE crypto)
 target_compile_options(sukut_pairing PRIVATE -Os -fvisibility=hidden)
-target_link_options(sukut_pairing PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL -Wl,--strip-all)
+# Preserve the linker's symbol table for Gradle. The packaged library is still stripped.
+target_link_options(sukut_pairing PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL)

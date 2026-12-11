@@ -148,15 +148,7 @@ class SetupActivity : Activity() {
                     cancelPair = { activation.cancel() }, changed = { refreshConnection() })
                 addView(guide!!.view)
             })
-            2 -> root.addView(ui.card(12).apply {
-                addView(ui.text("?", 22f, true, ui.accent).apply {
-                    gravity = android.view.Gravity.CENTER
-                    contentDescription = getString(R.string.performance_help_title)
-                    background = ui.pressable(ui.palette.cardAlt, 24)
-                    setOnClickListener { AudioHelp.showPerformance(this@SetupActivity) }
-                }, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { gravity = android.view.Gravity.END })
-                addView(EnginePerformance.choices(this@SetupActivity))
-            })
+            2 -> root.addView(EnginePerformance.choices(this))
             3 -> {
                 // Sukut rests by itself when nothing plays; say it once here instead of showing a Standby state.
                 root.addView(ui.card(14).apply {

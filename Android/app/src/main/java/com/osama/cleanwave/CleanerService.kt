@@ -333,13 +333,14 @@ class CleanerService : Service() {
         if (packets != null && !stopRequested && !destroyed && !failed) {
             speakerProbe?.record(underruns - lastUnderruns, fallbacks - lastFallbacks,
                 failures - lastProbeFailures, packets - lastPackets.coerceAtLeast(0))
-            // A prolonged pause can have one fallback and many failed recovery attempts.
-            // A dry output alone can be a routing glitch. Only sustained model trouble
-            // after the recovery window warrants suggesting a quality trade-off.
-            val trouble = playbackAdvice.observe(now, packets, fallbacks + failures, 0) &&
+            // Treat sustained dry output as a gap only after route recovery has had
+            // time to work. A single route change should not trigger an alert.
+            val buffer = CleanerPrefs.buffering(this)
+            val trouble = playbackAdvice.observe(now, packets, fallbacks + failures, underruns) &&
                 repair.canAdvise(now) && speakerProbe == null
             CleanerPrefs.setBufferingAdvice(this, trouble)
-            if (alertGate.shouldAlert(now, trouble, CleanerPrefs.lowCpuMode(this))) PlaybackAlerts.gaps(this)
+            val stage = if (buffer == 3 && CleanerPrefs.lowCpuMode(this)) 4 else buffer
+            if (alertGate.shouldAlert(now, trouble, stage)) PlaybackAlerts.gaps(this)
         }
         healStarvedRoute(now, packets, underruns)
         lastUnderruns = underruns

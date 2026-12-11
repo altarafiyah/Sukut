@@ -60,8 +60,8 @@ Public wording is "Sukut's separation model". Don't describe where it came from.
 
 ## Build environment
 
-Android: OpenJDK 17, Android SDK 36, build-tools 36.0.0 and the Gradle wrapper.
-`tools/build-sukut-android.ps1` builds the `engine` type. Signing values come from
+Android: OpenJDK 17, Android SDK 36 and the Gradle wrapper. Play builds also use CMake 3.22.1 and NDK 28.2.13676358.
+`tools/build-sukut-android.ps1` builds the `engine` type. Use `-PlayBundle` to rebuild the native libraries and verify the embedded symbols. See [Android release builds](docs/Android-release-builds.md). Signing values come from
 an external properties file (`SUKUT_ANDROID_SIGNING_PROPERTIES` / `sukutSigningProperties`).
 Permanent certificate SHA-256 (GitHub APKs):
 `C39F95966ED2DF9F79C26BE311269116121CE5BE1C0DE59FEF34E7FE51E83FC5`.

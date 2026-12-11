@@ -6,14 +6,15 @@ import org.junit.Test
 class LowCpuModeTest {
     @Test fun alertsStayQuietDuringRecoveryAndDoNotRepeat() {
         val gate = PlaybackAlertGate()
-        assertFalse(gate.shouldAlert(0, false, false))
-        assertTrue(gate.shouldAlert(10, true, false))
-        assertFalse(gate.shouldAlert(11, true, true))
-        assertFalse(gate.shouldAlert(70_000, true, false))
-        assertTrue(gate.shouldAlert(70_001, true, true))
-        assertFalse(gate.shouldAlert(80_000, false, true))
-        assertFalse(gate.shouldAlert(90_000, true, true))
-        assertTrue(gate.shouldAlert(140_000, true, true))
+        assertFalse(gate.shouldAlert(0, false, 1))
+        assertTrue(gate.shouldAlert(10, true, 1))
+        assertFalse(gate.shouldAlert(11, true, 2))
+        assertFalse(gate.shouldAlert(70_000, true, 1))
+        assertTrue(gate.shouldAlert(70_001, true, 2))
+        assertTrue(gate.shouldAlert(132_000, true, 3))
+        assertFalse(gate.shouldAlert(175_000, false, 3))
+        assertFalse(gate.shouldAlert(190_000, true, 3))
+        assertTrue(gate.shouldAlert(193_000, true, 3))
     }
 
     @Test fun repeatedBackgroundUnderrunsTriggerAdvice() {

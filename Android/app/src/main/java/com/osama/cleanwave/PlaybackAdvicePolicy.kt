@@ -51,15 +51,15 @@ internal class PlaybackAdvicePolicy {
     }
 }
 
-/** One alert per episode. Allow a fresh attempt after switching modes. */
+/** One alert per episode and recommendation, with a cooldown between alerts. */
 internal class PlaybackAlertGate {
     private var nextAllowed = 0L
-    private var alertedMode: Boolean? = null
+    private var alertedStage: Int? = null
 
-    fun shouldAlert(now: Long, trouble: Boolean, lowCpu: Boolean): Boolean {
-        if (!trouble) alertedMode = null
-        if (!trouble || now < nextAllowed || alertedMode == lowCpu) return false
-        alertedMode = lowCpu
+    fun shouldAlert(now: Long, trouble: Boolean, stage: Int): Boolean {
+        if (!trouble) alertedStage = null
+        if (!trouble || now < nextAllowed || alertedStage == stage) return false
+        alertedStage = stage
         nextAllowed = now + 60_000L
         return true
     }
