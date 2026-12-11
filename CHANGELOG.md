@@ -1,3 +1,13 @@
+## Android 0.5.11 (81)
+
+- Numbered the four PC activation steps while keeping the existing layout, icons and text.
+- Removed the one-tap Developer options shutdown from **Connection** and the PC activation **Ready** page.
+- The Play bundle embeds native symbols for Sukut's libraries. The Android 16 emulator verified both UI changes, including the numbered cards in English and Arabic. [Activation guide](docs/Android-activation.md)
+
+**العربية**
+
+- ترقيم خطوات التفعيل بالكمبيوتر وإزالة زر إيقاف خيارات المطوّر من قسم الاتصال وشاشة الجاهزية لتجنّب انقطاع الاتصال بالخطأ.
+
 ## 11 December 2026
 
 - **Android 0.5.10 (80)** adds a speaker dropout report, four buffer choices, gentler CPU savings and automatic playback recovery. Dolby and phone effects are in Engine Performance, and Solid is the default background.

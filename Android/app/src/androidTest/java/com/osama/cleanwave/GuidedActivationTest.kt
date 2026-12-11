@@ -227,6 +227,69 @@ class GuidedActivationTest {
         }} finally {ins.runOnMainSync { WorkerConnection.clear(binder) }; finish(page)}
     }
 
+    @Test fun computerActivationCardsAreNumberedInOrder() = preservingPreferences {
+        assumeFalse(WorkerConnection.ready)
+        UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
+        val headings = listOf(R.string.guide_connect_title, R.string.route_open_computer,
+            R.string.route_phone, R.string.route_activate)
+        for (language in listOf("en", "ar")) {
+            UiPrefs.setLanguage(context, language)
+            val page = launch(LocalActivationActivity::class.java, startStep = 3)
+            try {
+                ins.runOnMainSync {
+                    val text = labels(page)
+                    val positions = headings.mapIndexed { index, heading ->
+                        text.indexOf(page.getString(R.string.guide_numbered_step, index + 1, page.getString(heading)))
+                    }
+                    assertTrue("A numbered PC activation card is missing in $language", positions.all { it >= 0 })
+                    assertEquals(positions.sorted(), positions)
+                }
+                if (InstrumentationRegistry.getArguments().getString("captureGuidedActivation") == "true") {
+                    val screenshot = requireNotNull(ins.uiAutomation.takeScreenshot())
+                    File(context.getExternalFilesDir("guided-activation-qa"), "$language-numbered-pc.png").outputStream().use {
+                        screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    screenshot.recycle()
+                }
+            } finally { finish(page) }
+        }
+    }
+
+    @Test fun computerConnectionScreensDoNotOfferDeveloperShutdown() = preservingPreferences {
+        assumeFalse(WorkerConnection.ready)
+        assumeTrue("Use an emulator with Developer options and the PC shortcut permission",
+            DeveloperOptionsControl.available(context) && DeveloperOptionsControl.developerEnabled(context))
+        UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
+        val settings = launch(SettingsActivity::class.java)
+        try {
+            ins.runOnMainSync {
+                assertTrue(byTag(settings, "settings_audio_worker").isClickable)
+                assertFalse(all(settings).any { it.tag == "settings_developer_off" })
+            }
+        } finally { finish(settings) }
+        val page = launch(LocalActivationActivity::class.java, startStep = 3)
+        val binder = Binder()
+        try {
+            ins.runOnMainSync {
+                WorkerConnection.attach(Bundle().apply {
+                    putBinder("worker", binder)
+                    putInt("protocol", WorkerProtocol.VERSION)
+                    putInt("version", BuildConfig.VERSION_CODE)
+                    putInt("pid", 12345)
+                })
+            }
+            ins.waitForIdleSync()
+            ins.runOnMainSync {
+                assertTrue(labels(page).contains(page.getString(R.string.ready_start)))
+                assertTrue(labels(page).contains(page.getString(R.string.dev_turn_off_note)))
+                assertFalse(all(page).any { it.tag == "guide_developer_off" })
+            }
+        } finally {
+            ins.runOnMainSync { WorkerConnection.clear(binder) }
+            finish(page)
+        }
+    }
+
     @Test fun desktopLaunchResumesTheOpenGuideWithoutResettingItsStep() = preservingPreferences {
         UiPrefs.setLanguage(context,"en"); UiPrefs.setActivationMethod(context,WorkerGuide.WINDOWS)
         // First setup must still be open for the launcher to return to it.

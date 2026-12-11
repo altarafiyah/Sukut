@@ -8,7 +8,7 @@ Don't confuse a published binary with a source-build prerequisite.
 
 - Windows **0.5.12** source (Store candidate 0.5.12.0): C# WinUI 3
   window, native C++20 tray host (`Sukut.exe`) and CPU audio engine (`SukutEngine.dll`), VB-CABLE routing.
-- Android **0.5.10 / code 80**, package `com.altarafiyah.sukut`, internal namespace
+- Android **0.5.11 / code 81**, package `com.altarafiyah.sukut`, internal namespace
   `com.osama.cleanwave`; Kotlin/Java, framework Views only, ARM64. Sukut runs its own
   ADB-activated audio worker (Wireless debugging on Android 11+, or USB from a PC).
 - Linux **0.5.14**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,

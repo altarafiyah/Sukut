@@ -8,6 +8,7 @@
  <string name="status_off">معطّل</string>
  <string name="status_on_plural">مفعّلة</string>
  <string name="status_off_plural">معطّلة</string>
+ <string name="guide_numbered_step">%1$d. %2$s</string>
  <string name="route_open_computer">افتح سُكوت على الكمبيوتر</string>
  <string name="route_open_computer_body">ويندوز أو لينكس · أبقِ الهاتف متصلًا عبر USB.</string>
  <string name="route_phone">الهاتف</string>

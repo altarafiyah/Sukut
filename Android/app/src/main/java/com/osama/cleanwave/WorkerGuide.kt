@@ -93,12 +93,15 @@ internal object WorkerGuide {
         }
         private fun picture(p:GuidePictures.Picture) {content.addView(GuidePictures.button(activity,p),LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(8);bottomMargin=ui.dp(14)})}
         private fun openSettings() {runCatching {activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))}.onFailure {AudioTools.openAboutPhone(activity)}}
-        private fun instruction(heading:Int,detail:Int,icon:Int,color:Int=ui.accent) {
+        private fun instruction(heading:Int,detail:Int,icon:Int,color:Int=ui.accent,number:Int?=null) {
+            val headingText = activity.getString(heading)
+            val label = if (number == null) headingText
+                else activity.getString(R.string.guide_numbered_step, number, headingText)
             content.addView(ui.card(14).apply {
                 addView(LinearLayout(activity).apply {
                     gravity=Gravity.CENTER_VERTICAL
                     addView(ui.icon(icon,color,22))
-                    addView(ui.text(heading,16f,true,color),LinearLayout.LayoutParams(0,-2,1f).apply {marginStart=ui.dp(10)})
+                    addView(ui.text(label,16f,true,color),LinearLayout.LayoutParams(0,-2,1f).apply {marginStart=ui.dp(10)})
                 })
                 if(detail!=0)addView(ui.text(detail,14f,color=ui.secondary).apply {setPadding(0,ui.dp(8),0,0)})
             },LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(12)})
@@ -207,16 +210,13 @@ internal object WorkerGuide {
                     statuses(0,1,2)
                     instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor)
                     body(R.string.dev_turn_off_note)
-                    if(DeveloperOptionsControl.available(activity) && DeveloperOptionsControl.developerEnabled(activity)) {
-                        action(R.string.dev_turn_off,R.drawable.ic_developer_tile,tag="guide_developer_off"){DeveloperOptionsControl.changeFromGuide(activity,false);refresh()}
-                    }
                 } else {
                     title(R.string.guide_activate_title,R.drawable.ic_worker)
                     statuses(2)
-                    instruction(R.string.guide_connect_title,R.string.guide_windows_2_body,R.drawable.ic_setup_pc)
-                    instruction(R.string.route_open_computer,R.string.route_open_computer_body,R.drawable.ic_setup_pc)
-                    instruction(R.string.route_phone,R.string.route_phone_body,R.drawable.ic_phone,ui.warning)
-                    instruction(R.string.route_activate,R.string.route_activate_body,R.drawable.ic_worker)
+                    instruction(R.string.guide_connect_title,R.string.guide_windows_2_body,R.drawable.ic_setup_pc,number=1)
+                    instruction(R.string.route_open_computer,R.string.route_open_computer_body,R.drawable.ic_setup_pc,number=2)
+                    instruction(R.string.route_phone,R.string.route_phone_body,R.drawable.ic_phone,ui.warning,number=3)
+                    instruction(R.string.route_activate,R.string.route_activate_body,R.drawable.ic_worker,number=4)
                     body(R.string.dev_turn_off_note)
                 }
             }

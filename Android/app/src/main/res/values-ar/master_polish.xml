@@ -3,7 +3,6 @@
 <string name="recovery_return">العودة إلى سُكوت</string>
 <string name="recovery_pc_route">في الكمبيوتر: سُكوت ← الهاتف ← تفعيل سُكوت</string>
 <string name="recovery_enable_debugging">تفعيل تصحيح الأخطاء</string>
-    <string name="dev_turn_off">إيقاف خيارات المطوّر</string>
     <string name="dev_turn_off_note">قد يتوقّف سُكوت عند إيقاف خيارات المطوّر. لإعادة التفعيل عبر USB، شغّل خيارات المطوّر وتصحيح أخطاء USB مجددًا، ثم أعد توصيل الهاتف بالكمبيوتر.</string>
     <string name="error_overload">لم يستطع هاتفك مواكبة الصوت، فتوقّف سُكوت. اضغط زر التشغيل للمحاولة مجددًا. إذا تكرّر ذلك، فاختر تخزينًا مؤقتًا أكبر من أداء المحرّك.</string>
     <string name="error_worker">توقّف عامل الصوت. اضغط «تفعيل سُكوت» لتشغيله مجددًا.</string>
