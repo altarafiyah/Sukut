@@ -124,12 +124,12 @@ class StreamingCleaner(
     override fun setSilentRecovery(silent: Boolean) { level.silentRecovery = silent }
     // Consume the selected timing reserve before interrupting the model for
     // recovery. Healthy packets repay this debt after short scheduler spikes.
-    // Profile 3 is internal: the remote-submix fallback route (devices whose shell cannot
+    // Profile 4 is internal: the remote-submix fallback route (devices whose shell cannot
     // register an audio policy, e.g. Huawei Android 12). App switches there produce
     // 40-85 ms blocks; 400 ms of credit avoids silent fallbacks (measured on a MatePad).
     override fun setBuffering(profile: Int) { stats.overloadCreditMs = when (profile) { 1 -> 60.0; 2 -> 100.0; 3 -> 140.0; 4 -> 400.0; else -> 20.0 } }
-    override fun setLowCpuMode(enabled: Boolean) { setCpuLevel(if (enabled) 4 else 0) }
-    override fun setCpuLevel(level: Int) { cpuLevel = level.coerceIn(0, 4) }
+    override fun setLowCpuMode(enabled: Boolean) { setCpuLevel(if (enabled) 1 else 0) }
+    override fun setCpuLevel(level: Int) { cpuLevel = level.coerceIn(0, 3) }
     override fun setScreenOff(off: Boolean) { screenOff = off }
 
     override fun isBypassed() = stats.paused

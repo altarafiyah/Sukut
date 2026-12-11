@@ -58,7 +58,7 @@ object UiPrefs {
         return base.createConfigurationContext(config)
     }
 
-    fun tinted(context: Context): Boolean = prefs(context).getBoolean("surface_tinted", true) // Tinted by default since 0.5.10
+    fun tinted(context: Context): Boolean = prefs(context).getBoolean("surface_tinted", false)
     fun tintColor(context: Context): Int = prefs(context).getInt("surface_tint_color", 0xFF2379B5.toInt()) or 0xFF000000.toInt()
     fun setTinted(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("surface_tinted", enabled).apply() }
     fun setTintColor(context: Context, color: Int) { prefs(context).edit().putInt("surface_tint_color", color or 0xFF000000.toInt()).apply() }

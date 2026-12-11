@@ -96,20 +96,21 @@ class SukutTabletPerformanceTest {
                 UiPrefs.setLanguage(context, language); UiPrefs.setTheme(context, theme)
                 val home = launch(MainActivity::class.java)
                 try {
+                    CleanerPrefs.rememberSkipEffectsConfirmation(context)
                     click(home, R.string.engine_performance); SystemClock.sleep(250)
                     val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(home) as Dialog
                     setOption(dialog.window!!.decorView, "phone_effects_switch", 1)
-                    for (index in 0..2) { setOption(dialog.window!!.decorView, "audio_buffering", index); assertEquals(index, CleanerPrefs.buffering(context)); assertTrue(CleanerPrefs.effectsCompatibility(context)) }
+                    for (index in 0..3) { setOption(dialog.window!!.decorView, "audio_buffering", index); assertEquals(index, CleanerPrefs.buffering(context)); assertTrue(CleanerPrefs.effectsCompatibility(context)) }
                     setOption(dialog.window!!.decorView, "phone_effects_switch", 0)
-                    assertEquals(2, CleanerPrefs.buffering(context)); assertFalse(CleanerPrefs.effectsCompatibility(context))
+                    assertEquals(3, CleanerPrefs.buffering(context)); assertFalse(CleanerPrefs.effectsCompatibility(context))
                     assertFalse(CleanerPrefs.isEnabled(context)); assertFalse(CleanerPrefs.startPending(context))
                     screenshot("playback-$language")
                     ins.runOnMainSync { dialog.dismiss() }
                 } finally { ins.runOnMainSync { home.finish() } }
                 val setup = launch(SetupActivity::class.java, 2)
                 try {
-                    assertTrue(tagged(setup, "phone_effects_switch") is android.widget.Switch)
-                    assertEquals(3, (tagged(setup, "audio_buffering") as SegmentedChoice).childCount)
+                    assertTrue(views(setup.window.decorView).none { it.tag == "phone_effects_switch" })
+                    assertEquals(4, (tagged(setup, "audio_buffering") as SegmentedChoice).childCount)
                     screenshot("setup-playback-$language")
                 } finally { ins.runOnMainSync { setup.finish() } }
             }
@@ -136,7 +137,7 @@ class SukutTabletPerformanceTest {
                     footer(setup, R.string.next); screenshot("setup-$language-1")
                     click(setup, R.string.next); SystemClock.sleep(400); footer(setup, R.string.next); screenshot("setup-$language-2")
                     click(setup, R.string.next); SystemClock.sleep(400); footer(setup, R.string.next); screenshot("setup-$language-3")
-                    setOption(setup.window.decorView, "phone_effects_switch", 1)
+                    setOption(setup.window.decorView, "audio_buffering", 2)
                     SystemClock.sleep(300); assertEquals(EnginePerformanceConfig.CUSTOM, EnginePerformance.selected(context))
                     ins.runOnMainSync { views(setup.window.decorView).filterIsInstance<ScrollView>().first().fullScroll(View.FOCUS_DOWN) }
                     SystemClock.sleep(250)
@@ -152,12 +153,13 @@ class SukutTabletPerformanceTest {
                         assertFalse(text.contains(settings.getString(R.string.buffering)))
                     }
                     screenshot("settings-$language")
+                    CleanerPrefs.rememberSkipEffectsConfirmation(context)
                     click(settings, R.string.engine_performance); SystemClock.sleep(300)
                     val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(settings) as Dialog
                     setOption(dialog.window!!.decorView, "phone_effects_switch", 1)
                     waitFor("custom higher quality saved") { CleanerPrefs.effectsCompatibility(context) }
-                    setOption(dialog.window!!.decorView, "audio_buffering", 2)
-                    waitFor("custom maximum saved") { CleanerPrefs.buffering(context) == 2 }
+                    setOption(dialog.window!!.decorView, "audio_buffering", 3)
+                    waitFor("custom maximum saved") { CleanerPrefs.buffering(context) == 3 }
                     ins.runOnMainSync { views(dialog.window!!.decorView).filterIsInstance<ScrollView>().first().fullScroll(View.FOCUS_DOWN) }
                     screenshot("performance-$language-custom")
                     ins.runOnMainSync { dialog.dismiss() }

@@ -6,6 +6,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.ceil
 
 /**
  * An iOS-style segmented control: a grey track with one raised white (or
@@ -17,6 +18,7 @@ internal class SegmentedChoice(
     selected: Int,
     private val colors: List<Int>? = null,
     icons: List<Int>? = null,
+    private val keepHorizontal: Boolean = false,
     private val onSelect: (Int) -> Unit,
 ) : LinearLayout(activity) {
     private val ui = MobileUi(activity)
@@ -27,14 +29,15 @@ internal class SegmentedChoice(
 
     init {
         isBaselineAligned = false
-        orientation = if (ui.compact) VERTICAL else HORIZONTAL
+        orientation = if (ui.compact && !keepHorizontal) VERTICAL else HORIZONTAL
         background = ui.rounded(ui.palette.cardAlt, 12)
         setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3))
         labels.forEachIndexed { index, label ->
-            val segment = ui.text(label, 14f, true).apply {
+            val segment = ui.text(label, if (keepHorizontal) 13f else 14f, true).apply {
                 gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
-                minHeight = ui.dp(48); maxLines = if (ui.compact) 2 else 1; includeFontPadding = true
-                setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8))
+                minHeight = ui.dp(48); maxLines = if (ui.compact && !keepHorizontal) 2 else 1; includeFontPadding = true
+                val inset = ui.dp(if (keepHorizontal) 4 else 6)
+                setPadding(inset, ui.dp(8), inset, ui.dp(8))
                 icons?.getOrNull(index)?.let { resource ->
                     val glyph=activity.getDrawable(resource)!!.mutate().apply { setBounds(0,0,ui.dp(18),ui.dp(18)) }
                     setCompoundDrawablesRelative(glyph,null,null,null); compoundDrawablePadding=ui.dp(7)
@@ -58,6 +61,18 @@ internal class SegmentedChoice(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
+        if (keepHorizontal) {
+            // The hosting scroll view gives large text and narrow windows room to scroll.
+            val cellWidth = segments.maxOf { segment ->
+                ceil(segment.paint.measureText(segment.text.toString())).toInt() +
+                    segment.compoundPaddingLeft + segment.compoundPaddingRight
+            }
+            val contentWidth = cellWidth * segments.size + paddingLeft + paddingRight
+            val measuredWidth = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY)
+                maxOf(width, contentWidth) else contentWidth
+            super.onMeasure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), heightMeasureSpec)
+            return
+        }
         if (width > 0 && segments.isNotEmpty()) {
             val cell = (width - paddingLeft - paddingRight).toFloat() / segments.size
             val fits = segments.all { it.paint.measureText(it.text.toString()) + it.compoundPaddingLeft + it.compoundPaddingRight <= cell }

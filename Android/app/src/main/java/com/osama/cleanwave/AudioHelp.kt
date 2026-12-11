@@ -6,7 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 
-/** The same mode guidance is used by setup and the Home help sheet. */
+/** Playback guidance shared by setup and Home. */
 internal object AudioHelp {
     private fun section(activity: Activity, icon: Int, title: Int, color: Int, points: List<Int>): View {
         val ui = MobileUi(activity)
@@ -50,14 +50,14 @@ internal object AudioHelp {
         val done = ui.button(R.string.performance_done, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() }.apply { tag = "help_done" }
         return ui.sheet(panel, done).also { dialog = it }
     }
-    fun showModes(activity: Activity): Dialog {
+    fun showHome(activity: Activity): Dialog {
         val ui = MobileUi(activity)
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(modeCards(activity))
             addView(section(activity, R.drawable.ic_power, R.string.help_start_title, ui.accent, listOf(R.string.help_start_1)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
         }
-        return sheet(activity, R.string.audio_mode, body)
+        return sheet(activity, R.string.performance_help_title, body)
     }
     fun showPerformance(activity: Activity): Dialog {
         val ui = MobileUi(activity)

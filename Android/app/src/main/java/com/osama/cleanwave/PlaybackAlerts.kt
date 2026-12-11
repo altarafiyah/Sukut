@@ -13,22 +13,28 @@ internal object PlaybackAlerts {
     private const val CHANNEL = "sukut_audio_alerts"
     private const val GAPS = 1080
     private const val FAILURE = 1081
+    const val BUFFER_AT_ALERT = "buffer_at_alert"
 
     fun clearAdvice(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(GAPS)
     fun recovered(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(FAILURE)
 
     fun gaps(context: Context) {
-        val low = CleanerPrefs.lowCpuMode(context)
-        post(context, GAPS, R.string.audio_gaps,
-            if (low) R.string.close_heavy_apps else R.string.try_low_cpu, !low)
+        val buffer = CleanerPrefs.buffering(context)
+        val cpuOff = !CleanerPrefs.lowCpuMode(context)
+        when {
+            buffer < 3 -> post(context, GAPS, R.string.audio_gaps, R.string.buffer_delay_warning,
+                EnginePerformance.bufferAction(buffer), buffer)
+            cpuOff -> post(context, GAPS, R.string.audio_gaps, R.string.low_cpu_detail, R.string.use_low_cpu, buffer)
+            else -> post(context, GAPS, R.string.audio_gaps, R.string.close_heavy_apps)
+        }
     }
 
     fun failed(context: Context, started: Boolean) {
         post(context, FAILURE, if (started) R.string.filtering_stopped else R.string.filtering_start_failed,
-            R.string.retry_sukut, false)
+            R.string.retry_sukut)
     }
 
-    private fun post(context: Context, id: Int, title: Int, body: Int, offer: Boolean) {
+    private fun post(context: Context, id: Int, title: Int, body: Int, action: Int = 0, buffer: Int = 0) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
         val ui = UiPrefs.wrapLocale(context)
@@ -39,10 +45,11 @@ internal object PlaybackAlerts {
         val alert = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_sukut_tile).setContentTitle(ui.getString(title))
             .setContentText(ui.getString(body)).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
-        if (offer) {
-            val enable = PendingIntent.getBroadcast(context, GAPS, Intent(context, LowCpuReceiver::class.java),
+        if (action != 0) {
+            val change = PendingIntent.getBroadcast(context, GAPS + buffer, Intent(context, LowCpuReceiver::class.java)
+                .putExtra(BUFFER_AT_ALERT, buffer),
                 PendingIntent.FLAG_IMMUTABLE)
-            alert.addAction(Notification.Action.Builder(null, ui.getString(R.string.use_low_cpu), enable).build())
+            alert.addAction(Notification.Action.Builder(null, ui.getString(action), change).build())
         }
         if (id == GAPS) alert.setTimeoutAfter(60_000L)
         try {
@@ -56,6 +63,10 @@ internal object PlaybackAlerts {
 class LowCpuReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         PlaybackAlerts.clearAdvice(context)
-        if (CleanerService.isAlive && CleanerPrefs.isEnabled(context)) CleanerPrefs.setLowCpuMode(context, true)
+        if (!CleanerService.isAlive || !CleanerPrefs.isEnabled(context)) return
+        val buffer = CleanerPrefs.buffering(context)
+        if (intent.getIntExtra(PlaybackAlerts.BUFFER_AT_ALERT, -1) != buffer) return
+        if (buffer < 3) EnginePerformance.increaseBuffering(context)
+        else if (!CleanerPrefs.lowCpuMode(context)) CleanerPrefs.setCpuLevel(context, 1)
     }
 }

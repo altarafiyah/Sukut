@@ -144,9 +144,9 @@ class MainActivity : Activity() {
                 addView(ui.title(R.string.app_name))
                 addView(ui.text(R.string.beta_home_tagline, 13f, color = ui.secondary))
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(ui.questionButton(R.string.audio_mode_help) {
+            addView(ui.questionButton(R.string.performance_help_title) {
                 modeHelpDialog?.dismiss()
-                modeHelpDialog = AudioHelp.showModes(this@MainActivity).also { dialog ->
+                modeHelpDialog = AudioHelp.showHome(this@MainActivity).also { dialog ->
                     dialog.setOnDismissListener { if (modeHelpDialog === dialog) modeHelpDialog = null }
                 }
             }.apply { tag = "home_mode_help" }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginEnd = ui.dp(8) })
@@ -216,7 +216,8 @@ class MainActivity : Activity() {
             overloadDetail = ui.text(R.string.buffer_delay_warning, 13f, color = ui.warning).apply { setPadding(0, ui.dp(2), 0, ui.dp(10)) }
             addView(overloadDetail)
             bufferingAction = ui.button(R.string.use_balanced, R.drawable.ic_buffer, MobileUi.Tone.WARNING) {
-                if (!EnginePerformance.increaseBuffering(this@MainActivity)) CleanerPrefs.setLowCpuMode(this@MainActivity, true)
+                if (!EnginePerformance.increaseBuffering(this@MainActivity) && !CleanerPrefs.lowCpuMode(this@MainActivity))
+                    CleanerPrefs.setCpuLevel(this@MainActivity, 1)
                 refresh()
             }.apply { tag = "increase_buffering"; background = ui.pressable(ui.cardColor, 14) }
             addView(bufferingAction)
@@ -471,9 +472,8 @@ class MainActivity : Activity() {
         statusAction.setText(if (needsWorker) R.string.reactivate_now else R.string.retry_audio)
 
         val value = EnginePerformance.bufferLabel(this)
-        val lowCpu = CleanerPrefs.lowCpuMode(this)
-        val explanation = EnginePerformance.effectsSummary(this) +
-            if (lowCpu) " · " + getString(R.string.cpu_level, CleanerPrefs.cpuLevel(this)) else ""
+        val cpuLevel = CleanerPrefs.activeCpuLevel(this)
+        val explanation = getString(R.string.cpu_level, getString(EnginePerformance.cpuLabels[cpuLevel]))
         if (qualityValue.text.toString() != value) qualityValue.text = value
         val bufferMode = CleanerPrefs.buffering(this)
         val bufferColor = ModeStyle.buffer(bufferMode, ui.dark)
@@ -486,15 +486,10 @@ class MainActivity : Activity() {
         if (qualityDetail.text.toString() != explanation) qualityDetail.text = explanation
         qualityRow.contentDescription = getString(R.string.engine_performance) + ", " + value + ", " + explanation
         bluetoothNotice.visibility = if (enabled && CleanerPrefs.bluetoothOutput(this)) View.VISIBLE else View.GONE
-        val offerHelp = enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || !lowCpu)
+        val offerHelp = enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || cpuLevel == 0)
         overloadTip.visibility = if (offerHelp) View.VISIBLE else View.GONE
         overloadDetail.setText(if (bufferMode == 3) R.string.low_cpu_detail else R.string.buffer_delay_warning)
-        bufferingAction.setText(when (bufferMode) {
-            0 -> R.string.use_balanced
-            1 -> R.string.use_high
-            2 -> R.string.use_maximum
-            else -> R.string.use_low_cpu
-        })
+        bufferingAction.setText(if (bufferMode < 3) EnginePerformance.bufferAction(bufferMode) else R.string.use_low_cpu)
         bufferingAction.contentDescription = bufferingAction.text
 
         val advanced=CleanerPrefs.advancedMix(this)

@@ -333,12 +333,12 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     }
 
     @Override public void setLowCpuMode(boolean enabled) {
-        setCpuLevel(enabled ? 4 : 0);
+        setCpuLevel(enabled ? 1 : 0);
     }
 
     @Override public void setCpuLevel(int level) {
         synchronized (lock) {
-            cpuLevel = Math.max(0, Math.min(4, level));
+            cpuLevel = Math.max(0, Math.min(3, level));
             if (processor != null) processor.setCpuLevel(cpuLevel);
         }
     }

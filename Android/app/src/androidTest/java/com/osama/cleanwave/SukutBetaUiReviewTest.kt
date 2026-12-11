@@ -32,7 +32,13 @@ class SukutBetaUiReviewTest {
         val language = UiPrefs.language(context); val theme = UiPrefs.theme(context)
         val effects = CleanerPrefs.effectsCompatibility(context); val buffer = CleanerPrefs.buffering(context)
         val custom = CleanerPrefs.customPerformance(context)
+        val state = context.getSharedPreferences("cleanwave_state", 0)
+        val uiState = context.getSharedPreferences("cleanwave_ui", 0)
+        val savedSkip = state.all["skip_effects_confirmation"] as? Boolean
+        val savedSetup = uiState.all["sukut_setup_v1"] as? Boolean
         try {
+            UiPrefs.finishSetup(context)
+            state.edit().remove("skip_effects_confirmation").apply()
             for (locale in listOf("en", "ar")) {
                 EnginePerformance.select(context, EnginePerformanceConfig.BALANCED)
                 UiPrefs.setLanguage(context, locale)
@@ -41,23 +47,31 @@ class SukutBetaUiReviewTest {
                 try {
                     assertTextFits(home.window.decorView)
                     screenshot("home-$locale")
+                    assertTrue(views(home.window.decorView).none { it.tag == "phone_effects_switch" })
                     var picker: android.app.Dialog? = null
                     ins.runOnMainSync { picker = EnginePerformance.show(home) }
                     settle()
                     assertTextFits(picker!!.window!!.decorView)
                     screenshot("performance-$locale")
-                    val tags = setOf("phone_effects_switch", "audio_buffering")
+                    ins.runOnMainSync {
+                        val switch = picker!!.window!!.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch")
+                        switch.requestRectangleOnScreen(android.graphics.Rect(0, 0, switch.width, switch.height), true)
+                        switch.performClick()
+                    }
+                    settle()
+                    screenshot("effects-confirmation-$locale")
+                    ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    settle()
+                    val tags = setOf("low_cpu_levels", "audio_buffering")
                     val originalRows = views(picker!!.window!!.decorView).filter { it.tag in tags }
                     assertEquals(2, originalRows.size)
-                    assertTrue(originalRows.first { it.tag == "phone_effects_switch" } is SukutSwitch)
                     ins.runOnMainSync {
-                        (originalRows.first { it.tag == "phone_effects_switch" } as android.widget.Switch).performClick()
                         (originalRows.first { it.tag == "audio_buffering" } as SegmentedChoice).getChildAt(2).performClick()
                     }
                     settle()
                     val currentRows = views(picker!!.window!!.decorView).filter { it.tag in tags }
                     assertEquals("Changing options recreated controls", originalRows, currentRows)
-                    assertTrue(CleanerPrefs.effectsCompatibility(context)); assertEquals(2, CleanerPrefs.buffering(context))
+                    assertFalse(CleanerPrefs.effectsCompatibility(context)); assertEquals(2, CleanerPrefs.buffering(context))
                     assertFalse(CleanerPrefs.isEnabled(context)); assertFalse(CleanerPrefs.startPending(context))
                     assertTextFits(picker!!.window!!.decorView)
                     screenshot("playback-controls-$locale")
@@ -76,6 +90,13 @@ class SukutBetaUiReviewTest {
         } finally {
             UiPrefs.setLanguage(context, language); UiPrefs.setTheme(context, theme)
             CleanerPrefs.setEnginePerformance(context, effects, buffer, custom)
+            state.edit().apply {
+                if (savedSkip == null) remove("skip_effects_confirmation")
+                else putBoolean("skip_effects_confirmation", savedSkip)
+            }.apply()
+            uiState.edit().apply {
+                if (savedSetup == null) remove("sukut_setup_v1") else putBoolean("sukut_setup_v1", savedSetup)
+            }.apply()
         }
     }
     @Test fun selectingModesWhileOffDoesNotStartAudio() {

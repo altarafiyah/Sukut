@@ -108,19 +108,17 @@ object CleanerPrefs {
 
     const val LOW_CPU_MODE = "low_cpu_mode"
     const val CPU_LEVEL = "low_cpu_level"
-    fun cpuLevel(context: Context) = prefs(context).getInt(CPU_LEVEL, 1).coerceIn(1, 4)
+    private fun cpuLevel(context: Context) = prefs(context).getInt(CPU_LEVEL, 1).coerceIn(1, 3)
     fun activeCpuLevel(context: Context) = if (lowCpuMode(context)) cpuLevel(context) else 0
     fun setCpuLevel(context: Context, level: Int) {
-        if (cpuLevel(context) == level) return
-        prefs(context).edit().putInt(CPU_LEVEL, level.coerceIn(1, 4)).apply()
-        if (lowCpuMode(context)) reconfigure(context)
-    }
-    fun lowCpuMode(context: Context) = prefs(context).getBoolean(LOW_CPU_MODE, false)
-    fun setLowCpuMode(context: Context, enabled: Boolean) {
-        if (lowCpuMode(context) == enabled) return
+        val selected = level.coerceIn(0, 3)
+        val previous = activeCpuLevel(context)
+        if (previous == selected) return
+        val enabled = selected > 0
         PlaybackAlerts.clearAdvice(context)
         prefs(context).edit().putBoolean(LOW_CPU_MODE, enabled).apply {
-            if (enabled) {
+            if (enabled) putInt(CPU_LEVEL, selected)
+            if (enabled && previous == 0) {
                 putBoolean("effects_compatibility", false)
                 if (prefs(context).contains("bluetooth_previous_effects")) putBoolean("bluetooth_previous_effects", false)
             }
@@ -128,6 +126,7 @@ object CleanerPrefs {
         }.apply()
         reconfigure(context)
     }
+    fun lowCpuMode(context: Context) = prefs(context).getBoolean(LOW_CPU_MODE, false)
 
     fun buffering(context: Context): Int = prefs(context).getInt("buffering", 1).coerceIn(0, 3)
     fun setBuffering(context: Context, profile: Int) {
@@ -202,13 +201,20 @@ object CleanerPrefs {
             .putBoolean("engine_performance_custom", custom).apply {
                 if (changed) remove("recovery_until").putBoolean("overload_tip", false)
             }.apply()
-        if (changed) reconfigure(context)
+        if (changed) {
+            PlaybackAlerts.clearAdvice(context)
+            reconfigure(context)
+        }
     }
     fun amplification(context: Context): Int = prefs(context).getInt("amplification_db", 0).coerceIn(0, 12)
     fun setAmplification(context: Context, db: Int) {
         prefs(context).edit().putInt("amplification_db", db.coerceIn(0, 12)).apply()
     }
     fun effectsCompatibility(context: Context): Boolean = prefs(context).getBoolean("effects_compatibility", false)
+    fun skipEffectsConfirmation(context: Context) = prefs(context).getBoolean("skip_effects_confirmation", false)
+    fun rememberSkipEffectsConfirmation(context: Context) {
+        prefs(context).edit().putBoolean("skip_effects_confirmation", true).apply()
+    }
     fun sourceApp(context: Context): String = prefs(context).getString("source_app_package", "") ?: ""
     fun setSourceApp(context: Context, packageName: String) { prefs(context).edit().putString("source_app_package", packageName).apply() }
     fun sourceUid(context: Context): Int {

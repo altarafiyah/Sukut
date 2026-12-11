@@ -21,6 +21,7 @@ fun signingValue(name: String): String = requireNotNull(releaseSigningValues.get
 android {
     namespace = "com.osama.cleanwave"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
     testBuildType = "engine"
 
     defaultConfig {
@@ -56,6 +57,7 @@ android {
         }
         create("engine") {
             initWith(getByName("release"))
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
             isDebuggable = false
             isJniDebuggable = false
             signingConfig = signingConfigs.getByName("production")
