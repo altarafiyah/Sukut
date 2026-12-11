@@ -9,7 +9,7 @@ The PC route is available on Windows and Linux. Open the Android activation guid
 
 Android 0.5.11, code 81, numbers these four instruction cards. The **Connection** section and PC activation **Ready** screen show status and guidance without a shutdown button. Turning off Developer options can stop the worker. To activate again over USB, restore Developer options and USB debugging first.
 
-[Android APK 0.5.11](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.11-code81-Android-arm64.apk)
+[Android APK 0.5.11](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-11/Sukut-0.5.11-code81-Android-arm64.apk)
 
 ## Windows USB activation and AdbWinApi.dll
 
@@ -17,7 +17,7 @@ Sukut downloads Google Platform Tools into its own data folder and starts that c
 
 On a PC running Store build 0.5.11.0, both ADB DLLs were present and ADB 37.0.1 started successfully from the physical package cache. The error appeared when the old Store app launched ADB through redirected app data. Windows 0.5.12 stages ADB and both DLLs together in the Store app's LocalState folder.
 
-Check the installed Windows version if the error returns. The [0.5.12 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip) can be used while testing the Store update. Close the Store copy before opening the portable app. A physical phone test from the installed 0.5.12 Store build is still pending.
+Check the installed Windows version if the error returns. The [0.5.12 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-11/Sukut-0.5.12-Windows-x64.zip) can be used while testing the Store update. Close the Store copy before opening the portable app. A physical phone test from the installed 0.5.12 Store build is still pending.
 
 ## التفعيل بالكمبيوتر
 

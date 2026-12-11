@@ -1,6 +1,6 @@
 ## Linux 0.5.14 and Sukut Toggle 2.2.3
 
-[Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7)
+[Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-11/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/latest)
 
 The status pill uses the original Plasma layout with its green power symbol, divider and On or Off text. Use the left button to toggle filtering. The right button is gone. Button-only and full-size layouts remain available. If you installed a user copy, upgrade it with the new archive. A Snap update alone cannot replace the user copy.
 
@@ -19,8 +19,8 @@ Three builds of the same Sukut. Pick one; they don't share settings.
 | Package | Version | Where | Works on |
 |---|---|---|---|
 | Snap | 0.5.14 (stable) | [Snap Store](https://snapcraft.io/sukut) | Ubuntu 24.04 and 26.04 (tested), other distributions with snapd |
-| Flatpak | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
-| `.deb` | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/tag/v0.5.7) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
+| Flatpak | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
+| `.deb` | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
 
 All three need PipeWire and an x86-64 PC.
 

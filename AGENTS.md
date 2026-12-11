@@ -104,6 +104,8 @@ Tests that create virtual outputs switch the default output; warn the user first
 4. Bump the affected app's version and update the English/Arabic changelogs.
 5. Publishing, uploading or changing repository visibility needs the maintainer's instruction.
 
+Follow the [combined GitHub release workflow](docs/RELEASES.md) when publishing. Keep one current version per platform in the active release and keep earlier releases available.
+
 Tests: `Windows/tests/Sukut.UnitTests` (104), native `sukut_endpoint_tests`,
 `sukut_host_routing_tests`, `sukut_tray_tests`; Android focused unit tests under
 `Android/app/src/testEngine`; Linux `Linux/scripts/test-stage2.sh` … `test-stage8.sh`.
