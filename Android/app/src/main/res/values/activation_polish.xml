@@ -8,6 +8,7 @@
  <string name="status_off">Off</string>
  <string name="status_on_plural">On</string>
  <string name="status_off_plural">Off</string>
+ <string name="guide_numbered_step">%1$d. %2$s</string>
  <string name="route_open_computer">Open Sukut on your computer</string>
  <string name="route_open_computer_body">Windows or Linux · keep the phone connected by USB.</string>
  <string name="route_phone">Phone</string>

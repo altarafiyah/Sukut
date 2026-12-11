@@ -127,12 +127,6 @@ class SettingsActivity : Activity() {
             addView(ui.row(R.drawable.ic_sukut_tile, getString(R.string.worker), workerStatus) {
                 AppNavigation.openActivation(this@SettingsActivity)
             }.apply { tag = "settings_audio_worker" })
-            // Computer activation turned Developer options on; switching them off again is one tap here.
-            if (!DeveloperOptionsControl.usesWireless(this@SettingsActivity) && DeveloperOptionsControl.available(this@SettingsActivity) && DeveloperOptionsControl.developerEnabled(this@SettingsActivity))
-                addView(ui.row(R.drawable.ic_developer_tile, getString(R.string.dev_turn_off),
-                    ui.valueText(getString(R.string.dev_turn_off_note)), chevron = false) {
-                    DeveloperOptionsControl.changeFromGuide(this@SettingsActivity, false); recreate()
-                }.apply { tag = "settings_developer_off" })
         })
 
         root.addView(ui.space(24))

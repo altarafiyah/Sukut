@@ -21,10 +21,10 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 | Platform | Download | Needs |
 | --- | --- | --- |
 | Windows | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.12-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
-| Android | [APK 0.5.10](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-code80-Android-arm64.apk) | Android 10+, ARM64 |
+| Android | [APK 0.5.11](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.11-code81-Android-arm64.apk) | Android 10+, ARM64 |
 | Linux | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/sukut_0.5.14-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
-[Android speaker test and playback settings](docs/Android-playback.md) · [Android release build guide](docs/Android-release-builds.md)
+[Android speaker test and playback settings](docs/Android-playback.md) · [Android PC activation and Windows USB troubleshooting](docs/Android-activation.md) · [Android release build guide](docs/Android-release-builds.md)
 
 On Ubuntu, use Snap. The stable Snap Store version is 0.5.14.
 

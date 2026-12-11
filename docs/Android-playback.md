@@ -28,9 +28,9 @@ The Realme report describes recurring gaps even at maximum buffering. A temporar
 
 During steady playback, Light, Moderate and Maximum skip one model run per 16, 10 and 6 blocks respectively. On a skipped block, the previous separation mask applies to the current stereo spectrum. Paired blocks share a 40 ms budget. These are model call ratios, not measured total CPU savings. Rapid transitions can leak music. The default remains full processing.
 
-If updating from an earlier test build with the same code, install the new APK directly and reactivate the audio worker. The desktop installer normally skips an equal version code.
+After updating Sukut, reactivate the worker if the app asks. See the [PC activation guide](Android-activation.md).
 
-[Download the current Android APK, 0.5.10 code 80](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.10-code80-Android-arm64.apk).
+[Download the current Android APK, 0.5.11 code 81](https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.11-code81-Android-arm64.apk).
 
 ## Charging and sudden gaps
 

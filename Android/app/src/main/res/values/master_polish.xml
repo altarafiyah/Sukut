@@ -3,7 +3,6 @@
 <string name="recovery_return">Return to Sukut</string>
 <string name="recovery_pc_route">On your computer: Sukut → Phone → Activate Sukut</string>
 <string name="recovery_enable_debugging">Enable debugging</string>
-    <string name="dev_turn_off">Turn off Developer options</string>
     <string name="dev_turn_off_note">Turning off Developer options can stop Sukut. To reactivate over USB, turn Developer options and USB debugging back on, then reconnect your computer.</string>
     <string name="error_overload">Your phone couldn’t keep up with the sound, so Sukut stopped. Press Start to try again. If it happens often, choose more buffering in Engine performance.</string>
     <string name="error_worker">The audio worker stopped. Tap Activate Sukut to start it again.</string>
