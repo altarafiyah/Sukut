@@ -8,7 +8,7 @@ Don't confuse a published binary with a source-build prerequisite.
 
 - Windows **0.5.12** source (Store candidate 0.5.12.0): C# WinUI 3
   window, native C++20 tray host (`Sukut.exe`) and CPU audio engine (`SukutEngine.dll`), VB-CABLE routing.
-- Android **0.5.11 / code 81**, package `com.altarafiyah.sukut`, internal namespace
+- Android **0.6.0 / code 103**, package `com.altarafiyah.sukut`, internal namespace
   `com.osama.cleanwave`; Kotlin/Java, framework Views only, ARM64. Sukut runs its own
   ADB-activated audio worker (Wireless debugging on Android 11+, or USB from a PC).
 - Linux **0.5.14**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,
@@ -16,7 +16,8 @@ Don't confuse a published binary with a source-build prerequisite.
   `Linux/flatpak`, `Linux/snap`. See `Linux/README.md` and `Linux/PLAN.md`.
 - Icons: `tools/export-branding.py` writes every platform's resources from
   the five marks in `assets/branding/hand-icon-design-2026-11-13/` (the user picks a mark and a
-  background colour in Settings; default 05 on black) and `assets/branding/system-glyph/`
+  background colour in Settings; default 05 on black. Android 0.6.0 has its own vector marks,
+  a sixth mark and a white wave as the default; Windows and Linux still use the five) and `assets/branding/system-glyph/`
   (the original س, tray, Android tile and notification).
 - The Advanced Optimized access code is not in the source: only a salted SHA-256. Tests use a
   stand-in code; pass the real one as `SUKUT_ADVANCED_CODE` (or `-e advancedCode` for the

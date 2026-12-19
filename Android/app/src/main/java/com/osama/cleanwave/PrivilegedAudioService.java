@@ -44,6 +44,10 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private final Object lock = new Object();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Context context;
+    private android.media.projection.MediaProjection projection;
+    private Runnable prepareOutput;
+    private AudioDeviceInfo consentOutput;
+    private volatile boolean speechOutput;
     private volatile String status = "Idle";
     private AudioManager audioManager;
     private volatile PowerManager powerManager;
@@ -78,6 +82,40 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private volatile int sourceOtherDb = -20;
     private volatile int bufferingProfile = 0;
     private int cpuLevel;
+    private boolean smartMode;
+    private SmartTuner tuner;
+
+    @Override public void setSmartMode(boolean enabled) {
+        synchronized (lock) {
+            if (running.get()) throw new IllegalStateException("Change mode before starting playback");
+            smartMode = enabled && BuildConfig.ENGINE_RUNTIME;
+            tuner = null;
+            if (smartMode) cpuLevel = 0;
+        }
+    }
+
+    // Called under the route lock by the existing health poll, never by the PCM thread.
+    private void tunePlayback(String metrics) {
+        if (tuner == null || audioTrack == null || processor == null || !running.get()) return;
+        tuner.sample(android.os.SystemClock.elapsedRealtime(), metrics, audioTrack.getUnderrunCount(), processor.isStandby());
+        int target = tuner.getProfile();
+        if (target != bufferingProfile) {
+            int old = bufferingProfile;
+            bufferingProfile = target;
+            try {
+                int actual = audioTrack.setBufferSizeInFrames(outputBufferFrames());
+                if (actual <= 0) { bufferingProfile = old; return; }
+                processor.setBuffering(creditProfile());
+            } catch (IllegalStateException | IllegalArgumentException unavailable) {
+                bufferingProfile = old;
+                return;
+            }
+        }
+        if (cpuLevel != tuner.getCpu()) {
+            cpuLevel = tuner.getCpu();
+            processor.setCpuLevel(cpuLevel);
+        }
+    }
     private volatile int amplificationDb = 0;
     private volatile boolean silentRecovery = true;
     private volatile boolean effectsCompatibility = false;
@@ -91,6 +129,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private final AudioRouting.OnRoutingChangedListener outputRouteListener = router -> {
         synchronized (lock) {
             if (router == audioTrack && running.get()) {
+                if (consentOutput != null && !expectedRoute(audioTrack)) {
+                    audioTrack.setVolume(0f);
+                    pipelineFailed(generation, new IllegalStateException("Android 11 output changed"));
+                    return;
+                }
                 configureOutputBuffer();
                 if (submixSpeakerVolume != null) submixSpeakerVolume.requestRefresh();
                 if (submixFallback && Build.VERSION.SDK_INT >= 31) checkFallbackOutputAfterRouting();
@@ -104,6 +147,16 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
 
     public PrivilegedAudioService(Context context) {
         this.context = context;
+    }
+
+    // In-process only. The consent token never crosses the worker control channel.
+    public PrivilegedAudioService(Context context, android.media.projection.MediaProjection consent, AudioDeviceInfo output, Runnable prepareOutput) {
+        this(context);
+        if (Build.VERSION.SDK_INT != 30 || Process.myUid() != context.getApplicationInfo().uid)
+            throw new IllegalStateException("Playback capture requires the Android 11 app");
+        projection = java.util.Objects.requireNonNull(consent);
+        this.consentOutput = java.util.Objects.requireNonNull(output);
+        this.prepareOutput = prepareOutput;
     }
 
     @Override public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags)
@@ -139,9 +192,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             }
 
             try {
-                HiddenApiBypass.setHiddenApiExemptions("");
-                recordingRoutingEnabled.set(true);
+                if (projection == null) HiddenApiBypass.setHiddenApiExemptions("");
+                recordingRoutingEnabled.set(projection == null);
                 createRoutingPipeline();
+                speechOutput = false;
+                if (prepareOutput != null) prepareOutput.run();
                 audioRecord.startRecording();
                 if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                     throw new IllegalStateException("AudioRecord did not start");
@@ -161,15 +216,31 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                                     if (!running.get() || current != generation) return -1;
                                     if (playbackStarted.compareAndSet(false, true)) {
                                         track.play();
+                                        if (consentOutput != null) verifyOutput(track);
                                         configureOutputBuffer(track, record);
                                     } else if (resting) {
                                         // The paused buffer still holds its silent reserve,
                                         // so resuming keeps the configured delay and no gap.
                                         resting = false;
                                         track.play();
+                                        if (consentOutput != null) verifyOutput(track);
                                     }
                                 }
-                                return track.write(data, offset, count, AudioTrack.WRITE_BLOCKING);
+                                if (consentOutput != null && !expectedRoute(track)) {
+                                    track.setVolume(0f);
+                                    throw new IllegalStateException("Android 11 output changed");
+                                }
+                                int written = track.write(data, offset, count, AudioTrack.WRITE_BLOCKING);
+                                // Keep only a yes/no health flag for this route. No samples are retained.
+                                if (projection != null && !speechOutput) {
+                                    for (int i = offset + 1; i < offset + written; i += 2) {
+                                        if (data[i] > 0 || data[i] < -1) {
+                                            speechOutput = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                return written;
                             }
                             @Override public void standby() {
                                 synchronized (lock) {
@@ -347,10 +418,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         synchronized (lock) {
             if (uid < -1 || uid == Process.myUid()) throw new IllegalArgumentException("Selected source app is unavailable; choose it again in Advanced settings");
             int profile = Math.max(0, Math.min(3, buffering));
+            if (running.get() && smartMode) profile = bufferingProfile;
             if (running.get() && (profile != bufferingProfile || effects != effectsCompatibility || uid != sourceUid))
                 throw new IllegalStateException("Stop audio before changing buffering or effects compatibility");
             bufferingProfile = profile;
-            amplificationDb = Math.max(0, Math.min(12, amplification));
+            amplificationDb = Math.max(0, Math.min(CleanerPrefs.MAX_AMPLIFICATION_DB, amplification));
             silentRecovery = silent;
             effectsCompatibility = effects;
             sourceUid = uid;
@@ -372,6 +444,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             // Query PowerManager outside the lock shared by playback. The local
             // status/metrics still describe one consistent route generation.
             String metrics = processingMetricsLocked();
+            tunePlayback(metrics);
             return new String[]{Boolean.toString(isRunning()), getStatus(), metrics};
         }
     }
@@ -399,10 +472,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                     + (audioRecord == null ? "" : "; capture_capacity_frames=" + audioRecord.getBufferSizeInFrames())
                     + (audioRecord == null ? "" : "; capture_input_type=" + deviceType(audioRecord.getRoutedDevice()))
                     + (pipeline == null ? "" : pipeline.queueMetrics())
-                    + "; buffering=" + bufferingProfile + "; amplification_db=" + amplificationDb
+                    + "; smart=" + smartMode + "; buffering=" + bufferingProfile + "; amplification_db=" + amplificationDb
                     + "; silent_recovery=" + silentRecovery + "; effects_compatibility=" + effectsCompatibility
                     + "; recording_capture=" + (recordingExcluded?"output_excluded":recordingRouter==null?"idle":recordingRouter.status())
-                    + "; route=" + (submixFallback ? "submix_fallback" : "policy")
+                    + "; route=" + (projection != null ? "consented_playback" : submixFallback ? "submix_fallback" : "policy")
+                    + (projection == null ? "" : "; speech_output=" + speechOutput)
                     + timingMetrics();
     }
 
@@ -478,6 +552,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
             processor = new MusicRemovalProcessor(context, processingMode);
         } finally { Process.setThreadPriority(previousPriority); }
+        tuner = smartMode ? new SmartTuner(bufferingProfile) : null;
         processor.setReduction(musicReduction);
         processor.setVoiceBoost(voiceBoost);
         processor.setSourceMix(sourceVoiceDb, sourceMusicDb, sourceOtherDb);
@@ -486,6 +561,10 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         processor.setBuffering(bufferingProfile);
         processor.setCpuLevel(cpuLevel);
         sampleRate = processor.getSampleRate();
+        if (projection != null) {
+            createConsentedPlayback();
+            return;
+        }
         // app_process defaults to package "android", which Android 16 rejects
         // as audio attribution for UID 2000. Use the actual shell package.
         Context audioContext = Process.myUid() == 2000
@@ -594,7 +673,7 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             // the same normal-mixer floor and Bluetooth floor applied after routing.
             // Active buffering, effects, format and PCM are unchanged.
             int normalFloor = minTrack / (CHANNELS * BYTES_PER_SAMPLE * 2) + processor.getOutputFrames();
-            requested = Math.max(minTrack, Math.max(outputBufferFrames(), normalFloor) * CHANNELS * BYTES_PER_SAMPLE);
+            requested = Math.max(minTrack, Math.max(capacityFrames(), normalFloor) * CHANNELS * BYTES_PER_SAMPLE);
         }
         AudioAttributes.Builder playbackAttributes = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -641,6 +720,60 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         catch(RuntimeException unavailable){Log.w("SukutRecording","Playback capture compatibility unavailable",unavailable);}
     }
 
+    @TargetApi(30)
+    @SuppressLint("MissingPermission")
+    private void createConsentedPlayback() {
+        audioManager = context.getSystemService(AudioManager.class);
+        powerManager = context.getSystemService(PowerManager.class);
+        recordingExcluded = true;
+        if (sourceUid < -1) throw new IllegalStateException("Selected player unavailable");
+        android.media.AudioPlaybackCaptureConfiguration.Builder capture =
+                new android.media.AudioPlaybackCaptureConfiguration.Builder(projection)
+                        .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                        .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                        .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN);
+        if (sourceUid >= 0) capture.addMatchingUid(sourceUid);
+        AudioFormat.Builder pcm = new AudioFormat.Builder().setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT);
+        int input = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        int output = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        if (input <= 0 || output <= 0) throw new IllegalStateException("Playback format unavailable");
+        audioRecord = new AudioRecord.Builder().setAudioPlaybackCaptureConfig(capture.build())
+                .setAudioFormat(pcm.setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build())
+                .setBufferSizeInBytes(Math.max(input * 2, processor.getFirstInputFrames() * 4)).build();
+        normalOutputFloorFrames = output / 8 + processor.getOutputFrames();
+        minimumOutputFrames = bluetoothOutputFloorFrames = normalOutputFloorFrames;
+        // Speech has its own volume. Do not enter call mode or change call volume.
+        // The output is excluded both by usage and capture policy.
+        audioTrack = new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE).build())
+                .setAudioFormat(pcm.setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setBufferSizeInBytes(Math.max(output * 2, capacityFrames() * 4)).build();
+        if (!audioTrack.setPreferredDevice(consentOutput) || audioTrack.setVolume(0f) != AudioTrack.SUCCESS)
+            throw new IllegalStateException("Android 11 output unavailable");
+        configureOutputBuffer();
+        audioTrack.addOnRoutingChangedListener(outputRouteListener, new Handler(Looper.getMainLooper()));
+    }
+
+    private boolean expectedRoute(AudioTrack track) {
+        AudioDeviceInfo actual = track.getRoutedDevice();
+        return actual != null && actual.getId() == consentOutput.getId();
+    }
+
+    // A preferred device is only a request. Validate Android's actual route with
+    // silence before writing any processed speech, including after standby.
+    private void verifyOutput(AudioTrack track) {
+        track.setVolume(0f);
+        track.write(new byte[1920], 0, 1920, AudioTrack.WRITE_NON_BLOCKING);
+        for (int i = 0; i < 20 && !expectedRoute(track); i++) android.os.SystemClock.sleep(20);
+        if (!expectedRoute(track) || track.setVolume(0.35f) != AudioTrack.SUCCESS)
+            throw new IllegalStateException("Android 11 output unavailable");
+    }
+
     private void configureOutputBuffer() {
         if (audioTrack != null && audioRecord != null) configureOutputBuffer(audioTrack, audioRecord);
     }
@@ -662,6 +795,11 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         if (device == null || device.getType() == AudioDeviceInfo.TYPE_UNKNOWN) return;
         try { routeObserver.onOutputRouteChanged(device.getId(), device.getType()); }
         catch (android.os.RemoteException unavailable) { routeObserver = null; }
+    }
+
+    private int capacityFrames() {
+        // Reserve space only. configureOutputBuffer selects the actual startup latency.
+        return smartMode ? Math.max(outputBufferFrames(), 1536 + 3 * 1920) : outputBufferFrames();
     }
 
     private int outputBufferFrames() {

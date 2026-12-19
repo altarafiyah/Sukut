@@ -12,28 +12,23 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
 
-/**
- * Flat power control (0.5.10): the power symbol turns into five sound bars.
- * Starting: the symbol shrinks away while the bars rise and bounce (the loading motion).
- * On: the bars settle into the selected mode's shape and colour, and stay still.
- * Off: the bars sink to a line and the power symbol comes back.
- * Frames are drawn only while Home is on screen and something moves.
- */
+/** The power symbol transitions to five rounded, mix-sensitive pillars. */
 internal class PowerButton(context: Context, private val palette: UiPalette, private val sizeDp: Int = 136) : View(context) {
-    enum class State { OFF, STARTING, ON, STANDBY, ATTENTION, ACTIVATION_NEEDED }
+    enum class State { OFF, STARTING, ON, STANDBY, ATTENTION, CONNECTING, ACTIVATION_NEEDED }
     var state = State.OFF
         private set
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = density }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val activation = ActivationWave(context)
     private val glyph = context.getDrawable(R.drawable.ic_power)!!.mutate()
     private val activationGlyph = context.getDrawable(R.drawable.ic_disconnected_link)!!.mutate()
     private val sleepGlyph=context.getDrawable(R.drawable.ic_sleep)!!.mutate()
     private class Look(val base: Int, val ring: Int, val glyph: Int)
+    private var modeColor = palette.accent
     private var look = target(State.OFF)
     private var animator: ValueAnimator? = null
-    private var modeColor = palette.accent
     private val motion get() = ValueAnimator.areAnimatorsEnabled()
 
     /** 0 = power symbol, 1 = sound bars. */
@@ -47,24 +42,18 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
     fun setMode(id: Int, color: Int) {
         val shapeChanged = mode != id
         mode = id
-        if (modeColor != color) {
-            val from = look; modeColor = color; val to = target(state)
+        if (modeColor != color || shapeChanged) {
             animator?.cancel()
-            if (!motion || !isAttachedToWindow) { look = to; apply(to) } else {
-                val colors = ArgbEvaluator()
-                animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 260
-                    addUpdateListener {
-                        val f = it.animatedFraction
-                        fun mix(a: Int, b: Int) = colors.evaluate(f, a, b) as Int
-                        look = Look(mix(from.base, to.base), mix(from.ring, to.ring), mix(from.glyph, to.glyph)); apply(look)
-                    }
-                    start()
-                }
+            modeColor = color
+            if (motion && isAttachedToWindow && isShown) {
+                blend(look, target(state))
+            } else {
+                look = target(state)
+                apply(look)
+                settleNow()
+                invalidate()
             }
         }
-        // The bars glide into the new mode's shape.
-        if (shapeChanged) { lastFrame = 0L; postInvalidateOnAnimation() }
     }
     init { isClickable = true; isFocusable = true; apply(look) }
 
@@ -74,6 +63,9 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         if (next == state) { shown = true; return }
         val previous = state
         state = next
+        if (next == State.CONNECTING) activation.begin()
+        else if (next == State.ACTIVATION_NEEDED || next == State.ATTENTION || !motion) activation.reset()
+        else if (previous == State.CONNECTING && isAttachedToWindow && isShown) activation.complete()
         // Feel it when Sukut really comes on or goes off (not when Home first opens).
         if (shown && isAttachedToWindow) {
             if (next == State.ON && previous != State.STANDBY) SukutFeedback.powerOn(context)
@@ -82,7 +74,11 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         shown = true
         val from = look; val to = target(next)
         animator?.cancel()
-        if (!motion || !isAttachedToWindow) { look = to; apply(to); settleNow(); return }
+        if (!motion || !isAttachedToWindow) { look = to; apply(to); settleNow(); invalidate(); return }
+        blend(from, to)
+    }
+
+    private fun blend(from: Look, to: Look) {
         val colors = ArgbEvaluator()
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 260
@@ -97,7 +93,8 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         lastFrame = 0L; postInvalidateOnAnimation()
     }
     private fun target(state: State) = when (state) {
-        State.OFF -> Look(palette.cardAlt, palette.divider, palette.secondary)
+        State.CONNECTING -> Look(ThemeColors.mix(palette.cardAlt,modeColor,.09f), 0, modeColor)
+        State.OFF -> Look(ThemeColors.mix(palette.card, modeColor, .14f), modeColor, modeColor)
         State.ON -> Look(modeColor, 0, ThemeColors.onAccent(modeColor))
         // No outlined "loading circle": the button is already the mode colour, a little dimmer.
         State.STARTING -> Look(ThemeColors.mix(palette.card, modeColor, .62f), 0, ThemeColors.onAccent(modeColor))
@@ -135,15 +132,14 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         optimized = next
         if (mode == CleanerPrefs.SOURCE_OPTIMIZED && state == State.ON) { lastFrame = 0L; postInvalidateOnAnimation() }
     }
-    private fun settleNow() { morph = morphTarget(); for (i in 0 until BARS) heights[i] = barTarget(i); invalidate() }
+    private fun settleNow() { morph = morphTarget(); for (i in 0 until BARS) heights[i] = barTarget(i) }
 
     /** Moves morph and bar heights towards their targets; true while anything still moves. */
     private fun step(): Boolean {
         val now = System.nanoTime()
         val dt = if (lastFrame == 0L) 1f / 60 else ((now - lastFrame) / 1e9f).coerceIn(0f, .05f)
         lastFrame = now
-        // Bounce while starting; once on, the bars stop.
-        if (state == State.STARTING) phase = (phase + dt * .9f) % 1f
+        if (state == State.STARTING) phase = (phase + dt * .6f) % 1f
         val k = 1f - exp(-dt / .09f)
         var moving = state == State.STARTING
         val m = morphTarget()
@@ -161,19 +157,24 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         setMeasuredDimension(resolveSize(size, widthMeasureSpec), resolveSize(size, heightMeasureSpec))
     }
     override fun onDraw(canvas: Canvas) {
-        val moving = if (motion) step() else { settleNow(); false }
+        val animated = motion
+        val moving = if (animated) step() else { settleNow(); false }
         val cx = width / 2f; val cy = height / 2f; val radius = minOf(width, height) * .39f
         canvas.drawCircle(cx, cy, radius, fill)
         if (ring.color != 0) canvas.drawCircle(cx, cy, radius - density / 2, ring)
+        val reveal = activation.draw(canvas, cx, cy, radius, look.glyph, modeColor,
+            state == State.CONNECTING, animated)
+        if (reveal < 1f && animated && isShown && windowVisibility == VISIBLE) postInvalidateOnAnimation()
+        if (reveal == 0f) return
         // A clean hand-over: the symbol fades out first (no shrinking ring that reads as a
         // loading circle), then the bars rise; turning off reverses it.
-        val symbolAlpha = (1f - morph / .35f).coerceIn(0f, 1f)
-        val barsIn = ((morph - .30f) / .70f).coerceIn(0f, 1f)
+        val symbolAlpha = reveal * (1f - morph / .35f).coerceIn(0f, 1f)
+        val barsIn = reveal * ((morph - .30f) / .70f).coerceIn(0f, 1f)
         if (symbolAlpha > .001f) {
-            val g = radius * .44f
+            val g = radius * .44f * (.84f + .16f * reveal)
             val symbol = when (state) {
                 State.STANDBY -> sleepGlyph
-                State.ACTIVATION_NEEDED -> activationGlyph
+                State.ATTENTION, State.ACTIVATION_NEEDED -> activationGlyph
                 else -> glyph
             }
             symbol.alpha = (symbolAlpha * 255).toInt()
@@ -182,19 +183,23 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         }
         if (barsIn > .001f) {
             bar.strokeWidth = radius * .105f
-            bar.alpha = (barsIn * 255).toInt().coerceIn(0, 255)
-            val gap = radius * .21f
-            val maxHalf = radius * .36f
-            for (i in 0 until BARS) {
-                val x = cx + (i - (BARS - 1) / 2f) * gap
-                val half = maxOf(bar.strokeWidth * .02f, maxHalf * heights[i] * barsIn)
-                canvas.drawLine(x, cy - half, x, cy + half, bar)
+            bar.alpha = (barsIn * 255).toInt()
+            for (i in heights.indices) {
+                val x = cx + (i-2)*radius*.21f
+                val half = radius*.36f*heights[i]*barsIn
+                canvas.drawLine(x, cy-half, x, cy+half, bar)
             }
             bar.alpha = 255
         }
-        if (moving) postInvalidateOnAnimation()
+        if (animated && isShown && windowVisibility == VISIBLE) {
+            if (moving) postInvalidateOnAnimation()
+        }
     }
-    override fun onDetachedFromWindow() { animator?.cancel(); animator = null; super.onDetachedFromWindow() }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) invalidate()
+    }
+    override fun onDetachedFromWindow() { activation.reset(); animator?.cancel(); animator = null; super.onDetachedFromWindow() }
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = "android.widget.Switch"; info.isCheckable = true

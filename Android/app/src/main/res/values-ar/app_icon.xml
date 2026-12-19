@@ -2,14 +2,16 @@
 <resources>
     <string name="app_icon">أيقونة التطبيق</string>
     <string name="app_icon_color">لون الخلفية</string>
-    <string name="app_icon_updated">حُفظت الأيقونة. تتغيّر عند الخروج من سُكوت.</string>
-    <string name="icon_mark_soft">حرف السين</string>
-    <string name="icon_mark_wave">سين متموّجة</string>
-    <string name="icon_mark_wordmark">كلمة سُكوت</string>
-    <string name="icon_mark_gold">الذهبي الأصلي</string>
-    <string name="icon_mark_blue">أبيض وأزرق</string>
+    <string name="app_icon_hint">تتغيّر الأيقونة على الشاشة الرئيسية عند الخروج من سُكوت.</string>
+    <string name="app_icon_design">الشكل</string>
+    <string name="icon_mark_soft">حرير</string>
+    <string name="icon_mark_wave">تموّج</string>
+    <string name="icon_mark_wordmark">مدار</string>
+    <string name="icon_mark_gold">ضوء النجمة</string>
+    <string name="icon_mark_blue">موجة السين</string>
     <string name="icon_color_black">أسود</string>
     <string name="icon_color_graphite">رمادي داكن</string>
     <string name="icon_color_navy">كحلي</string>
     <string name="icon_color_forest">أخضر داكن</string>
+    <string name="icon_resonance">رنين</string>
 </resources>

@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Only Android 11's optional, consent-based playback capture route. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -210,6 +213,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
         <activity android:name=".LocalActivationActivity" android:exported="false" />
+        <activity android:name=".TogglesActivity" android:exported="false" />
         <activity android:name=".ReactivationActivity" android:exported="false" android:launchMode="singleTop" />
         <!-- Opened by Sukut on the computer over ADB while it activates the worker. Only the ADB
              shell (which holds WRITE_SECURE_SETTINGS) can start it; it only shows progress. -->
@@ -217,11 +221,19 @@
             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
         <service android:name=".LocalActivationService" android:exported="false" android:foregroundServiceType="shortService" />
 
+        <receiver android:name=".UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".LowCpuReceiver" android:exported="false" />
+        <!-- Media projection is used only on Android 11. Its permission exists from Android 14,
+             where Sukut uses the special-use type, so the permission would never be used. -->
         <service
             android:name=".CleanerService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|mediaProjection"
+            tools:ignore="ForegroundServicePermission">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a user-enabled system-wide output audio DSP effect active" />
@@ -275,6 +287,33 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+            <activity-alias android:name=".Launcher_pulse_black" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_black" android:roundIcon="@mipmap/ic_launcher_pulse_black" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_graphite" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_graphite" android:roundIcon="@mipmap/ic_launcher_pulse_graphite" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_navy" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_navy" android:roundIcon="@mipmap/ic_launcher_pulse_navy" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_forest" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_forest" android:roundIcon="@mipmap/ic_launcher_pulse_forest" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_burgundy" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_burgundy" android:roundIcon="@mipmap/ic_launcher_pulse_burgundy" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_plum" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_plum" android:roundIcon="@mipmap/ic_launcher_pulse_plum" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_teal" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_teal" android:roundIcon="@mipmap/ic_launcher_pulse_teal" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_orange" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_orange" android:roundIcon="@mipmap/ic_launcher_pulse_orange" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher_pulse_raspberry" android:targetActivity=".MainActivity" android:icon="@mipmap/ic_launcher_pulse_raspberry" android:roundIcon="@mipmap/ic_launcher_pulse_raspberry" android:enabled="false" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>

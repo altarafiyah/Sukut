@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_title">Keep Sukut running</string>
+    <string name="background_body">Optional. Your phone is less likely to close Sukut, and phone activation can reconnect by itself.</string>
+    <string name="background_battery">Tap Open settings, then Battery.</string>
+    <string name="background_unrestricted">Choose Unrestricted. Some phones call it Don’t optimise.</string>
+    <string name="background_xiaomi_autostart">Tap Open settings and turn on Autostart.</string>
+    <string name="background_xiaomi_battery">Open Battery or Battery saver, then choose No restrictions.</string>
+    <string name="background_xiaomi_lock">Open recent apps, hold Sukut and tap the lock.</string>
+    <string name="background_oppo_battery">Tap Open settings, then Battery usage.</string>
+    <string name="background_oppo_allow">Turn on Allow auto launch and Allow background activity.</string>
+    <string name="background_oppo_lock">Open recent apps, tap the menu above Sukut and choose Lock.</string>
+    <string name="background_open">Open settings</string>
+    <string name="background_done">Sukut’s battery use is unrestricted.</string>
+    <string name="background_note">Names can vary by phone.</string>
+    <!-- Names shown inside the pictures. They match the words in the steps above. -->
+    <string name="background_label_battery">Battery</string>
+    <string name="background_label_unrestricted">Unrestricted</string>
+    <string name="background_label_autostart">Autostart</string>
+    <string name="background_label_no_restrictions">No restrictions</string>
+    <string name="background_label_battery_usage">Battery usage</string>
+    <string name="background_label_auto_launch">Allow auto launch</string>
+    <string name="background_label_background">Allow background activity</string>
+    <string name="background_label_lock">Lock</string>
+</resources>

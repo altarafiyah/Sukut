@@ -58,9 +58,16 @@ object UiPrefs {
         return base.createConfigurationContext(config)
     }
 
-    fun tinted(context: Context): Boolean = prefs(context).getBoolean("surface_tinted", false)
+    // Both modes start solid and remember independent overrides.
+    private fun tintKey(dark: Boolean) = if (dark) "surface_tinted" else "surface_tinted_light"
+    fun tinted(context: Context): Boolean {
+        val dark = isDark(context)
+        return prefs(context).getBoolean(tintKey(dark), false)
+    }
     fun tintColor(context: Context): Int = prefs(context).getInt("surface_tint_color", 0xFF2379B5.toInt()) or 0xFF000000.toInt()
-    fun setTinted(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("surface_tinted", enabled).apply() }
+    fun setTinted(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(tintKey(isDark(context)), enabled).apply()
+    }
     fun setTintColor(context: Context, color: Int) { prefs(context).edit().putInt("surface_tint_color", color or 0xFF000000.toInt()).apply() }
     fun signature(context: Context): String = "${theme(context)}:${language(context)}:${tinted(context)}:${tintColor(context)}"
     fun setupCompleted(context: Context): Boolean = prefs(context).getBoolean("sukut_setup_v1", false)
@@ -71,5 +78,10 @@ object UiPrefs {
             .coerceIn(WorkerGuide.PHONE, WorkerGuide.WINDOWS)
     }
     fun setActivationMethod(context: Context, method: Int) { prefs(context).edit().putInt("activation_method",method.coerceIn(0,1)).apply() }
-    fun finishSetup(context: Context) { prefs(context).edit().putBoolean("sukut_setup_v1", true).apply() }
+    private const val WELCOME = "welcome_060_seen"
+    fun needsWelcome(context: Context) = setupCompleted(context) && !prefs(context).getBoolean(WELCOME, false)
+    fun dismissWelcome(context: Context) = prefs(context).edit().putBoolean(WELCOME, true).apply()
+    fun finishSetup(context: Context) {
+        prefs(context).edit().putBoolean("sukut_setup_v1", true).putBoolean(WELCOME, true).apply()
+    }
 }

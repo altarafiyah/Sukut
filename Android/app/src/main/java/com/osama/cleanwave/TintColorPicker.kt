@@ -86,7 +86,7 @@ internal object TintColorPicker {
                 if (ThemeColors.parseHex(code.text.toString()) == null) { code.error = activity.getString(R.string.tint_hex_error); code.requestFocus() }
                 else { dialog?.dismiss(); onSave(selected) }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(18) })
-            addView(ui.button(android.R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+            addView(ui.button(android.R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.actionGapPx })
         }
         return ui.sheet(body).also { dialog = it }
     }

@@ -190,7 +190,7 @@ class PhoneTuningTest {
         assertFalse(CleanerService.isAlive)
         CleanerPrefs.setBuffering(context,profile)
         CleanerPrefs.setSourcePreset(context,mode)
-        CleanerPrefs.setAmplification(context,0)
+        CleanerPrefs.setAmplification(context,on=false)
         CleanerPrefs.setEffectsCompatibility(context,arguments.getString("effects")!="false")
         if(enabled) {
             val home=ins.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

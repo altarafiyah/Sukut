@@ -1,4 +1,4 @@
 <resources>
- <string name="help_filter_misses">مرشّح الموسيقى ليس مثاليًا. قد تبقى بعض الآلات مسموعة.</string>
+ <string name="help_filter_misses">قد تبقى بعض الآلات الموسيقية مسموعة.</string>
  <string name="help_buffer_intro">يحدّد مدة انتظار سُكوت قبل تشغيل الصوت المعالَج. الانتظار قليلًا يمنح الهاتف وقتًا ليحافظ على تشغيل سلس.</string>
 </resources>

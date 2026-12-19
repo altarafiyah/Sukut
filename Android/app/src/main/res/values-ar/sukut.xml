@@ -2,7 +2,7 @@
 <resources>
  <string name="audio_mode">وضع الصوت</string>
  <string name="music_filter">مرشّح الموسيقى</string>
- <string name="optimized">محسّن</string>
+ <string name="optimized">مزج مخصّص</string>
  <string name="strict">صارم</string>
  <string name="muted">مكتوم</string>
  <string name="mode_off_detail">الصوت الأصلي، دون ترشيح.</string>
@@ -30,7 +30,6 @@
  <string name="buffer_balanced">متوازن</string>
  <string name="buffer_maximum">الأكبر</string>
  <string name="amplification">تضخيم الصوت</string>
- <string name="amplification_hint">تضخيم أثناء المعالجة مع حماية من القص. الافتراضي: 0 dB.</string>
  <string name="dolby_available">Dolby متوفر على هذا الجهاز</string>
  <string name="effects_system_managed">تحت تحكم جهازك</string>
  <string name="cannot_open_settings">افتح «الصوت» من إعدادات جهازك.</string>
@@ -42,20 +41,22 @@
  <string name="setup_language">اختر اللغة</string>
  <string name="setup_worker_title">تفعيل سُكوت</string>
  <string name="setup_worker_body">اختر طريقة واحدة. إذا كان سُكوت موجودًا على الكمبيوتر، فالتفعيل عبر USB أسرع.</string>
- <string name="setup_worker_required">فعّل عامل الصوت للمتابعة.</string>
- <string name="setup_sound_title">صوتك</string>
- <string name="setup_sound_body">اختر طريقة تشغيل الصوت.</string>
  <string name="setup_ready_title">اختر وضع الصوت</string>
- <string name="setup_ready_body">اختر وضعًا، ثم اضغط زر التشغيل. يتذكّره زر الإعدادات السريعة.</string>
- <string name="setup_model_note">قد تبقى بعض الموسيقى بحسب المحتوى.</string>
+ <string name="setup_ready_body">اضغط زر التشغيل بعد الاختيار. يتذكّر زر الإعدادات السريعة وضعك.</string>
  <string name="next">التالي</string>
  <string name="finish_setup">ابدأ الاستخدام</string>
  <string name="developed_by">تطوير</string>
- <string name="sukut_changelog_latest">الإصدار 0.5.10\n• إذا استمر تقطّع الصوت، فعّل وضع المعالجة الخفيفة من «أداء المحرّك». قد تقلّ دقّة الفلترة قليلًا.</string>
+ <string name="watch_phone_tutorial">شاهد فيديو التفعيل</string>
+ <string name="sukut_changelog_latest">0.6.0\n• يضبط الوضع الذكي التخزين المؤقت واستهلاك المعالج حسب أداء جهازك، ويمكن تفعيل الأداء الموصى به من شاشة الترحيب بعد التحديث.\n• ضخّم الصوت حتى ‎+20 dB، دائمًا أو عند إيقاف Dolby ومؤثرات الهاتف فقط.\n• أخفِ إشعار سُكوت من الإعدادات أو من آخر صفحة في الإعداد.\n• صفحات إعداد جديدة تساعد على إبقاء سُكوت قيد العمل وإضافة أزرار الإعدادات السريعة.\n• بعد إعادة تشغيل الهاتف، يعيد سُكوت تفعيل تصحيح الأخطاء اللاسلكي والاتصال عند فتحه.\n• إصلاح توقف التطبيق بعد إعادة تشغيل الهاتف على أندرويد 15 أو أحدث.\n• تحسين استعادة الصوت بعد الانقطاع.\n• شاشة رئيسية جديدة، وألوان إضافية لأيقونة التطبيق، والموجة البيضاء هي الأيقونة الافتراضية.\n• ترتدّ الصفحات بسلاسة عند نهاية التمرير، وانتقلت خيارات الخلفية إلى المزيد من إعدادات المظهر.</string>
  <string name="notification_mode">وضع الصوت: %1$s</string>
  <string name="home_tap_to_start">اضغط للتشغيل · %1$s</string>
  <string name="power_turn_on">تشغيل سُكوت</string>
  <string name="power_turn_off">إيقاف سُكوت</string>
  <string name="about_tagline">استمتع بالإنترنت، بلا موسيقى.</string>
  <string name="version_value">الإصدار %1$s</string>
+ <string name="more_appearance">المزيد من إعدادات المظهر</string>
+ <string name="hide_appearance">إخفاء إعدادات المظهر</string>
+ <string name="compat_denied">لم يُمنح إذن الصوت. اسمح به في إعدادات التطبيق لاستخدام التقاط الصوت في أندرويد 11.</string>
+ <string name="compat_cancelled">لم تبدأ مشاركة الصوت. اضغط على إعداد الصوت للمحاولة مجددًا.</string>
+ <string name="compat_busy">جارٍ إيقاف الصوت. حاول بعد لحظات.</string>
 </resources>

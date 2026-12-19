@@ -20,6 +20,10 @@ internal object AudioTools {
     }
     /** Android's Wi-Fi panel over Sukut where available, otherwise Wi-Fi settings. */
     fun openWifi(activity: Activity) = open(activity, listOf(Intent(Settings.Panel.ACTION_WIFI), Intent(Settings.ACTION_WIFI_SETTINGS)))
+    /** Sukut's own page in Android settings. It holds the battery and autostart choices and needs no permission. */
+    fun openAppSettings(activity: Activity) = open(activity, listOf(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)),
+        Intent(Settings.ACTION_SETTINGS)))
     fun openAboutPhone(activity: Activity) = open(activity, listOf(
         Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS)))
     fun website(activity: Activity, url: String) = open(activity, listOf(Intent(Intent.ACTION_VIEW, Uri.parse(url))))

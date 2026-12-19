@@ -190,7 +190,7 @@ class SukutBetaUiReviewTest {
                     var help: android.app.Dialog? = null
                     ins.runOnMainSync { help = AudioHelp.showPerformance(home) }; settle()
                     val sections = views(help!!.window!!.decorView).first { it.tag == "performance_help_sections" } as ViewGroup
-                    assertEquals(4, sections.childCount); assertFalse(help is android.app.AlertDialog)
+                    assertEquals(5, sections.childCount); assertFalse(help is android.app.AlertDialog)
                     assertPinnedAction(help!!)
                     assertTextFits(help!!.window!!.decorView); screenshot("playback-help-$locale")
                     ins.runOnMainSync { help!!.dismiss() }
@@ -205,7 +205,14 @@ class SukutBetaUiReviewTest {
                 val settings = launch(SettingsActivity::class.java)
                 try {
                     ins.runOnMainSync {
-                        assertTrue(views(settings.window.decorView).first { it.tag == "brand_icon" }.clipToOutline)
+                        // The chosen icon is drawn as one rounded tile: solid in the middle, clear at the corners.
+                        val brand = views(settings.window.decorView).first { it.tag == "brand_icon" } as android.widget.ImageView
+                        val tile = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                        brand.drawable.constantState?.newDrawable()?.mutate().let { it ?: brand.drawable }.run {
+                            val old = android.graphics.Rect(bounds); setBounds(0, 0, 96, 96); draw(android.graphics.Canvas(tile)); bounds = old
+                        }
+                        assertEquals("Icon corners are not rounded", 0, android.graphics.Color.alpha(tile.getPixel(0, 0)))
+                        assertEquals(255, android.graphics.Color.alpha(tile.getPixel(48, 10)))
                         for (tag in listOf("appearance_choice", "language_choice")) {
                             val choice = views(settings.window.decorView).first { it.tag == tag } as ViewGroup
                             val heights = (0 until choice.childCount).map { choice.getChildAt(it).height }

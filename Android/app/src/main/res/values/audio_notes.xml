@@ -1,4 +1,4 @@
 <resources>
- <string name="help_filter_misses">Music Filter is not perfect. Some instruments may still be heard.</string>
+ <string name="help_filter_misses">Some instruments may still be audible.</string>
  <string name="help_buffer_intro">This controls how long Sukut waits before playing the cleaned sound. Waiting a little gives your phone time to keep playback steady.</string>
 </resources>

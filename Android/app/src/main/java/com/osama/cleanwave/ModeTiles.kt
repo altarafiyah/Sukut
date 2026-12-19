@@ -34,12 +34,12 @@ internal class ModeTiles(
         isBaselineAligned = false
         orientation = if (ui.compact) VERTICAL else HORIZONTAL
         modes.forEachIndexed { index, mode ->
-            val fill = ui.rounded(ui.cardColor, 18)
+            val fill = ui.rounded(ui.cardColor, 22)
             val icon = ImageView(activity).apply {
-                setImageResource(animatedIcon(mode.id) ?: mode.icon); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                setImageResource(when(mode.id){CleanerPrefs.SOURCE_MUSIC_FILTER -> R.drawable.home_filter; CleanerPrefs.SOURCE_OPTIMIZED -> R.drawable.home_mix; CleanerPrefs.SOURCE_STRICT -> R.drawable.ic_lock; else -> mode.icon}); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             val label = ui.text(mode.label, 14f, true).apply {
-                minLines = 2; maxLines = 2; includeFontPadding = true
+                minLines = 1; maxLines = 2; includeFontPadding = true
                 gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -48,7 +48,8 @@ internal class ModeTiles(
                 gravity = Gravity.CENTER
                 tag = "mode_${mode.id}"
                 minimumHeight = ui.dp(if (ui.compact) 56 else 84)
-                setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12))
+                val inset = ui.dp(if (ui.large) 20 else 12)
+                setPadding(ui.dp(8), inset, ui.dp(8), inset)
                 background = fill
                 isClickable = true; isFocusable = true
                 contentDescription = activity.getString(mode.label) + ", " + activity.getString(mode.description)
@@ -58,11 +59,11 @@ internal class ModeTiles(
                         info.className = "android.widget.RadioButton"; info.isCheckable = true; info.isChecked = host.isSelected
                     }
                 }
-                addView(icon, LayoutParams(ui.dp(26), ui.dp(26)).apply {
+                addView(icon, LayoutParams(ui.dp(30), ui.dp(30)).apply {
                     if (ui.compact) marginEnd = ui.dp(12) else bottomMargin = ui.dp(6)
                 })
                 addView(label, LayoutParams(if (ui.compact) 0 else -1, -2, if (ui.compact) 1f else 0f))
-                ui.springPress(this, .95f)
+                
                 setOnClickListener { if (selectedId != mode.id) ui.tap(this); onSelect(mode.id) }
             }
             tiles.add(Tile(mode.id, view, fill, icon, label))
@@ -71,17 +72,10 @@ internal class ModeTiles(
         }
     }
 
-    private fun animatedIcon(id: Int): Int? = when (id) {
-        CleanerPrefs.SOURCE_MUSIC_FILTER -> R.drawable.avd_music_filter
-        CleanerPrefs.SOURCE_OPTIMIZED -> R.drawable.avd_sliders
-        CleanerPrefs.SOURCE_STRICT -> R.drawable.avd_lock
-        else -> null
-    }
-
     fun select(id: Int, available: Boolean = true) {
-        val previous = selectedId
+        
         selectedId = id
-        val animate = previous != Int.MIN_VALUE && previous != id && ui.motion && isAttachedToWindow
+        
         tiles.forEach { tile ->
             val on = tile.id == id
             tile.view.isSelected = on; tile.view.isEnabled = available; tile.view.alpha = if (available) 1f else .5f
@@ -93,14 +87,7 @@ internal class ModeTiles(
             val stroke = if (on) color else ui.cardColor
             val iconTint = if (on) ink else ui.secondary
             val text = if (on) ink else ui.primary
-            tile.paint(fill, stroke, iconTint, text, ui.dp(2))
-            if (animate && on) {
-                // The border changes immediately. Only the selected mode's icon animates.
-                (tile.icon.drawable as? android.graphics.drawable.AnimatedVectorDrawable)?.let {
-                    it.stop()
-                    it.start()
-                }
-            }
+            tile.paint(fill, stroke, iconTint, text, ui.dp(1))
         }
     }
 }

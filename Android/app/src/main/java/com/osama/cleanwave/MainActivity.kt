@@ -3,15 +3,12 @@ package com.osama.cleanwave
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
-import android.app.StatusBarManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,6 +27,12 @@ import android.widget.TextView
  * visibility of existing views.
  */
 class MainActivity : Activity() {
+    private var welcome: Dialog? = null
+    private var hideNotification: Dialog? = null
+    private val askToHideNotification = Runnable {
+        if (resumed && hasWindowFocus() && hideNotification?.isShowing != true && SukutNotification.shouldAsk(this))
+            hideNotification = SukutNotification.ask(this, ui)
+    }
     private lateinit var ui: MobileUi
     private lateinit var home: BounceScrollView
     private lateinit var hero: LinearLayout
@@ -48,8 +51,9 @@ class MainActivity : Activity() {
     private lateinit var backgroundPanel: LinearLayout
     private lateinit var backgroundSlider: SeekBar
     private lateinit var backgroundValue: TextView
-    private lateinit var qualityValue: TextView
+    private lateinit var qualityValue: RainbowBrandView
     private lateinit var qualityDetail: TextView
+    private lateinit var workerBadge: TextView
     private lateinit var qualityRow: View
     private var paintedBuffer = -1
     private var trackingBackground = false
@@ -60,6 +64,7 @@ class MainActivity : Activity() {
     private var advancedDialog: Dialog? = null
     private var modeHelpDialog: Dialog? = null
     private var performanceDialog: Dialog? = null
+    private var cpuConfirmation: Dialog? = null
     private var resumed = false
     private var appearance = ""
     private var selectionSignature = ""
@@ -73,10 +78,23 @@ class MainActivity : Activity() {
     }
     // A newly ready worker clears the last failure and starts filtering if the user asked to.
     private val binderReceived = WorkerConnection.OnChanged { handler.post {
+        if (ready()) LocalActivationState.computerReady()
         if (ready() && !CleanerPrefs.isEnabled(this) && CleanerPrefs.status(this) != "Off" && CleanerPrefs.status(this) != "Stopping") CleanerPrefs.setStatus(this, "Off")
         if (resumed && !AppNavigation.hasActivationHost() && PowerActivationRequest.consumeIfReady()) PlaybackController.enable(this)
         if (resumed) updateUi.run()
     } }
+    private val activationChanged: () -> Unit = {
+        if (resumed) {
+            handler.removeCallbacks(updateUi)
+            handler.post(updateUi)
+            handler.post(offerPairing)
+        }
+    }
+    /** Android dropped the pairing: show the way back once, without waiting for a tap. */
+    private val offerPairing = Runnable {
+        if (resumed && hasWindowFocus() && PairingLost.offer(this) && UiPrefs.setupCompleted(this) && !ready() &&
+            !LocalActivationState.busy && DeveloperOptionsControl.usesWireless(this)) openPairing()
+    }
     private val binderDead = WorkerConnection.OnChanged { if (resumed) handler.post(updateUi) }
 
     override fun attachBaseContext(base: Context) { super.attachBaseContext(UiPrefs.wrapLocale(base)) }
@@ -84,11 +102,13 @@ class MainActivity : Activity() {
         setTheme(if (UiPrefs.isDark(this)) R.style.Theme_CleanWave_Dark else R.style.Theme_CleanWave_Light)
         super.onCreate(state)
         if (state == null) StartupMotion.dismissLaunchWindow(this)
+        selectedOutput = state?.getInt("consent_output_id", -1) ?: -1
         appearance = UiPrefs.signature(this)
         CleanerPrefs.prepareNewEngine(this)
 
         ui = MobileUi(this); ui.styleBars()
         home = buildUi(); setContentView(home)
+        LocalActivationState.add(activationChanged)
         WorkerConnection.addListener(binderReceived); WorkerConnection.addListener(binderDead)
         
         if (state == null && !UiPrefs.setupCompleted(this) && AppNavigation.resumeActivationHost(this)) { if(!isTaskRoot) finish(); return }
@@ -107,50 +127,83 @@ class MainActivity : Activity() {
         super.onResume()
         if(!AppNavigation.hasActivationHost() && PowerActivationRequest.consumeIfReady()) PlaybackController.enable(this)
         resumed = true
+        if (UiPrefs.setupCompleted(this)) DeviceCalibration.start(this)
         if (appearance != UiPrefs.signature(this)) {
             // Let the Settings pop complete before replacing Home for a new locale/theme.
             handler.removeCallbacks(applyAppearance); handler.postDelayed(applyAppearance, 280); return
         }
         CleanerPrefs.registerListener(this, preferencesListener)
+        if (intent.getBooleanExtra(PlaybackAlerts.REVIEW_CPU_SAVINGS, false)) {
+            intent.removeExtra(PlaybackAlerts.REVIEW_CPU_SAVINGS)
+            PlaybackAlerts.clearAdvice(this)
+            reviewCpuSavings()
+        }
         handler.removeCallbacks(expiry); handler.post(updateUi)
-        if (UiPrefs.setupCompleted(this)) handler.postDelayed({ if(resumed) offerPermissionsAndTile() }, 700)
+        if (UiPrefs.needsWelcome(this) && intent.action == Intent.ACTION_MAIN && !AppNavigation.hasActivationHost()) {
+            if (welcome == null) welcome = ReleaseWelcome.show(this, ui)
+        } else if (UiPrefs.setupCompleted(this)) handler.postDelayed({ if(resumed && welcome?.isShowing != true) offerPermissionsAndTile() }, 700)
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        handler.removeCallbacks(offerPairing)
+        if (hasFocus && PairingLost.offer(this)) handler.postDelayed(offerPairing, 400)
     }
     override fun onPause() {
         resumed = false
         heroBackdrop?.pause()
         CleanerPrefs.unregisterListener(this, preferencesListener)
-        handler.removeCallbacks(expiry); handler.removeCallbacks(updateUi)
+        handler.removeCallbacks(expiry); handler.removeCallbacks(updateUi); handler.removeCallbacks(offerPairing)
         handler.removeCallbacks(applyAppearance)
         super.onPause()
     }
     override fun onDestroy() {
+        welcome?.dismiss(); welcome = null
+        hideNotification?.dismiss(); hideNotification = null
         advancedDialog?.dismiss(); advancedDialog = null
         modeHelpDialog?.dismiss(); modeHelpDialog = null
         performanceDialog?.dismiss(); performanceDialog = null
+        cpuConfirmation?.dismiss(); cpuConfirmation = null
         heroBackdrop?.pause()
         handler.removeCallbacksAndMessages(null)
+        LocalActivationState.remove(activationChanged)
         WorkerConnection.removeListener(binderReceived); WorkerConnection.removeListener(binderDead)
         
         super.onDestroy()
     }
 
+    private fun reviewCpuSavings() {
+        // A gap notification can outlive playback or a change to the buffer.
+        fun stillRelevant() = !CleanerPrefs.smart(this) && CleanerService.isAlive && CleanerPrefs.isEnabled(this) &&
+            CleanerPrefs.buffering(this) == 3 && !CleanerPrefs.lowCpuMode(this)
+        if (!stillRelevant() || cpuConfirmation?.isShowing == true) return
+        cpuConfirmation = EnginePerformance.confirmCpuSavings(this, 1) {
+            if (stillRelevant()) {
+                CleanerPrefs.setCpuLevel(this, 1)
+                refresh()
+            }
+        }.also { opened ->
+            opened.setOnDismissListener { if (cpuConfirmation === opened) cpuConfirmation = null }
+        }
+    }
+
     private fun buildUi(): BounceScrollView {
-        val root = ui.root(if (ui.large) 1040 else 640)
+        val root = ui.root(if (ui.large) 1040 else 640, if (ui.large) 12 else 4)
         root.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(4), ui.dp(10), 0, 0)
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(ui.title(R.string.app_name))
-                addView(ui.text(R.string.beta_home_tagline, 13f, color = ui.secondary))
+                workerBadge=ui.text(R.string.worker_ready_short, 13f, color=ui.secondary)
+                addView(workerBadge)
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(ui.questionButton(R.string.performance_help_title) {
+            addView(ui.iconButton(R.drawable.home_help,R.string.performance_help_title) {
                 modeHelpDialog?.dismiss()
                 modeHelpDialog = AudioHelp.showHome(this@MainActivity).also { dialog ->
                     dialog.setOnDismissListener { if (modeHelpDialog === dialog) modeHelpDialog = null }
                 }
             }.apply { tag = "home_mode_help" }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginEnd = ui.dp(8) })
-            addView(ui.iconButton(R.drawable.ic_settings, R.string.settings_description) {
+            addView(ui.iconButton(R.drawable.home_settings, R.string.settings_description) {
                 AppNavigation.openSettings(this@MainActivity)
             }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)))
         })
@@ -173,8 +226,7 @@ class MainActivity : Activity() {
         }
         return ui.scroll(root).apply {
             id = R.id.home_scroll; tag = "home_screen"
-            // A faint grid behind the page, softening near the bottom.
-            background = HomeGrid(ui.background, if (ui.dark) 0x10FFFFFF else 0x0D000000, ui.dp(28), maxOf(1f, ui.dp(1) * .6f))
+            background = HomeGrid(ui.background, if (ui.dark) 0x12FFFFFF else 0x10000000, ui.dp(28), maxOf(1f, ui.dp(1) * .6f))
         }
     }
 
@@ -184,10 +236,10 @@ class MainActivity : Activity() {
         hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; tag = "home_status"
             gravity = Gravity.CENTER_HORIZONTAL; background = heroFill
-            val pad = ui.dp(if (ui.short) 14 else 20)
+            val pad = ui.dp(if (ui.short) 14 else if (ui.large) 30 else 20)
             setPadding(ui.dp(20), pad, ui.dp(20), pad + ui.dp(4))
         }
-        power = PowerButton(this, ui.palette, if (ui.short) 112 else 128).apply {
+        power = PowerButton(this, ui.palette, if (ui.large) 204 else if (ui.short) 124 else 148).apply {
             tag = "power_button"
             ui.springPress(this, .94f)
             setOnClickListener { ui.tap(this, strong = true); togglePower() }
@@ -195,7 +247,7 @@ class MainActivity : Activity() {
         hero.addView(power, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         heroBackdrop?.pause() // Home is rebuilt for a new theme or language: stop the old drift.
         heroBackdrop = HeroBackdrop(heroFill, power, ui.dp(28).toFloat(), ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark), ui.motion).also { hero.background = it }
-        statusText = centered(ui.text(R.string.off, 22f, true)).apply {
+        statusText = centered(ui.text(R.string.off, 25f, true)).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         hero.addView(statusText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(2) })
@@ -204,8 +256,19 @@ class MainActivity : Activity() {
             setLineSpacing(ui.dp(2).toFloat(), 1f); maxLines = 3
         }
         hero.addView(statusDetail, LinearLayout.LayoutParams(-1, -2))
-        statusAction = ui.button(R.string.reactivate_now, R.drawable.ic_worker, MobileUi.Tone.FILLED) {
-            if (!ready()) reconnect() else {
+        statusAction = ui.button(R.string.retry_audio, 0, MobileUi.Tone.FILLED) {
+            if (!ready() && LocalActivationState.busy) {
+                PowerActivationRequest.cancel()
+                CleanerPrefs.clearResumeAfterWorker(this)
+                startService(Intent(this, LocalActivationService::class.java).setAction(LocalActivationService.CANCEL))
+            } else if (CleanerService.sessionOutput != 0) {
+                val action = if (CleanerPrefs.status(this) == CleanerService.PAUSED)
+                    CleanerService.ACTION_RESUME else CleanerService.ACTION_PAUSE
+                startService(Intent(this, CleanerService::class.java).setAction(action))
+            } else if (!ready()) reconnect()
+            else if (offerPlayback()) {
+                confirmPlayback()
+            } else {
                 CleanerPrefs.setStatus(this@MainActivity, "Off")
                 PlaybackController.enable(this@MainActivity)
             }
@@ -216,9 +279,8 @@ class MainActivity : Activity() {
             overloadDetail = ui.text(R.string.buffer_delay_warning, 13f, color = ui.warning).apply { setPadding(0, ui.dp(2), 0, ui.dp(10)) }
             addView(overloadDetail)
             bufferingAction = ui.button(R.string.use_balanced, R.drawable.ic_buffer, MobileUi.Tone.WARNING) {
-                if (!EnginePerformance.increaseBuffering(this@MainActivity) && !CleanerPrefs.lowCpuMode(this@MainActivity))
-                    CleanerPrefs.setCpuLevel(this@MainActivity, 1)
-                refresh()
+                if (EnginePerformance.increaseBuffering(this@MainActivity)) refresh()
+                else reviewCpuSavings()
             }.apply { tag = "increase_buffering"; background = ui.pressable(ui.cardColor, 14) }
             addView(bufferingAction)
         }
@@ -349,7 +411,7 @@ class MainActivity : Activity() {
     private fun performanceSection(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(ui.sectionLabel(R.string.engine_performance))
-        qualityValue = ui.text("", 16f, true)
+        qualityValue = RainbowBrandView(this@MainActivity).smartLabel(16f,ui.rtl)
         qualityDetail = ui.valueText("")
         val value = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -363,12 +425,102 @@ class MainActivity : Activity() {
         addView(ui.group().apply { addView(qualityRow) })
     }
 
+    private fun offerPlayback() = Build.VERSION.SDK_INT == 30 &&
+        (ErrorText.captureBlocked(CleanerPrefs.error(this)) ||
+            CleanerPrefs.error(this) == "Android 11 playback unavailable" ||
+            getSharedPreferences("cleanwave_ui", 0).getBoolean("use_android11_playback", false))
+
+    private fun askForPlayback() {
+        if (Build.VERSION.SDK_INT != 30) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), Android11Playback.REQUEST)
+            return
+        }
+        val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        runCatching { startActivityForResult(manager.createScreenCaptureIntent(), Android11Playback.REQUEST) }
+            .onFailure { playbackUnavailable() }
+    }
+
+    private fun playbackUnavailable() {
+        android.widget.Toast.makeText(this, R.string.compat_unavailable, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private var selectedOutput = -1
+    override fun onSaveInstanceState(out: Bundle) {
+        out.putInt("consent_output_id", selectedOutput)
+        super.onSaveInstanceState(out)
+    }
+    private fun confirmPlayback() {
+        val device = Android11Playback.output(getSystemService(android.media.AudioManager::class.java))
+        if (device == null) {
+            playbackUnavailable()
+            return
+        }
+        var sheet: Dialog? = null
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(12))
+            addView(ui.text(R.string.compat_title, 21f, true))
+            addView(ui.text(Android11Playback.label(device.type), 16f, true, ui.accent).apply {
+                setPadding(0, ui.dp(8), 0, 0)
+            })
+            for (id in listOf(R.string.compat_description, R.string.compat_permission)) {
+                addView(ui.text(id, 15f, color = ui.secondary), LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = ui.dp(14)
+                })
+            }
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ui.button(R.string.compat_continue, R.drawable.ic_volume, MobileUi.Tone.FILLED) {
+                sheet?.dismiss()
+                selectedOutput = device.id
+                askForPlayback()
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(ui.button(R.string.cancel, 0, MobileUi.Tone.PLAIN) { sheet?.dismiss() },
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.actionGapPx })
+        }
+        sheet = ui.sheet(content, actions)
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(request, permissions, results)
+        if (request != Android11Playback.REQUEST || Build.VERSION.SDK_INT != 30) return
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) askForPlayback()
+        else android.widget.Toast.makeText(this, R.string.compat_denied, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        super.onActivityResult(request, result, data)
+        if (request != Android11Playback.REQUEST || Build.VERSION.SDK_INT != 30) return
+        if (result != RESULT_OK || data == null) {
+            android.widget.Toast.makeText(this, R.string.compat_cancelled, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (CleanerService.isAlive || CleanerPrefs.startPending(this)) {
+            android.widget.Toast.makeText(this, R.string.compat_busy, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        CleanerPrefs.clearResumeAfterWorker(this)
+        CleanerPrefs.beginStart(this)
+        try {
+            startForegroundService(Intent(this, CleanerService::class.java).setAction(CleanerService.ACTION_ENABLE)
+                .putExtra(Android11Playback.OUTPUT, selectedOutput)
+                .putExtra(Android11Playback.CONSENT, data))
+            getSharedPreferences("cleanwave_ui", 0).edit().putBoolean("use_android11_playback", true).apply()
+        } catch (problem: Exception) {
+            CleanerPrefs.clearStartPending(this)
+            CleanerPrefs.setEnabled(this, false)
+            CleanerPrefs.setStatus(this, "Could not start", "Android 11 playback unavailable")
+        }
+    }
+
     private fun togglePower() {
         val status = CleanerPrefs.status(this)
         if (status == "Stopping") return
         if (CleanerPrefs.isEnabled(this) || CleanerPrefs.startPending(this)) PlaybackController.disable(this)
+        else if (ready() && offerPlayback()) confirmPlayback()
         else if (!ready()) {
-            PowerActivationRequest.request()
             reconnect()
         }
         else {
@@ -386,12 +538,25 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private fun openPairing() {
+        PairingLost.offered()
+        startActivity(Intent(this, ReactivationActivity::class.java).putExtra("recovery_failure", R.string.reconnect_pair))
+    }
     private fun reconnect() {
         if (ready() || isFinishing || isDestroyed) return
         if (!UiPrefs.setupCompleted(this)) { AppNavigation.openSetup(this); return }
-        // Straight to the step the last activation method needs; the full guide is one tap from there.
-        // Filtering starts by itself once the worker is ready.
-        PowerActivationRequest.request()
+        if (DeveloperOptionsControl.usesWireless(this) && !LocalActivationState.busy && PairingLost.get(this)) { openPairing(); return }
+        // SukutApplication resumes a previously active session once the worker returns.
+        // A reconnect by itself must preserve Off.
+        if (DeveloperOptionsControl.usesWireless(this) && DeveloperOptionsControl.wifiConnected(this)) {
+            if (LocalActivationState.busy) return
+            val last = LocalActivationState.message
+            if (DeveloperOptionsControl.readyForActivation(this) && last in listOf(R.string.reconnect_pair, R.string.reconnect_tls, R.string.reconnect_worker, R.string.reconnect_key)) {
+                startActivity(Intent(this, ReactivationActivity::class.java).putExtra("recovery_failure", last))
+                return
+            }
+            if (DeveloperOptionsControl.readyForActivation(this) && DeveloperOptionsControl.activateQuietly(this)) return
+        }
         AppNavigation.openReactivation(this, activateNow = true)
     }
     private fun ready(): Boolean = when (WorkerBackend.availabilityState()) {
@@ -409,13 +574,23 @@ class MainActivity : Activity() {
         val mode = AudioModes.mode(preset)
         val modeName = getString(mode.label)
         val recovering = enabled && detail.startsWith("AI temporarily bypassed")
+        if (resumed && status == "Active" && SukutNotification.wished(this)) {
+            handler.removeCallbacks(askToHideNotification); handler.postDelayed(askToHideNotification, 1500)
+        }
         val recent = enabled && CleanerPrefs.recoveryUntil(this) > SystemClock.elapsedRealtime()
         val stopping = status == "Stopping"
         val starting = enabled && status == "Starting privileged audio route"
         val failed = !enabled && detail.isNotBlank() && status != "Off"
         val needsWorker = !workerReady && !enabled
+        val output = CleanerService.sessionOutput
+        val paused = output != 0 && status == CleanerService.PAUSED
+        val pausing = output != 0 && status == CleanerService.PAUSING
+        val connecting = needsWorker && (LocalActivationState.busy || LocalActivationState.computerPending)
         val label = when {
-            needsWorker -> R.string.worker_not_running
+            connecting -> R.string.auto_title
+            paused -> R.string.compat_paused
+            pausing -> R.string.stopping
+            needsWorker -> R.string.status_activation_needed
             failed -> R.string.audio_issue
             stopping -> R.string.stopping
             starting -> R.string.starting
@@ -425,6 +600,7 @@ class MainActivity : Activity() {
             else -> R.string.off
         }
         val color = when {
+            connecting -> ui.accent
             needsWorker -> ui.warning
             failed -> ui.errorColor
             recovering || recent -> ui.warning
@@ -434,13 +610,21 @@ class MainActivity : Activity() {
         if (statusText.text.toString() != statusLabel) statusText.text = statusLabel
         statusText.setTextColor(color)
         val detailText: CharSequence = when {
+            connecting -> getString(if (LocalActivationState.computerPending) R.string.pc_auto_step
+                else if (LocalActivationState.message == R.string.local_activating) R.string.auto_step_worker
+                else R.string.auto_step_connecting)
+            needsWorker && DeveloperOptionsControl.usesWireless(this) && PairingLost.get(this) -> getString(R.string.reconnect_pair)
+            needsWorker && DeveloperOptionsControl.usesWireless(this) && LocalActivationState.message in listOf(R.string.reconnect_pair, R.string.reconnect_tls,
+                R.string.reconnect_worker, R.string.reconnect_key, R.string.local_timeout) -> getString(LocalActivationState.message)
             // Only a first activation mentions pairing; afterwards just say how to switch it back on.
             needsWorker -> getString(if (!UiPrefs.setupCompleted(this)) R.string.status_worker_help
                 else if (DeveloperOptionsControl.needsWifi(this))
-                    if (DeveloperOptionsControl.available(this)) R.string.status_worker_wifi_auto else R.string.status_worker_wifi
+                    R.string.status_worker_wifi
                 else if (UiPrefs.activationMethod(this) == WorkerGuide.PHONE) R.string.status_worker_again_phone
                 else R.string.status_worker_again_pc)
             failed -> ErrorText.friendly(this, detail)
+            paused -> getString(R.string.compat_paused_detail)
+            output != 0 && enabled && !starting -> getString(output) + " · " + getString(R.string.compat_active)
             recovering && CleanerPrefs.silentRecovery(this) -> getString(R.string.recovery_silent)
             recovering -> getString(R.string.recovery_original)
             recent -> getString(R.string.recovery_recent_detail)
@@ -453,40 +637,59 @@ class MainActivity : Activity() {
         updateOptimizedBars()
         power.setMode(CleanerPrefs.sourcePreset(this), ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
         power.show(when {
+            connecting -> PowerButton.State.CONNECTING
             needsWorker -> PowerButton.State.ACTIVATION_NEEDED
             failed -> PowerButton.State.ATTENTION
+            paused -> PowerButton.State.STANDBY
             stopping || starting -> PowerButton.State.STARTING
             enabled -> PowerButton.State.ON
             else -> PowerButton.State.OFF
-        }, if (needsWorker) getString(R.string.reactivate_now)
+        }, if (connecting) statusLabel else if (needsWorker) getString(R.string.reactivate_now)
+        else if (failed) getString(R.string.retry_audio) + ", " + statusLabel
         else getString(if (enabled) R.string.power_turn_off else R.string.power_turn_on) + ", " + statusLabel)
-        power.isEnabled = !stopping
+        power.isEnabled = !stopping && !connecting
         // Keep the hero neutral; the power button carries the active state.
-        val lit = enabled && !starting && !stopping
+        val lit = enabled && !starting && !stopping && !paused && !pausing
+        workerBadge.visibility=if(workerReady) View.VISIBLE else View.GONE
         if (heroLit != lit) {
             heroLit = lit
             heroFill.colors = intArrayOf(ui.cardColor, ui.cardColor)
         }
-        heroBackdrop?.setState(lit, ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
-        statusAction.visibility = if (failed && !needsWorker) View.VISIBLE else View.GONE
-        statusAction.setText(if (needsWorker) R.string.reactivate_now else R.string.retry_audio)
+        heroBackdrop?.setState(lit && UiPrefs.tinted(this), ModeStyle.audio(CleanerPrefs.sourcePreset(this), ui.dark))
+        statusAction.tag = "home_audio_action"
+        statusAction.visibility = if ((connecting && LocalActivationState.busy) || (failed && !needsWorker) ||
+            (output != 0 && enabled && (paused || status == "Active"))) View.VISIBLE else View.GONE
+        statusAction.setText(when {
+            connecting -> R.string.cancel
+            paused -> R.string.compat_resume
+            output != 0 -> R.string.compat_pause
+            failed && offerPlayback() -> R.string.compat_start
+            else -> R.string.retry_audio
+        })
 
-        val value = EnginePerformance.bufferLabel(this)
+        val smart = CleanerPrefs.smart(this)
+        val value = if (smart) getString(R.string.smart_mode) else EnginePerformance.bufferLabel(this)
         val cpuLevel = CleanerPrefs.activeCpuLevel(this)
-        val explanation = getString(R.string.cpu_level, getString(EnginePerformance.cpuLabels[cpuLevel]))
+        val explanation = buildList {
+            if (smart && enabled && CleanerPrefs.bluetoothOutput(this@MainActivity)) add("Bluetooth")
+            if (!smart) add(getString(R.string.cpu_level, getString(EnginePerformance.cpuLabels[cpuLevel])))
+            if (CleanerPrefs.effectsCompatibility(this@MainActivity)) add(getString(R.string.live_effects))
+        }.joinToString("\n")
+        qualityDetail.visibility = if (explanation.isEmpty()) View.GONE else View.VISIBLE
         if (qualityValue.text.toString() != value) qualityValue.text = value
-        val bufferMode = CleanerPrefs.buffering(this)
-        val bufferColor = ModeStyle.buffer(bufferMode, ui.dark)
-        if (paintedBuffer != bufferMode) (qualityRow as android.widget.LinearLayout).getChildAt(0).let { icon ->
-            (icon as android.widget.ImageView).setImageResource(ModeStyle.bufferIcon(bufferMode))
-            icon.imageTintList = ColorStateList.valueOf(bufferColor)
+        val bufferMode = if (smart) -2 else CleanerPrefs.buffering(this)
+        val bufferColor = if (smart) ui.accent else ModeStyle.buffer(bufferMode, ui.dark)
+        if (paintedBuffer != bufferMode || qualityValue.rainbowEnabled != smart) (qualityRow as android.widget.LinearLayout).getChildAt(0).let { icon ->
+            (icon as android.widget.ImageView).setImageResource(if (smart) R.drawable.ic_smart_brain else ModeStyle.bufferIcon(bufferMode))
+            icon.imageTintList = if (smart) null else ColorStateList.valueOf(bufferColor)
+            qualityValue.rainbowEnabled = smart
             paintedBuffer = bufferMode
         }
         qualityValue.setTextColor(bufferColor)
         if (qualityDetail.text.toString() != explanation) qualityDetail.text = explanation
-        qualityRow.contentDescription = getString(R.string.engine_performance) + ", " + value + ", " + explanation
-        bluetoothNotice.visibility = if (enabled && CleanerPrefs.bluetoothOutput(this)) View.VISIBLE else View.GONE
-        val offerHelp = enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || cpuLevel == 0)
+        qualityRow.contentDescription = getString(R.string.engine_performance) + ", " + value + if (explanation.isEmpty()) "" else ", " + explanation
+        bluetoothNotice.visibility = if (!smart && enabled && CleanerPrefs.bluetoothOutput(this)) View.VISIBLE else View.GONE
+        val offerHelp = !smart && enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || cpuLevel == 0)
         overloadTip.visibility = if (offerHelp) View.VISIBLE else View.GONE
         overloadDetail.setText(if (bufferMode == 3) R.string.low_cpu_detail else R.string.buffer_delay_warning)
         bufferingAction.setText(if (bufferMode < 3) EnginePerformance.bufferAction(bufferMode) else R.string.use_low_cpu)
@@ -528,9 +731,9 @@ class MainActivity : Activity() {
         }
         if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("quick_tile_prompted_v1", false)) {
             prefs.edit().putBoolean("quick_tile_prompted_v1", true).apply()
-            runCatching { getSystemService(StatusBarManager::class.java).requestAddTileService(
-                ComponentName(this, CleanerTileService::class.java), getString(R.string.app_name),
-                Icon.createWithResource(this, R.drawable.ic_sukut_tile), mainExecutor) { } }
+            QuickSettingsTiles.request(this, CleanerTileService::class.java, R.string.app_name, R.drawable.ic_sukut_tile) { added ->
+                if (added) QuickSettingsTiles.mark(this, CleanerTileService::class.java, true)
+            }
         }
     }
 }

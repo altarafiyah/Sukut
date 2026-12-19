@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_toggles_title">أضف أزرار سُكوت</string>
+    <string name="setup_toggles_body">اختياري. تحكّم في سُكوت من الإعدادات السريعة دون فتح التطبيق.</string>
+    <string name="setup_toggle_power">يشغّل سُكوت أو يوقفه من أي تطبيق.</string>
+    <string name="setup_toggle_mode">كل ضغطة تنقلك إلى وضع الصوت التالي.</string>
+    <string name="setup_toggle_developer">يشغّل خيارات المطوّر وتصحيح الأخطاء أو يوقفهما معًا. أوقفهما عند استخدام تطبيقات البنوك.</string>
+    <string name="setup_toggle_developer_phone">إيقافه يوقف سُكوت. شغّله من جديد ليتصل سُكوت تلقائيًا.</string>
+    <string name="setup_toggle_developer_computer">إيقافه يوقف سُكوت وتصحيح أخطاء USB. لاستخدام سُكوت مجددًا، شغّله ثم فعّل سُكوت من الكمبيوتر.</string>
+    <string name="setup_toggle_add">إضافة الزر</string>
+    <string name="setup_toggle_added">تمت الإضافة</string>
+    <string name="setup_toggle_add_named">إضافة الزر: %1$s</string>
+    <string name="setup_toggles_manual">اسحب من أعلى الشاشة مرتين، واضغط «تعديل» أو رمز القلم، ثم اسحب أزرار سُكوت إلى الأعلى.</string>
+</resources>

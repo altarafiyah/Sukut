@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ThemeColorsTest {
-    @Test fun solidThemeIsBlackOrWhiteAndIgnoresTheSavedTint() {
+    @Test fun solidThemeUsesBlackAndWhiteAndIgnoresTheSavedTint() {
         for (color in listOf(0, -1, 0xFF00FF00.toInt(), 0xFFFF00FF.toInt())) {
             assertEquals(0xFF000000.toInt(), ThemeColors.surfaces(true, false, color).background)
             assertEquals(0xFFFFFFFF.toInt(), ThemeColors.surfaces(false, false, color).background)

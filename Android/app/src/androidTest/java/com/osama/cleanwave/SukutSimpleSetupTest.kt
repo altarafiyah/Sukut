@@ -61,6 +61,9 @@ class SukutSimpleSetupTest {
     }
     @Test fun homeSettingsAndBothSetupMethodsInEnglishAndArabic() {
         val before = UiPrefs.language(context)
+        val state = context.getSharedPreferences("cleanwave_ui", 0)
+        val completed = UiPrefs.setupCompleted(context); val welcome = UiPrefs.needsWelcome(context)
+        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
         try {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("am start -W -n ${context.packageName}/com.osama.cleanwave.MainActivity")).bufferedReader().use { it.readText() }
             ins.waitForIdleSync(); SystemClock.sleep(600)
@@ -73,14 +76,15 @@ class SukutSimpleSetupTest {
                     home = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().first()
                     val all = views(home!!.window.decorView)
                     val modes = all.first { it.tag == "audio_modes_card" } as ViewGroup
-                    assertTrue("Tip must be inside Audio mode", views(modes).any { it.tag == "mode_tip" })
+                    assertTrue("Three modes inside Audio mode", listOf(0, 2, 3).all { id -> views(modes).any { it.tag == "mode_$id" } })
                     val quality = all.first { it.tag == "home_sound_quality" }
                     assertTrue(quality.isClickable)
                     assertTrue("Compact Home row", quality.height <= MobileUi(home!!).dp(110))
                     assertFalse(views(quality).filterIsInstance<TextView>().any { it.text.toString() == home!!.getString(R.string.performance_help) })
                     assertFalse(views(quality).filterIsInstance<TextView>().any { it.text.toString() == home!!.getString(R.string.change_sound_quality) })
                 }
-                clickLabel(home!!, R.string.engine_performance)
+                ins.runOnMainSync { assertTrue(views(home!!.window.decorView).first { it.tag == "home_sound_quality" }.performClick()) }
+                ins.waitForIdleSync()
                 ins.runOnMainSync {
                     val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(home) as android.app.Dialog
                     assertTrue(views(dialog.window!!.decorView).any { it.tag == "engine_performance_choices" })
@@ -112,11 +116,11 @@ class SukutSimpleSetupTest {
                     val guide = setup(1, landscape)
                     ins.runOnMainSync {
                         val labels = views(guide.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
-                        assertTrue(labels.contains(guide.getString(R.string.guide_pc_title)))
+                        assertTrue(labels.contains(guide.getString(R.string.guide_choose_title)))
                         assertTrue(labels.none { it.contains("Shizuku") })
                         assertTrue(labels.any { it.contains("USB") })
                     }
-                    reveal(guide, "worker_method_0")
+                    reveal(guide, "guide_choose_computer")
                     shot("$language-${if (landscape) "landscape" else "portrait"}-usb-activation")
                     ins.runOnMainSync { guide.finish() }; ins.waitForIdleSync()
                     val sound = setup(2, landscape)
@@ -127,6 +131,9 @@ class SukutSimpleSetupTest {
                 ins.runOnMainSync { home?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
                 ins.waitForIdleSync()
             }
-        } finally { UiPrefs.setLanguage(context, before) }
+        } finally {
+            UiPrefs.setLanguage(context, before)
+            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_060_seen", !welcome).commit()
+        }
     }
 }

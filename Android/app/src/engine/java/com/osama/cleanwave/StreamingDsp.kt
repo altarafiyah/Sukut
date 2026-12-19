@@ -44,6 +44,8 @@ internal class StreamingDsp(
     val kernels = EngineSelection.choose(modelBuffer, tryFastKernels)
     private val model = kernels.model
     private val highBand = HighBandGuard()
+    // Share attenuation across channels so the stereo image stays centered.
+    private val isolation = FloatArray(SeparatorCore.MODEL_BINS)
     private val mask = LowCpuMask()
     private val fft = FloatFFT_1D(FFT_SIZE.toLong())
 
@@ -131,7 +133,11 @@ internal class StreamingDsp(
             idleDspActive = true
         } else {
             analyzeChannel(0, leftSpectrum, modelLeft)
-            analyzeChannel(1, rightSpectrum, modelRight)
+            // Identical mono input needs only one transform. Keep separate stereo synthesis.
+            if (identicalInput()) {
+                leftSpectrum.copyInto(rightSpectrum)
+                modelLeft.copyInto(modelRight)
+            } else analyzeChannel(1, rightSpectrum, modelRight)
         }
         previousZeroAnalysis = exactSilence
         if (reuseMask) {
@@ -157,12 +163,29 @@ internal class StreamingDsp(
             leftSpectrum, rightSpectrum, voiceLeft, voiceRight, musicLeft, musicRight,
             enabled = guardHighBand && musicQ12 == 0 && otherQ12 > 0,
         )
+        if (musicQ12 == 0) {
+            for (bin in isolation.indices) {
+                val at = 2 * bin
+                val music = energy(musicLeft, at) + energy(musicRight, at)
+                val voice = energy(voiceLeft, at) + energy(voiceRight, at)
+                isolation[bin] = IsolationGain.forBin(voice, music)
+            }
+        }
         buildWetSpectrum(leftSpectrum, voiceLeft, musicLeft, voiceQ12, musicQ12, otherQ12, highGain, wetLeftSpectrum)
         buildWetSpectrum(rightSpectrum, voiceRight, musicRight, voiceQ12, musicQ12, otherQ12, highGain, wetRightSpectrum)
 
         fft.complexInverse(wetLeftSpectrum, true)
         fft.complexInverse(wetRightSpectrum, true)
         synthesize(wetLeftSpectrum, wetRightSpectrum, wetOutput)
+    }
+
+    private fun identicalInput(): Boolean {
+        var i = 0
+        while (i < frame.size) {
+            if (frame[i].toRawBits() != frame[i+1].toRawBits()) return false
+            i += 2
+        }
+        return true
     }
 
     private fun analyzeChannel(channel: Int, spectrum: FloatArray, modelInput: FloatArray) {
@@ -176,6 +199,8 @@ internal class StreamingDsp(
             modelInput[bin * 2 + 1] = spectrum[bin * 2 + 1] * (32768f / 32767f)
         }
     }
+
+    private fun energy(x: FloatArray, i: Int) = x[i]*x[i] + x[i+1]*x[i+1]
 
     private fun buildWetSpectrum(
         original: FloatArray,
@@ -201,8 +226,9 @@ internal class StreamingDsp(
             val musicRe = if (modelled) music[at] * (32767f / 32768f) else 0f
             val musicIm = if (modelled) music[at + 1] * (32767f / 32768f) else 0f
             val residual = if (modelled) go else goHigh
-            val re = voiceRe * gv + musicRe * gm + (originalRe - voiceRe - musicRe) * residual
-            val im = voiceIm * gv + musicIm * gm + (originalIm - voiceIm - musicIm) * residual
+            val guard = if (musicQ12 == 0 && modelled) isolation[bin] else 1f
+            val re = (voiceRe * gv + musicRe * gm + (originalRe - voiceRe - musicRe) * residual) * guard
+            val im = (voiceIm * gv + musicIm * gm + (originalIm - voiceIm - musicIm) * residual) * guard
             destination[at] = re
             destination[at + 1] = if (bin == 0 || bin == FFT_SIZE / 2) 0f else im
             if (bin in 1 until FFT_SIZE / 2) {

@@ -25,7 +25,7 @@ internal class LocalAdb : Closeable {
         s.connect(InetSocketAddress("127.0.0.1", port), 4000)
         check(!cancelled); return s
     }
-    fun pair(port: Int, code: String) {
+    fun pair(context: Context, port: Int, code: String) {
         require(AdbWire.validCode(code)) { "Use the six-digit pairing code" }
         stage = "pairing identity"
         val identity = LocalAdbIdentity()
@@ -63,10 +63,13 @@ internal class LocalAdb : Closeable {
                 send(1, crypt(Cipher.ENCRYPT_MODE, info))
                 val peer = crypt(Cipher.DECRYPT_MODE, receive(1, 8208))
                 require(peer.size == 8192 && (peer[0].toInt() == 0 || peer[0].toInt() == 1)) { "Invalid pairing identity" }
+                identity.checkSaved(context, paired = true)
             } finally { key?.fill(0); AdbPairingCrypto.destroy(handle) }
         }
     }
     fun activate(context: Context, port: Int) {
+        stage = "saved identity"
+        val identity = LocalAdbIdentity(create = false).also { it.checkSaved(context) }
         stage = "ADB connect"
         var connection = connect(port)
         var input = DataInputStream(connection.getInputStream()); var output = connection.getOutputStream()
@@ -74,16 +77,21 @@ internal class LocalAdb : Closeable {
         var tls = false; var connected = false
         repeat(8) {
             if (!connected) {
-                val packet = AdbWire.read(input)
+                val packet = try { AdbWire.read(input) } catch (problem: java.io.IOException) {
+                    // TLS 1.3 reports an unknown key here, after this side finished the handshake.
+                    if (tls && !cancelled && problem !is java.net.SocketTimeoutException) throw IdentityRefused(
+                        problem is javax.net.ssl.SSLProtocolException || problem is javax.net.ssl.SSLHandshakeException, problem)
+                    throw problem
+                }
                 when (packet.command) {
                     AdbWire.STLS -> {
                         stage = "ADB TLS"
                         check(!tls); AdbWire.write(output, AdbWire.STLS, 0x01000000)
-                        connection = LocalAdbIdentity().tls(connection, port); socket = connection
+                        connection = identity.tls(connection, port); socket = connection
                         input = DataInputStream(connection.getInputStream()); output = connection.getOutputStream(); tls = true
                     }
                     AdbWire.CNXN -> { check(tls) { "Wireless debugging requires pairing" }; connected = true }
-                    AdbWire.AUTH -> error("Pair Sukut with Wireless debugging first")
+                    AdbWire.AUTH -> throw PairingRequired()
                     else -> error("Unexpected local ADB handshake")
                 }
             }
@@ -99,7 +107,7 @@ internal class LocalAdb : Closeable {
         val settle = "\nfor sukut_try in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50; do [ -s /data/local/tmp/sukut-altarafiyah-worker-u$user.log ] && break; sleep 0.1; done\n"
         // Optional shortcut provisioning stays in this authenticated, fixed shell session.
         // Provider acknowledgement independently verifies the live worker and shell UID.
-        val shortcut = "\nfor sukut_shortcut in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do\ncase \"\$(content call --user $user --uri ${BuildConfig.APPLICATION_ID}.worker --method status 2>/dev/null)\" in *state=READY*)\npm grant --user $user ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1\ncontent call --user $user --uri ${BuildConfig.APPLICATION_ID}.worker --method phone-setup >/dev/null 2>&1\nbreak;; esac\nsleep 0.1\ndone\n"
+        val shortcut = shortcutScript(user)
         val command = "shell,raw:set -- $user; : > /data/local/tmp/sukut-altarafiyah-worker-u$user.log;\n$script\n$settle\n$shortcut"
         AdbWire.write(output, AdbWire.OPEN, 1, 0, (command + '\u0000').toByteArray())
         var remote = 0; var total = 0; var closed = false
@@ -127,5 +135,13 @@ internal class LocalAdb : Closeable {
         error("Worker did not connect. Keep Sukut open and try activation again.")
     }
     override fun close() { cancelled = true; runCatching { socket?.close() }; socket = null }
+
+    internal companion object {
+        /**
+         * Gives Sukut the permission that turns Wireless debugging back on after a restart.
+         * The address needs its content:// scheme; without it Android finds no provider.
+         */
+        fun shortcutScript(user: Int) = "\nfor sukut_shortcut in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do\ncase \"\$(content call --user $user --uri content://${BuildConfig.APPLICATION_ID}.worker --method status 2>/dev/null)\" in *state=READY*)\npm grant --user $user ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1\ncontent call --user $user --uri content://${BuildConfig.APPLICATION_ID}.worker --method phone-setup >/dev/null 2>&1\nbreak;; esac\nsleep 0.1\ndone\n"
+    }
 }
 

@@ -20,6 +20,7 @@ internal object TextAccents {
             "Wireless debugging" to blue,"USB debugging" to blue,"pairing code" to palette.warning,"Activate" to blue,"Ready" to ModeStyle.buffer(0,palette.dark),
             "خيارات المطوّر" to blue,"رقم الإصدار" to blue,"إصدار النظام" to blue,"سبع مرات" to palette.warning,
             "التصحيح اللاسلكي" to blue,"تصحيح USB" to blue,"رمز الإقران" to palette.warning,"تفعيل" to blue,"جاهز" to ModeStyle.buffer(0,palette.dark),
+            "CPU savings" to blue, "تخفيف حمل المعالج" to blue,
             "Sukut" to gold, "سُكوت" to gold, "Dolby" to blue, "دولبي" to blue,
             "internet" to blue, "الإنترنت" to blue, "Without the music" to gold, "بلا موسيقى" to gold,
             context.getString(R.string.voice) to green, context.getString(R.string.music) to gold,

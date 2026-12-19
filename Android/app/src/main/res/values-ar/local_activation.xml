@@ -13,7 +13,7 @@
  <string name="local_ready">عامل الصوت جاهز</string>
  <string name="local_bad_code">أدخل الأرقام الستة الظاهرة في نافذة الإقران في أندرويد.</string>
  <string name="local_pair_failed">تعذّر الإقران. افتح نافذة رمز جديدة وأرسل الرمز الجديد من إشعار سُكوت. أبقِ نافذة الرمز مفتوحة.</string>
- <string name="local_activate_failed">تعذّر التفعيل. أبقِ تصحيح الأخطاء اللاسلكي مفعّلًا، ثم حاول مجددًا أو أعد إقران هذا الهاتف.</string>
+ <string name="local_activate_failed">تحقّق من تصحيح الأخطاء اللاسلكي وحاول مجددًا.</string>
  <string name="local_timeout">انتهت مهلة التفعيل. فعّل تصحيح الأخطاء اللاسلكي وحاول مجددًا.</string>
  <string name="local_cancelled">توقف التفعيل</string>
  <string name="help_delay_title">تأخير الصوت والتزامن</string>

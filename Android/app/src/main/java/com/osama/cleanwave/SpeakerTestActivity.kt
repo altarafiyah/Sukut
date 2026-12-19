@@ -176,10 +176,12 @@ class SpeakerTestActivity : Activity() {
         if (enabled) heardOn = heard else heardOff = heard
         stopSample()
         if (problem != null || enabled) {
+            val issue = if (problem == SpeakerTestReport.Failure.START_FILTER)
+                SpeakerTestReport.startIssue(CleanerPrefs.error(this)) else null
             if (!initiallyOn || heard != true) PlaybackController.disable(this)
             failure = problem
             report = SpeakerTestReport.format(heardOff, heardOn, failure, offGaps, onGaps, offProbe, onProbe,
-                CleanerPrefs.activeCpuLevel(this), CleanerPrefs.buffering(this), CleanerPrefs.effectsCompatibility(this))
+                CleanerPrefs.activeCpuLevel(this), CleanerPrefs.startingBuffer(this), CleanerPrefs.effectsCompatibility(this), issue, CleanerPrefs.smart(this))
             resultLabel = when {
                 offGaps || onGaps || onProbe?.result(true) == "possible" || offProbe?.result(false) == "possible" -> R.string.gaps_detected
                 heardOff == true && heardOn == true && onProbe?.result(true) == "none observed" && offProbe?.result(false) == "none observed" -> R.string.gaps_none
@@ -212,7 +214,7 @@ class SpeakerTestActivity : Activity() {
             })
         }
         fun button(text: Int, icon: Int, filled: Boolean = false, click: () -> Unit) {
-            panel.addView(ui.space(8))
+            panel.addView(ui.space(ui.actionGapDp))
             panel.addView(ui.button(text, icon, if (filled) MobileUi.Tone.FILLED else MobileUi.Tone.TONAL, click))
         }
         when (step) {

@@ -8,7 +8,7 @@ internal object BluetoothPerformancePolicy {
 
     fun observe(state: State, device: String, bluetooth: Boolean, current: Options): Change {
         if (bluetooth) {
-            if (state.device == device) return Change(state, current) // Respect manual override.
+            if (state.device == device && state.previous != null) return Change(state, current) // Respect manual override.
             return Change(State(device, state.previous ?: current), Options(true, 1, true))
         }
         return Change(State(), state.previous ?: current)

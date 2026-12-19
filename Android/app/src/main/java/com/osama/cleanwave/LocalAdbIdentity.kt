@@ -19,10 +19,12 @@ import javax.net.ssl.*
 import javax.security.auth.x500.X500Principal
 
 /** A per-install, non-exportable pairing identity, unrelated to APK signing. */
-internal class LocalAdbIdentity {
+internal class LocalAdbIdentity(create: Boolean = true) {
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     init {
-        if (!store.containsAlias(ALIAS)) KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore").apply {
+        val missing = !store.containsAlias(ALIAS)
+        if (missing && !create) throw PairingRequired()
+        if (missing) KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore").apply {
             initialize(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
                 .setKeySize(2048).setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
                 .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1, KeyProperties.SIGNATURE_PADDING_RSA_PSS)
@@ -73,5 +75,41 @@ internal class LocalAdbIdentity {
             .putInt(public.publicExponent.toInt()).array()
         return (Base64.encodeToString(raw, Base64.NO_WRAP) + " Sukut\u0000").toByteArray(Charsets.UTF_8)
     }
-    companion object { private const val ALIAS = "SukutLocalAdbV2" }
+    // Compare locally only. Never back up, export or log this marker.
+    fun checkSaved(context: android.content.Context, paired: Boolean = false) {
+        val marker = java.io.File(context.noBackupFilesDir, "wireless-identity")
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(certificate.publicKey.encoded)
+        if (!paired && marker.exists()) {
+            val saved = runCatching { marker.readBytes() }.getOrNull()
+            if (saved?.size == digest.size && !digest.contentEquals(saved)) throw PairingRequired()
+        } else runCatching { marker.writeBytes(digest) }
+    }
+    companion object {
+        private const val ALIAS = "SukutLocalAdbV2"
+        fun exists() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(ALIAS)
+    }
+}
+
+internal class PairingRequired : Exception()
+
+/** Wireless debugging ended the connection instead of accepting Sukut's key. [certain]: it said so. */
+internal class IdentityRefused(val certain: Boolean, cause: Throwable) : java.io.IOException(cause)
+
+/**
+ * Remembers that Android dropped the pairing, for example after the user removed Sukut under
+ * Wireless debugging. Background attempts stop until Sukut has been paired or connected again.
+ */
+internal object PairingLost {
+    private const val KEY = "pairing_lost"
+    private fun prefs(context: android.content.Context) =
+        context.getSharedPreferences("cleanwave_ui", android.content.Context.MODE_PRIVATE)
+    private var offered = false
+    /** Until one screen has offered to pair again: once per discovery, and once when Sukut is opened afresh. */
+    fun offer(context: android.content.Context) = !offered && get(context)
+    fun get(context: android.content.Context) = prefs(context).getBoolean(KEY, false)
+    fun set(context: android.content.Context, lost: Boolean) {
+        offered = false
+        if (get(context) != lost) prefs(context).edit().putBoolean(KEY, lost).apply()
+    }
+    fun offered() { offered = true }
 }

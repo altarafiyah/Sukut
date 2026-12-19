@@ -44,17 +44,17 @@ class ReactivationActivity:Activity() {
     private var closing=false
     /** Wireless debugging was just switched on and is given a moment to start listening. */
     private var warming=false
-    /** Silent retries left before a connection failure is shown. */
-    private var retries=0
-    private var autoPage:LinearLayout?=null
-    private var spark:ActivationSparkView?=null
-    private var autoTitle:TextView?=null
-    private var autoStep:TextView?=null
-    private var autoHint:TextView?=null
-    private var autoCancel:View?=null
+    private var waitingForDebugging=false
     private val steps=Runnable { runSteps() }
-    private val connect=Runnable { if(auto==Auto.RUNNING && !isFinishing && !isDestroyed){warming=false;started=true;flow.begin(LocalActivationService.ACTIVATE);refresh()} }
-    private val retryAfterWifi=Runnable { if(auto==Auto.FAILED && failure==Failure.WIFI && !isFinishing)startAuto() }
+    private val connect=Runnable {
+        if (auto==Auto.RUNNING && !isFinishing && !isDestroyed) {
+            warming=false
+            started=true
+            if (!WorkerConnection.ready && !LocalActivationState.busy) flow.begin(LocalActivationService.ACTIVATE)
+            refresh()
+        }
+    }
+    private val retryAfterWifi=Runnable { if(!isFinishing && !isDestroyed && !WorkerConnection.ready && !LocalActivationState.busy && auto!=Auto.RUNNING && phone() && DeveloperOptionsControl.wifiConnected(this))startAuto() }
     private var wifiWatching=false
     private val wifi=object:ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network:Network){runOnUiThread {wifiChanged(true)}}
@@ -82,26 +82,32 @@ class ReactivationActivity:Activity() {
         setContentView(ui.scroll(root));AppNavigation.handleBack(this){close()}
         if(auto==Auto.RUNNING && !started)content.post(steps)
         refresh()
-        if(state==null)activateFromIntent(intent)
+        if(state==null && auto!=Auto.RUNNING)activateFromIntent(intent)
     }
     private fun phone()=UiPrefs.activationMethod(this)==WorkerGuide.PHONE
     private fun activateFromIntent(intent:Intent) {
+        val notice = intent.getIntExtra("recovery_failure", 0)
+        if (phone() && !WorkerConnection.ready && !LocalActivationState.busy &&
+            notice in listOf(R.string.reconnect_pair, R.string.reconnect_tls, R.string.reconnect_worker, R.string.reconnect_key)) {
+            LocalActivationState.update(notice, false)
+            fail(Failure.WORKER)
+            return
+        }
         if(intent.getBooleanExtra("activate_now",false) && phone() && !WorkerConnection.ready)startAuto()
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);signature="";refresh();activateFromIntent(intent)}
 
-    /** One tap: Sukut tries every step itself while the spark plays. */
+    /** Only keep recovery open while the user needs to take action. */
     private fun startAuto() {
         content.removeCallbacks(steps);content.removeCallbacks(connect);content.removeCallbacks(retryAfterWifi)
-        if(!phone() || WorkerConnection.ready){refresh();return}
-        failure=Failure.NONE;started=false;warming=false;retries=1
+        if(!phone() || WorkerConnection.ready || isFinishing || isDestroyed)return
+        failure=Failure.NONE;started=false;warming=false;waitingForDebugging=false
         if(LocalActivationState.busy){auto=Auto.RUNNING;started=true;refresh();return}
         if(!DeveloperOptionsControl.wifiConnected(this)){fail(Failure.WIFI);return}
         // Without the computer-granted permission Sukut cannot switch debugging on: show the usual steps.
         if(!DeveloperOptionsControl.readyForActivation(this) && !DeveloperOptionsControl.available(this)){auto=Auto.OFF;signature="";refresh();return}
-        auto=Auto.RUNNING;SukutFeedback.sparks(this);refresh()
-        // Let the spark catch first, so the switch to the animation never looks like a flash.
-        content.postDelayed(steps,if(ui.motion)500 else 0)
+        auto=Auto.RUNNING
+        content.post(steps)
     }
     private fun runSteps() {
         if(auto!=Auto.RUNNING || isFinishing || isDestroyed)return
@@ -119,7 +125,10 @@ class ReactivationActivity:Activity() {
     private fun wifiChanged(available:Boolean) {
         content.removeCallbacks(retryAfterWifi)
         // Wi-Fi is back after a Wi-Fi failure: carry on by itself once Wireless debugging can listen again.
-        if(available && auto==Auto.FAILED && failure==Failure.WIFI)content.postDelayed(retryAfterWifi,2500)
+        if (phone() && !WorkerConnection.ready && auto != Auto.RUNNING) {
+            if (!available && !DeveloperOptionsControl.wifiConnected(this)) { fail(Failure.WIFI); return }
+            if (available && failure == Failure.WIFI) content.postDelayed(retryAfterWifi, 1200)
+        }
         refresh()
     }
 
@@ -129,8 +138,12 @@ class ReactivationActivity:Activity() {
     private fun refresh() {
         if(!::content.isInitialized || isFinishing || isDestroyed)return
         val ready=WorkerConnection.ready
-        // A background attempt (Debugging tile, Wi-Fi returning) shows the same animation.
-        if(auto==Auto.OFF && LocalActivationState.busy && phone() && !ready){auto=Auto.RUNNING;started=true}
+        // Automatic recovery hands progress back to Home.
+        if (auto!=Auto.RUNNING && LocalActivationState.busy && phone() && !ready) {
+            waitingForDebugging = false
+            auto=Auto.RUNNING
+            started=true
+        }
         if(auto==Auto.RUNNING) {
             when {
                 ready->{showAuto(true);return}
@@ -138,17 +151,23 @@ class ReactivationActivity:Activity() {
                 started && !LocalActivationState.busy->{
                     val message=LocalActivationState.message
                     if(message==R.string.local_cancelled){auto=Auto.OFF;signature=""}
-                    else if(retries>0 && (message==R.string.local_activate_failed || message==R.string.local_timeout) && DeveloperOptionsControl.wifiConnected(this)) {
-                        // One quiet retry before showing anything: Wireless debugging is often still starting.
-                        retries--;started=false;content.postDelayed(connect,2000);showAuto(false);return
-                    }
+                    else if (message == R.string.reconnect_debugging) { fail(Failure.DEBUGGING); return }
                     else {fail(if(message==R.string.local_no_wifi)Failure.WIFI else Failure.WORKER);return}
                 }
                 else->{showAuto(false);return}
             }
         }
         if(ready){auto=Auto.OFF;failure=Failure.NONE}
-        // The user turned debugging on in Settings after Sukut could not: carry on by itself.
+        if (!ready && phone() && !DeveloperOptionsControl.readyForActivation(this)) waitingForDebugging = true
+        if (!ready && phone() && waitingForDebugging && DeveloperOptionsControl.readyForActivation(this) &&
+            DeveloperOptionsControl.wifiConnected(this) && !flow.notificationsBlocked) {
+            waitingForDebugging = false
+            @Suppress("DEPRECATION")
+            finishActivity(704)
+            startAuto()
+            return
+        }
+        // A service attempt may have ended while Settings was open.
         else if(auto==Auto.FAILED && failure==Failure.DEBUGGING && DeveloperOptionsControl.readyForActivation(this)){startAuto();return}
         headerTitle.visibility=View.VISIBLE
         val developer=DeveloperOptionsControl.developerEnabled(this)
@@ -165,7 +184,7 @@ class ReactivationActivity:Activity() {
             (wifiMissing && screen != RecoveryRoute.Screen.WORKING))
         val autoFailed = needsHelp && !needsWifi && phone() && auto == Auto.FAILED && failure == Failure.WORKER
         when {
-            needsWifi -> wifiPage(root)
+            needsWifi -> { failure = Failure.WIFI; wifiPage(root) }
             autoFailed -> automaticFailurePage(root, developer)
             else -> {
                 if (needsHelp && auto == Auto.FAILED && failure == Failure.DEBUGGING) {
@@ -174,7 +193,7 @@ class ReactivationActivity:Activity() {
                 routePage(root, screen, message)
             }
         }
-        if (needsHelp && !autoFailed) {
+        if (needsHelp && !autoFailed && !needsWifi && !LocalActivationState.busy) {
             button(root, R.string.show_activation_guide, R.drawable.ic_activation_guide, false, "recovery_guide") {
                 openActivationGuide()
             }
@@ -193,7 +212,7 @@ class ReactivationActivity:Activity() {
                     addView(ui.text(R.string.recovery_ready_detail,15f,color=ui.secondary).apply {gravity=Gravity.CENTER;setPadding(0,ui.dp(10),0,0)})
                 })
                 // Done: show it briefly, then return to Sukut by itself.
-                content.postDelayed({ if(!isFinishing && WorkerConnection.ready) close() },1200)
+                content.post { if(!isFinishing && WorkerConnection.ready) close() }
             }
             RecoveryRoute.Screen.NOTIFICATIONS->{
                 root.addView(ui.text(R.string.local_notifications_needed,16f,color=ui.secondary))
@@ -207,31 +226,28 @@ class ReactivationActivity:Activity() {
                 button(root,R.string.cancel,0,false){PowerActivationRequest.cancel();flow.cancel()}
             }
             RecoveryRoute.Screen.DEVELOPER->{
-                root.addView(ActivationStatus.card(this,0))
+                root.addView(ActivationStatus.card(this, ActivationStatus.DEVELOPER, explainMissing = !failed))
                 if(failed && failure==Failure.DEBUGGING) {
                     button(root,R.string.guide_about_phone,R.drawable.ic_phone){AudioTools.openAboutPhone(this)}
-                    button(root,R.string.try_again,0,false,"recovery_retry"){startAuto()}
                 } else if(DeveloperOptionsControl.available(this)) {
                     button(root,if(failed)R.string.try_again else R.string.recovery_enable_debugging,R.drawable.ic_developer_tile,tag="recovery_enable") {enableAndActivate()}
                 } else button(root,R.string.guide_about_phone,R.drawable.ic_phone){AudioTools.openAboutPhone(this)}
             }
             RecoveryRoute.Screen.TRANSPORT->{
-                root.addView(ActivationStatus.card(this,if(phone())3 else 1))
+                val transport = if (phone()) ActivationStatus.WIRELESS else ActivationStatus.USB
+                root.addView(ActivationStatus.card(this, transport, explainMissing = !failed))
                 if(failed && failure==Failure.DEBUGGING) {
                     button(root,R.string.guide_developer_options,R.drawable.ic_settings){openDebugging()}
-                    button(root,R.string.try_again,0,false,"recovery_retry"){startAuto()}
                 } else if(DeveloperOptionsControl.available(this))button(root,if(failed)R.string.try_again else R.string.recovery_enable_debugging,R.drawable.ic_developer_tile,tag="recovery_enable"){enableAndActivate()}
                 else button(root,R.string.guide_developer_options,R.drawable.ic_settings){openDebugging()}
             }
             RecoveryRoute.Screen.ACTIVATE->{
-                root.addView(ActivationStatus.card(this,2))
-                if(!failed) {
-                    if(message!=0)root.addView(ui.text(message,14f,color=ui.warning).apply {tag="reactivation_message"})
-                    else root.addView(ui.text(R.string.worker_needed_detail,14f,color=ui.secondary).apply {tag="reactivation_message"})
+                root.addView(ActivationStatus.card(this, ActivationStatus.WORKER))
+                if (!failed && message != 0) {
+                    root.addView(ui.text(message,14f,color=ui.warning).apply {tag="reactivation_message"})
                 }
                 if(phone()) {
                     button(root,if(failed)R.string.try_again else R.string.local_activate_button,tag="reactivation_start"){startAuto()}
-                    root.addView(ui.text(R.string.phone_wifi_note,13f,color=ui.secondary).apply {setPadding(0,ui.dp(14),0,0)})
                 }
                 else root.addView(ui.card(16).apply {
                     addView(ui.icon(R.drawable.ic_setup_pc,ui.accent,28))
@@ -242,19 +258,29 @@ class ReactivationActivity:Activity() {
     }
     private fun automaticFailurePage(root: LinearLayout, developerEnabled: Boolean) {
         root.tag = "recovery_auto_failed"
-        failureCard(root, R.string.fail_worker_title, R.string.fail_worker_retry)
-        button(root, R.string.try_again, tag = "recovery_retry") { startAuto() }
-        root.addView(ui.text(R.string.fail_worker_manual_hint, 15f, color = ui.secondary).apply {
-            setPadding(0, ui.dp(20), 0, 0)
-        })
-        button(root, R.string.activate_manually, R.drawable.ic_activation_guide, false,
+        val result = LocalActivationState.message
+        val pair = result == R.string.reconnect_pair
+        val detail = when (result) {
+            R.string.reconnect_pair, R.string.reconnect_tls, R.string.reconnect_worker,
+            R.string.reconnect_key, R.string.local_timeout -> result
+            else -> R.string.fail_worker_retry
+        }
+        if (pair) PairingLost.offered()
+        failureCard(root, if (pair) R.string.pair_again_title else R.string.fail_worker_title, if (pair) R.string.pair_again_body else detail)
+        if (!pair) button(root, R.string.try_again, tag = "recovery_retry") { startAuto() }
+        if (result == R.string.reconnect_worker || result == R.string.reconnect_key) return
+        button(root, if (pair) R.string.local_pair_button else R.string.show_activation_guide,
+            if (pair) R.drawable.ic_pair_key else R.drawable.ic_activation_guide, pair,
             "recovery_manual", compact = false) {
             openActivationGuide(startStep = when {
                 !developerEnabled -> WorkerGuide.DEVELOPER
                 !DeveloperOptionsControl.wirelessEnabled(this) -> WorkerGuide.PHONE_WIRELESS
-                else -> WorkerGuide.PHONE_PAIR
+                pair || result == R.string.reconnect_tls -> WorkerGuide.PHONE_PAIR
+                else -> -1
             })
         }
+        // Kept as a second choice: the pairing may be fine after all.
+        if (pair) button(root, R.string.try_again, primary = false, tag = "recovery_retry", compact = false) { startAuto() }
     }
 
     private fun openActivationGuide(startStep: Int = -1) {
@@ -285,46 +311,18 @@ class ReactivationActivity:Activity() {
             addView(ui.text(R.string.fail_wifi_body,15f,color=ui.secondary).apply {gravity=Gravity.CENTER;tag="recovery_wifi_detail";setPadding(0,ui.dp(10),0,0)})
         })
         button(root,R.string.open_wifi,R.drawable.ic_setup_wireless,tag="recovery_open_wifi"){AudioTools.openWifi(this)}
-        button(root,R.string.try_again,0,false,"recovery_retry"){startAuto()}
-        root.addView(ui.text(R.string.fail_wifi_auto,13f,color=ui.secondary).apply {gravity=Gravity.CENTER;setPadding(0,ui.dp(14),0,0)})
     }
-    /** The spark page stays the same view through every step, so the animation never restarts. */
-    private fun showAuto(ready:Boolean) {
-        val page=autoPage?:buildAutoPage()
-        if(page.parent!==content){content.removeAllViews();content.addView(page,FrameLayout.LayoutParams(-1,-2))}
-        signature="";headerTitle.visibility=View.INVISIBLE
-        if(ready) {
-            if(!closing)SukutFeedback.activated(this)
-            spark?.ready()
-            setTextIfChanged(autoTitle,R.string.auto_ready);setTextIfChanged(autoStep,R.string.auto_ready_detail)
-            autoTitle?.setTextColor(ActivationStatus.readyColor(this,ui.background))
-            autoHint?.visibility=View.INVISIBLE;autoCancel?.visibility=View.INVISIBLE
-            if(!closing){closing=true;content.postDelayed({if(!isFinishing)close()},if(ui.motion)1800 else 700)}
-            return
+    private fun showAuto(ready: Boolean) {
+        if (closing || (!ready && !started)) return
+        // This is a handoff, not a cancellation. The foreground service owns discovery.
+        closing = true
+        content.post {
+            if (!isFinishing && !isDestroyed) {
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                finish()
+            }
         }
-        val message=LocalActivationState.message
-        setTextIfChanged(autoStep,when {
-            !started->if(warming || !DeveloperOptionsControl.readyForActivation(this))R.string.auto_step_debugging else R.string.auto_step_connecting
-            message==R.string.local_activating || message==R.string.local_paired->R.string.auto_step_worker
-            else->R.string.auto_step_connecting
-        })
-    }
-    private fun setTextIfChanged(view:TextView?,id:Int){val text=getString(id);if(view!=null && view.text.toString()!=text){view.text=text;SukutTypography.apply(view)}}
-    private fun buildAutoPage():LinearLayout {
-        val page=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;tag="recovery_auto"}
-        spark=ActivationSparkView(this,ui.secondary).apply {tag="activation_spark"}
-        page.addView(spark,LinearLayout.LayoutParams(-1,ui.dp(260)).apply {topMargin=ui.dp(8)})
-        autoTitle=ui.text(R.string.auto_title,24f,true).apply {gravity=Gravity.CENTER;tag="auto_title";accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
-        autoStep=ui.text(R.string.auto_step_connecting,15f,color=ui.secondary).apply {gravity=Gravity.CENTER;tag="auto_step";setPadding(0,ui.dp(8),0,0);accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
-        autoHint=ui.text(R.string.auto_hint,13f,color=ui.secondary).apply {gravity=Gravity.CENTER;alpha=.8f;setPadding(0,ui.dp(4),0,0)}
-        page.addView(autoTitle,LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(4)})
-        page.addView(autoStep,LinearLayout.LayoutParams(-1,-2))
-        page.addView(autoHint,LinearLayout.LayoutParams(-1,-2))
-        autoCancel=ui.button(R.string.cancel,0,MobileUi.Tone.PLAIN){PowerActivationRequest.cancel();content.removeCallbacks(steps);content.removeCallbacks(connect);flow.cancel();close()}.apply {tag="auto_cancel"}
-        page.addView(autoCancel,LinearLayout.LayoutParams(-2,-2).apply {topMargin=ui.dp(28);gravity=Gravity.CENTER_HORIZONTAL})
-        SukutTypography.apply(page)
-        if(ui.motion){StartupMotion.hero(page)}
-        autoPage=page;return page
     }
     private fun enableAndActivate() {
         if(phone()){startAuto();return}
@@ -339,7 +337,8 @@ class ReactivationActivity:Activity() {
         } else if(!on && wifiWatching) {runCatching {manager.unregisterNetworkCallback(wifi)};wifiWatching=false}
     }
     override fun onResume(){super.onResume();flow.resume();watchWifi(true);if(!observing){listOf(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,Settings.Global.ADB_ENABLED,"adb_wifi_enabled").forEach {contentResolver.registerContentObserver(Settings.Global.getUriFor(it),false,settings)};observing=true};refresh()}
-    override fun onPause(){if(observing){contentResolver.unregisterContentObserver(settings);observing=false};watchWifi(false);flow.pause();super.onPause()}
+    // Keep watching while the system Settings window covers this activity.
+    override fun onPause(){flow.pause();super.onPause()}
     override fun onSaveInstanceState(state:Bundle) {
         flow.save(state)
         state.putInt("auto",auto.ordinal);state.putInt("auto_failure",failure.ordinal);state.putBoolean("auto_started",started)

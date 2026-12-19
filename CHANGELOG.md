@@ -1,3 +1,23 @@
+## Android 0.6.0 (103)
+
+Includes the changes prepared as 0.5.14.
+
+- **Smart Mode** sets buffering and CPU savings for your phone. It measures the filter silently while Sukut is off and adjusts while audio plays. Turn it off for manual controls.
+- **Audio amplification** is a switch with a level up to +20 dB, always or only without phone effects. Peak protection lowers the level smoothly before loud sounds.
+- Music is suppressed further where it outweighs speech, and brief dropouts no longer restart the audio route.
+- Fixed a crash after restarting phones with Android 15 or later. Sukut reconnects when you open it, or by itself if its battery use is unrestricted.
+- If Sukut is removed from the paired devices, it recognises this and offers to pair again instead of retrying.
+- Redesigned Home and power button, a new default icon, a new icon chooser, calmer background colours and smoother scrolling. **Optimized** is now called **Custom Mix**.
+- New optional setup pages for battery settings and Quick Settings toggles, and an option to hide Sukut's notification.
+
+**العربية**
+
+- **الوضع الذكي** يضبط التخزين المؤقت واستهلاك المعالج بما يناسب هاتفك.
+- **تضخيم الصوت** حتى ‎+20 dB، دائمًا أو بدون مؤثرات الهاتف فقط.
+- إصلاح توقف التطبيق بعد إعادة تشغيل الهاتف على أندرويد 15 أو أحدث.
+- يكتشف سُكوت حذفه من الأجهزة المقترنة ويطلب إعادة الإقران.
+- شاشة رئيسية وأيقونات جديدة، وصفحات إعداد اختيارية للبطارية وأزرار الإعدادات السريعة، وخيار لإخفاء إشعار سُكوت.
+
 ## Android 0.5.11 (81)
 
 - Numbered the four PC activation steps while keeping the existing layout, icons and text.

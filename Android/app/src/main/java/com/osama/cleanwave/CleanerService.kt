@@ -18,6 +18,12 @@ class CleanerService : Service() {
         const val ACTION_ENABLE = "com.osama.cleanwave.action.ENABLE"
         const val ACTION_DISABLE = "com.osama.cleanwave.action.DISABLE"
         const val ACTION_CONFIGURE = "com.osama.cleanwave.action.CONFIGURE"
+        const val ACTION_PAUSE = "com.osama.cleanwave.action.PAUSE_FILTER"
+        const val ACTION_RESUME = "com.osama.cleanwave.action.RESUME_FILTER"
+        @Volatile internal var sessionOutput = 0
+            private set
+        const val PAUSED = "Playback paused"
+        const val PAUSING = "Pausing playback"
         private const val ACTION_NEXT_MODE = "com.osama.cleanwave.action.NEXT_MODE"
         const val CHANNEL_ID = "cleanwave_processing"
         const val NOTIFICATION_ID = 1001
@@ -30,13 +36,28 @@ class CleanerService : Service() {
         var isAlive: Boolean = false
             private set
         internal var speakerProbe: GapProbe? = null // Main thread, only during the built-in sample.
+        internal data class Levels(val buffer: Int, val cpu: Int, val effects: Boolean)
+        internal var levelsChanged: (() -> Unit)? = null
+        internal var liveLevels: Levels? = null
+            private set(value) {
+                if (field != value) {
+                    field = value
+                    levelsChanged?.invoke()
+                }
+            }
         @Volatile internal var routeGeneration: Long = 0
             private set
     }
 
     private var backend: WorkerBackend? = null
+    private var playback: Android11Playback? = null
+    private var localEngine: PrivilegedAudioService? = null
+    private var paused = false
+    private var pausing = false
+    private val pauseExpiry = Runnable { if (paused) requestStop() }
     private var failed = false
     private var activeMode = MusicRemovalProcessor.DIALOGUE
+    private var activeSmart = false
     private var activeBuffering = 0
     private var activeEffects = false
     private var activeSource = ""
@@ -46,14 +67,13 @@ class CleanerService : Service() {
     private var lastUnderruns = 0L
     private val playbackAdvice = PlaybackAdvicePolicy()
     private val alertGate = PlaybackAlertGate()
+    private val renderedPattern = Regex("""\brendered_frames=(\d+)""")
     private val packetPattern = Regex("\\bpackets=(\\d+)")
     private val counterPattern = Regex("(?:^|; )(?<name>fallback_events|recoveries|recovery_probe_failures|output_underruns)=(?<value>[0-9]+)")
     private var destroyed = false
     private val handler = Handler(Looper.getMainLooper())
     /** The output device class (speaker, Bluetooth, wired) the running route plays to. */
     private var outputClass = -1
-    /** Output underruns seen while playback progresses; a clean restart heals a starved route. */
-    private val underrunPolls = java.util.ArrayDeque<Long>()
     private val repair = RouteRepair()
     private var activeDevice = -1
     private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
@@ -82,6 +102,7 @@ class CleanerService : Service() {
     private var routeStarted = false
     private var notifiedBypass = false
     private var stopRequested = false
+    private var refused = false
 
     @SuppressLint("ForegroundServiceType") // Merged manifest declares specialUse; AGP 8.7 lint predates compileSdk 36.
     override fun onCreate() {
@@ -93,15 +114,59 @@ class CleanerService : Service() {
         CleanerPrefs.clearStartPending(this)
         audio.registerAudioDeviceCallback(disconnect, handler)
         createChannel()
-        startForeground(NOTIFICATION_ID, notification(uiString(R.string.notification_starting)))
+        val starting = notification(uiString(R.string.notification_starting))
+        // Never enter projection mode on the normal worker route.
+        try {
+            startForeground(NOTIFICATION_ID, starting, if (android.os.Build.VERSION.SDK_INT >= 34)
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        } catch (problem: IllegalStateException) {
+            // Android may recreate this sticky service while Sukut is in the background.
+            Log.w("CleanWaveLifecycle", "Foreground start refused: ${problem.javaClass.simpleName}")
+            refused = true
+        }
     }
 
+    // Lint misses the two service types in the manifest. Each start below passes the one it needs.
+    @android.annotation.SuppressLint("ForegroundServiceType")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_DISABLE || CleanerPrefs.cancelledStart(this)) {
+        if (refused || intent?.action == ACTION_DISABLE || CleanerPrefs.cancelledStart(this)) {
             requestStop()
             return START_NOT_STICKY
         }
         if (stopRequested) return START_NOT_STICKY
+        if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_RESUME) {
+            val session = playback
+            if (session == null) {
+                if (backend == null) stopSelf()
+                return START_NOT_STICKY
+            }
+            if (intent.action == ACTION_PAUSE && !paused && !pausing && !switchingMode && routeStarted) {
+                val current = backend ?: return START_NOT_STICKY
+                handler.removeCallbacks(restart)
+                pausing = true
+                CleanerPrefs.setStatus(this, PAUSING)
+                current.stop {
+                    if (!destroyed && !stopRequested) {
+                        backend = null
+                        pausing = false
+                        paused = true
+                        session.pause()
+                        CleanerPrefs.setStatus(this, PAUSED)
+                        updateNotification(uiString(R.string.compat_paused))
+                        handler.postDelayed(pauseExpiry, 10 * 60_000L)
+                    }
+                }
+            } else if (intent.action == ACTION_RESUME && paused) {
+                handler.removeCallbacks(pauseExpiry)
+                if (session.canResume()) {
+                    paused = false
+                    updateNotification(uiString(R.string.notification_starting))
+                    startBackend()
+                } else requestStop()
+            }
+            return START_NOT_STICKY
+        }
+        if (paused || pausing) return START_NOT_STICKY
         if (intent?.action == ACTION_CONFIGURE || intent?.action == ACTION_NEXT_MODE) {
             if (intent.action == ACTION_NEXT_MODE) {
                 CleanerPrefs.setSourcePreset(this, AudioModes.nextFilter(CleanerPrefs.sourcePreset(this)).id)
@@ -112,7 +177,7 @@ class CleanerService : Service() {
                 }
             }
             if (backend != null && (activeMode != CleanerPrefs.processingMode(this) ||
-                    activeBuffering != CleanerPrefs.buffering(this) || activeEffects != CleanerPrefs.effectsCompatibility(this) ||
+                    activeSmart != CleanerPrefs.smart(this) || (!activeSmart && activeBuffering != CleanerPrefs.buffering(this)) || activeEffects != CleanerPrefs.effectsCompatibility(this) ||
                     activeSource != CleanerPrefs.sourceApp(this))) {
                 scheduleRestart(RESTART_SETTLE_MS)
             } else {
@@ -120,12 +185,31 @@ class CleanerService : Service() {
                 updateNotification(uiString(if (notifiedBypass) R.string.recovering else R.string.notification_active))
                 CleanerTileService.requestRefresh(this)
             }
-            return START_STICKY
+            return if (playback == null) START_STICKY else START_NOT_STICKY
         }
-        if (backend != null) return START_STICKY
+        if (backend != null) return if (playback == null) START_STICKY else START_NOT_STICKY
 
+        if (android.os.Build.VERSION.SDK_INT == 30 && intent?.hasExtra(Android11Playback.CONSENT) == true) {
+            try {
+                startForeground(NOTIFICATION_ID, notification(uiString(R.string.compat_active)),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+                val session = Android11Playback(this) { requestStop() }
+                playback = session
+                localEngine = session.open(requireNotNull(intent.getParcelableExtra<Intent>(Android11Playback.CONSENT)),
+                    intent.getIntExtra(Android11Playback.OUTPUT, -1))
+                sessionOutput = session.outputLabel
+                intent.removeExtra(Android11Playback.CONSENT)
+            } catch (problem: Exception) {
+                playback?.close()
+                failed = true
+                CleanerPrefs.setEnabled(this, false)
+                CleanerPrefs.setStatus(this, "Could not start", "Android 11 playback unavailable")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
         startBackend()
-        return START_STICKY
+        return if (playback == null) START_STICKY else START_NOT_STICKY
     }
 
     private fun requestStop() {
@@ -136,7 +220,7 @@ class CleanerService : Service() {
         val current = backend
         backend = null
         if (current == null) {
-            WorkerBackend.stopExisting(this) { finishStop() }
+            if (playback != null) finishStop() else WorkerBackend.stopExisting(this) { finishStop() }
         } else {
             current.stop(afterStopped = { finishStop() })
         }
@@ -153,7 +237,8 @@ class CleanerService : Service() {
     private fun startBackend() {
         if (destroyed || stopRequested || switchingMode || backend != null) return
         activeMode = CleanerPrefs.processingMode(this)
-        activeBuffering = CleanerPrefs.buffering(this)
+        activeSmart = CleanerPrefs.smart(this)
+        activeBuffering = CleanerPrefs.startingBuffer(this)
         activeEffects = CleanerPrefs.effectsCompatibility(this)
         activeSource = CleanerPrefs.sourceApp(this)
         lastFallbacks = 0; lastRecoveries = 0; lastProbeFailures = 0; lastUnderruns = 0
@@ -163,6 +248,10 @@ class CleanerService : Service() {
         val next = WorkerBackend(this, object : WorkerBackend.Listener {
             override fun onOutputRoute(deviceId: Int, deviceType: Int) {
                 if (destroyed || stopRequested) return
+                if (playback != null) {
+                    if (playback?.matches(deviceId) == false) handler.post { requestStop() }
+                    return
+                }
                 val optionsChanged = CleanerPrefs.observeOutputRoute(this@CleanerService, deviceId, deviceType)
                 val kind = CleanerPrefs.outputClass(deviceType)
                 val moved = outputClass >= 0 && kind != outputClass
@@ -171,7 +260,7 @@ class CleanerService : Service() {
                 // Bluetooth, speaker, wired: Android moves the playing track, but its queued
                 // reserve and size can be lost on the way and the sound can starve. Rebuild
                 // the route once, cleanly, after the new device has settled.
-                if ((optionsChanged || moved) && !submixRoute) settleRoute()
+                if (optionsChanged || (moved && !submixRoute)) settleRoute()
             }
 
             override fun onStarted(detail: String) {
@@ -179,9 +268,10 @@ class CleanerService : Service() {
                 switchingMode = false
                 PlaybackAlerts.recovered(this@CleanerService)
                 if (routeStarted) speakerProbe?.let { it.restarts++ }
+                liveLevels = null
                 routeGeneration++
                 routeStarted = true
-                routeStartedAt = SystemClock.elapsedRealtime(); underrunPolls.clear(); lastPackets = -1
+                routeStartedAt = SystemClock.elapsedRealtime(); repair.resetProgress(); lastPackets = -1
                 notifiedBypass = false
                 CleanerPrefs.setEnabled(this@CleanerService, true)
                 CleanerPrefs.setStatus(this@CleanerService, "Active", detail)
@@ -199,7 +289,7 @@ class CleanerService : Service() {
                 }
                 CleanerPrefs.setEnabled(this@CleanerService, false)
                 // Sukut was filtering and lost its worker: come back on by itself once it returns.
-                if (routeStarted) CleanerPrefs.markResumeAfterWorker(this@CleanerService)
+                if (routeStarted && playback == null) CleanerPrefs.markResumeAfterWorker(this@CleanerService)
                 CleanerPrefs.setStatus(this@CleanerService, failureStatus, reason)
                 PlaybackAlerts.failed(this@CleanerService, routeStarted)
                 CleanerTileService.requestRefresh(this@CleanerService)
@@ -211,6 +301,8 @@ class CleanerService : Service() {
 
             override fun onProgress(detail: String, metrics: String) {
                 if (destroyed || stopRequested || CleanerPrefs.cancelledStart(this@CleanerService)) return
+                if (playback != null && metrics.contains("speech_output=true") &&
+                    metrics.contains("routed_output_type=2;")) speakerProbe?.speakerSignal = true
                 CleanerPrefs.setStatus(this@CleanerService, "Active", detail)
                 if (metrics.isNotBlank()) { submixRoute = metrics.contains("route=submix_fallback"); recordRecovery(metrics) }
                 val bypassed = detail.startsWith("AI temporarily bypassed")
@@ -226,7 +318,7 @@ class CleanerService : Service() {
             }
         })
         backend = next
-        next.start()
+        next.start(localEngine)
     }
 
     private fun scheduleRestart(delay: Long) {
@@ -237,11 +329,12 @@ class CleanerService : Service() {
     private fun restartNow() {
         if (destroyed || stopRequested || backend == null) return
         activeMode = CleanerPrefs.processingMode(this)
-        activeBuffering = CleanerPrefs.buffering(this)
+        activeSmart = CleanerPrefs.smart(this)
+        activeBuffering = CleanerPrefs.startingBuffer(this)
         activeEffects = CleanerPrefs.effectsCompatibility(this)
         activeSource = CleanerPrefs.sourceApp(this)
         lastFallbacks = 0; lastRecoveries = 0; lastProbeFailures = 0; lastUnderruns = 0
-        underrunPolls.clear(); lastPackets = -1
+        repair.resetProgress(); lastPackets = -1
         playbackAdvice.reset()
         CleanerPrefs.resetRecovery(this)
         switchingMode = true
@@ -251,12 +344,18 @@ class CleanerService : Service() {
     }
 
     override fun onDestroy() {
+        liveLevels = null
         destroyed = true
+        handler.removeCallbacks(pauseExpiry)
+        sessionOutput = 0
         audio.unregisterAudioDeviceCallback(disconnect)
         PlaybackAlerts.clearAdvice(this)
         handler.removeCallbacks(restart)
         backend?.stop()
         backend = null
+        playback?.close()
+        playback = null
+        localEngine = null
         isAlive = false
         CleanerPrefs.setEnabled(this, false)
         if (!failed) CleanerPrefs.setStatus(this, "Off")
@@ -294,10 +393,22 @@ class CleanerService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_sukut_tile)
             .setContentTitle(uiString(R.string.app_name))
-            .setContentText(modeNotification(text))
+            .setContentText(when {
+                paused -> uiString(R.string.compat_paused_detail)
+                playback != null -> uiString(R.string.compat_active)
+                else -> modeNotification(text)
+            })
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, nextMode.icon),
-                uiString(nextMode.label), changeMode).build())
+            .apply {
+                if (playback != null) {
+                    val action = if (paused) ACTION_RESUME else ACTION_PAUSE
+                    val control = PendingIntent.getService(this@CleanerService, 4,
+                        Intent(this@CleanerService, CleanerService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
+                    addAction(Notification.Action.Builder(null,
+                        uiString(if (paused) R.string.compat_resume else R.string.compat_pause), control).build())
+                } else addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this@CleanerService, nextMode.icon),
+                    uiString(nextMode.label), changeMode).build())
+            }
             .addAction(Notification.Action.Builder(null, uiString(R.string.turn_off), turnOff).build())
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -331,6 +442,12 @@ class CleanerService : Service() {
             CleanerPrefs.recordRecovery(this, false)
         val packets = packetPattern.find(metrics)?.groupValues?.get(1)?.toLongOrNull()
         if (packets != null && !stopRequested && !destroyed && !failed) {
+            fun level(key: String) = metrics.substringAfter("; $key=", "").substringBefore(';').toIntOrNull()
+            val b = level("buffering")
+            val c = level("cpu_level")
+            liveLevels = if (b != null && c != null && b in 0..3 && c in 0..3)
+                Levels(b,c,metrics.contains("; effects_compatibility=true;")) else null
+            speakerProbe?.observeTuning(metrics)
             speakerProbe?.record(underruns - lastUnderruns, fallbacks - lastFallbacks,
                 failures - lastProbeFailures, packets - lastPackets.coerceAtLeast(0))
             // Treat sustained dry output as a gap only after route recovery has had
@@ -339,28 +456,23 @@ class CleanerService : Service() {
             val trouble = playbackAdvice.observe(now, packets, fallbacks + failures, underruns) &&
                 repair.canAdvise(now) && speakerProbe == null
             CleanerPrefs.setBufferingAdvice(this, trouble)
-            val stage = if (buffer == 3 && CleanerPrefs.lowCpuMode(this)) 4 else buffer
+            val stage = if (activeSmart) 5 else if (buffer == 3 && CleanerPrefs.lowCpuMode(this)) 4 else buffer
             if (alertGate.shouldAlert(now, trouble, stage)) PlaybackAlerts.gaps(this)
         }
-        healStarvedRoute(now, packets, underruns)
+        healStarvedRoute(now, packets, underruns, metrics)
         lastUnderruns = underruns
         lastFallbacks = fallbacks; lastRecoveries = recoveries; lastProbeFailures = failures
     }
 
-    /**
-     * Self-healing: if the output keeps running dry while audio is flowing (underruns in
-     * two health checks within 12 s, after the first seconds of a start), rebuild the
-     * route once. At most once a minute, so a phone that is simply too busy is not
-     * restarted in a loop; the buffering advice still appears for that case.
-     */
-    private fun healStarvedRoute(now: Long, packets: Long?, underruns: Long) {
+    /** Recreating a live track introduces its own gap. Only repair a stalled output. */
+    private fun healStarvedRoute(now: Long, packets: Long?, underruns: Long, metrics: String) {
         val flowing = packets != null && lastPackets >= 0 && packets > lastPackets
         if (packets != null) lastPackets = packets
-        if (!flowing || switchingMode || submixRoute || now - routeStartedAt < 2_000) return
-        if (underruns > lastUnderruns) underrunPolls.addLast(now)
-        while (underrunPolls.isNotEmpty() && now - underrunPolls.first() > 12_000) underrunPolls.removeFirst()
-        if (repair.tryRepair(now, underrunPolls.size)) {
-            Log.i("CleanWaveAudio", "Output kept running dry; rebuilding the route once")
+        val position = renderedPattern.find(metrics)?.groupValues?.get(1)?.toLongOrNull()
+        val eligible = flowing && !switchingMode && !submixRoute && playback == null &&
+            !stopRequested && !destroyed && !failed && now - routeStartedAt >= 2_000
+        if (repair.tryRepair(now, eligible, position, underruns > lastUnderruns)) {
+            Log.i("CleanWaveAudio", "Playback head stalled after starvation; rebuilding once")
             scheduleRestart(0)
         }
     }

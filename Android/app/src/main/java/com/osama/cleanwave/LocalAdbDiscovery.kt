@@ -14,6 +14,7 @@ internal class LocalAdbDiscovery(context: Context, private val found: (Boolean, 
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<NsdManager.DiscoveryListener>()
     private val pending = ArrayDeque<Pair<Boolean, NsdServiceInfo>>()
+    private val resolved = mutableMapOf<Boolean, String>()
     private var resolving = false
     private var closed = false
     fun start() { discover(true, "_adb-tls-pairing._tcp."); discover(false, "_adb-tls-connect._tcp.") }
@@ -23,7 +24,12 @@ internal class LocalAdbDiscovery(context: Context, private val found: (Boolean, 
             override fun onDiscoveryStopped(type: String) {}
             override fun onStartDiscoveryFailed(type: String, code: Int) {}
             override fun onStopDiscoveryFailed(type: String, code: Int) {}
-            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onServiceLost(info: NsdServiceInfo) { handler.post {
+                if (!closed && resolved[pairing] == info.serviceName) {
+                    resolved.remove(pairing)
+                    found(pairing, 0)
+                }
+            } }
             override fun onServiceFound(info: NsdServiceInfo) { handler.post {
                 if (!closed && pending.size < 16) { pending.add(pairing to info); resolveNext() }
             } }
@@ -43,7 +49,7 @@ internal class LocalAdbDiscovery(context: Context, private val found: (Boolean, 
                     val host = info.host
                     val local = host != null && (host.isLoopbackAddress ||
                         runCatching { NetworkInterface.getByInetAddress(host) != null }.getOrDefault(false))
-                    if (local) found(pairing, info.port)
+                    if (local) { resolved[pairing] = info.serviceName; found(pairing, info.port) }
                 }
                 resolveNext()
             } }

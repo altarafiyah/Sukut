@@ -21,6 +21,7 @@ internal class RainbowBrandView(context: Context) : TextView(context) {
     private val matrix = Matrix()
     private val visibleRect = Rect()
     private var shader: LinearGradient? = null
+    private var spanWidth = 1f
     private var running = false
     private val frame = object : Runnable { override fun run() { if (running) { invalidate(); postDelayed(this, 33) } } }
     private val scrollListener = ViewTreeObserver.OnScrollChangedListener { updateMotion() }
@@ -31,8 +32,27 @@ internal class RainbowBrandView(context: Context) : TextView(context) {
         setPadding(0, 8, 0, 8); tag = "rainbow_developer"
         SukutTypography.apply(this)
     }
+    var rainbowEnabled = true
+        set(value) {
+            if (field == value) return
+            field = value
+            paint.shader = if (value) shader else null
+            updateMotion()
+            invalidate()
+        }
+    fun smartLabel(size: Float, rtl: Boolean) = apply {
+        tag = "smart_label"
+        setText(R.string.smart_mode)
+        textSize = size
+        setPadding(0,0,0,0)
+        gravity = if (rtl) Gravity.RIGHT else Gravity.LEFT
+        textDirection = if (rtl) TEXT_DIRECTION_RTL else TEXT_DIRECTION_LTR
+        textAlignment = TEXT_ALIGNMENT_GRAVITY
+        typeface = android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+        SukutTypography.apply(this)
+    }
     private fun updateMotion() {
-        val next = isAttachedToWindow && isShown && hasWindowFocus() && getGlobalVisibleRect(visibleRect) && ValueAnimator.areAnimatorsEnabled()
+        val next = rainbowEnabled && isAttachedToWindow && isShown && hasWindowFocus() && getGlobalVisibleRect(visibleRect) && ValueAnimator.areAnimatorsEnabled()
         if (next == running) return
         running = next; removeCallbacks(frame)
         if (next) post(frame) else invalidate()
@@ -52,12 +72,13 @@ internal class RainbowBrandView(context: Context) : TextView(context) {
     override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (isAttachedToWindow) updateMotion() }
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        shader = LinearGradient(0f, 0f, maxOf(1, w).toFloat(), 0f, colors, null, Shader.TileMode.REPEAT)
-        paint.shader = shader
+        spanWidth = if (tag == "smart_label") paint.measureText(context.getString(R.string.smart_mode)).coerceAtLeast(1f) else maxOf(1, w).toFloat()
+        shader = LinearGradient(0f, 0f, spanWidth, 0f, colors, null, Shader.TileMode.REPEAT)
+        paint.shader = if (rainbowEnabled) shader else null
     }
     override fun onDraw(canvas: Canvas) {
         val phase = if (running) (SystemClock.uptimeMillis() % 7000L) / 7000f else 0f
-        matrix.setTranslate(phase * width, 0f); shader?.setLocalMatrix(matrix)
+        matrix.setTranslate(phase * spanWidth, 0f); shader?.setLocalMatrix(matrix)
         super.onDraw(canvas)
     }
 }

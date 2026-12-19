@@ -13,7 +13,6 @@ import android.widget.TextView
 /** The same one-step activation guide as onboarding, with a fixed footer. */
 class LocalActivationActivity : Activity() {
     private lateinit var ui: MobileUi
-    private lateinit var status: TextView
     private lateinit var notificationAction: View
     private lateinit var next: TextView
     private lateinit var flow: LocalActivationFlow
@@ -29,15 +28,15 @@ class LocalActivationActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.background)
             setOnApplyWindowInsetsListener { view, insets ->
                 val bars = MobileUi.systemBars(insets)
-                view.setPadding(bars[0], bars[1], bars[2], bars[3]); insets
+                view.setPadding(bars[0], bars[1], bars[2], bars[3])
+                insets.inset(bars[0], bars[1], bars[2], bars[3])
             }
         }
         val content = AdaptiveColumn(this, ui.dp(680)).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16))
+            orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(16))
         }
-        status = ui.text("", 14f, true, ui.accent).apply { setPadding(0, 0, 0, ui.dp(16)) }
         notificationAction = flow.notificationButton(ui)
-        content.addView(status); content.addView(notificationAction)
+        content.addView(notificationAction)
         val method = intent.getIntExtra("method", UiPrefs.activationMethod(this))
         val action = intent.getStringExtra("activation_action")
         val restored = state ?: Bundle().apply {
@@ -47,13 +46,17 @@ class LocalActivationActivity : Activity() {
         }
         guide = WorkerGuide.Controller(this, restored, initial = method,
             pair = { flow.begin(LocalActivationService.PAIR, true) },
-            connect = { flow.begin(LocalActivationService.ACTIVATE, port = it) },
             cancelPair = { flow.cancel() }, changed = { refresh() })
         content.addView(guide.view)
+        screen.addView(FrameLayout(this).apply {
+            addView(AdaptiveColumn(this@LocalActivationActivity, ui.dp(680)).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(10)); addView(guide.header)
+            }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
+        })
         screen.addView(ui.scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = AdaptiveColumn(this, ui.dp(680)).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(18))
-            addView(ui.button(R.string.back, 0, MobileUi.Tone.PLAIN) { back() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(10) })
+            addView(ui.button(R.string.back, 0, MobileUi.Tone.PLAIN) { back() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
             next = ui.button(R.string.next, 0, MobileUi.Tone.FILLED) { if (guide.next()) goHome() else refresh() }
             addView(next, LinearLayout.LayoutParams(0, -2, 1.4f))
         }
@@ -70,9 +73,6 @@ class LocalActivationActivity : Activity() {
         if (!::guide.isInitialized || !::next.isInitialized) return
         guide.refresh()
         notificationAction.visibility = if (flow.notificationsBlocked) View.VISIBLE else View.GONE
-        status.visibility = View.GONE
-        status.setText(if (flow.notificationsBlocked) R.string.local_notifications_needed else if (WorkerConnection.ready) R.string.worker_ready_short
-            else LocalActivationState.message.takeIf { it != 0 } ?: R.string.worker_not_running)
         next.setText(guide.nextLabel); next.isEnabled = guide.canNext; next.alpha = if (next.isEnabled) 1f else .45f
     }
     private fun back() { if (!guide.back()) cancelAndClose() }

@@ -106,6 +106,21 @@ object CleanerPrefs {
     }
     fun silentRecovery(context: Context): Boolean = sourceMusicDb(context) <= -100
 
+    const val SMART = "smart_performance"
+    fun smart(context: Context) = BuildConfig.ENGINE_RUNTIME && prefs(context).getBoolean(SMART, true)
+    fun calibrated(context: Context) = prefs(context).contains(DeviceCalibration.RESULT)
+    fun storeCalibration(context: Context, profile: Int) {
+        prefs(context).edit().putInt(DeviceCalibration.RESULT, profile.coerceIn(1,3)).apply()
+    }
+    fun startingBuffer(context: Context) = if (smart(context))
+        prefs(context).getInt(DeviceCalibration.RESULT, 1).coerceIn(1,3) else buffering(context)
+    fun setSmart(context: Context, enabled: Boolean) {
+        if (smart(context) == enabled) return
+        prefs(context).edit().putBoolean(SMART,enabled).putBoolean("overload_tip",false).apply()
+        PlaybackAlerts.clearAdvice(context)
+        reconfigure(context)
+    }
+
     const val LOW_CPU_MODE = "low_cpu_mode"
     const val CPU_LEVEL = "low_cpu_level"
     private fun cpuLevel(context: Context) = prefs(context).getInt(CPU_LEVEL, 1).coerceIn(1, 3)
@@ -118,10 +133,6 @@ object CleanerPrefs {
         PlaybackAlerts.clearAdvice(context)
         prefs(context).edit().putBoolean(LOW_CPU_MODE, enabled).apply {
             if (enabled) putInt(CPU_LEVEL, selected)
-            if (enabled && previous == 0) {
-                putBoolean("effects_compatibility", false)
-                if (prefs(context).contains("bluetooth_previous_effects")) putBoolean("bluetooth_previous_effects", false)
-            }
             putBoolean("overload_tip", false)
         }.apply()
         reconfigure(context)
@@ -170,7 +181,9 @@ object CleanerPrefs {
         val before = BluetoothPerformancePolicy.State(state.getString(BLUETOOTH_OUTPUT_KEY, null), previous)
         val change = BluetoothPerformancePolicy.observe(before, "$deviceType:$deviceId", bluetooth, current)
         if (change.state == before && change.options == current) return false
-        val options = if (bluetooth && lowCpuMode(context)) current else change.options
+        // Keep the calibrated or manually reduced-CPU reserve. Effects follow the active route.
+        val options = if (bluetooth && (smart(context) || lowCpuMode(context)))
+            current.copy(effects = change.options.effects) else change.options
         // Route marker, snapshot and both options become visible atomically.
         state.edit().apply {
             if (change.state.device == null) {
@@ -206,9 +219,24 @@ object CleanerPrefs {
             reconfigure(context)
         }
     }
-    fun amplification(context: Context): Int = prefs(context).getInt("amplification_db", 0).coerceIn(0, 12)
-    fun setAmplification(context: Context, db: Int) {
-        prefs(context).edit().putInt("amplification_db", db.coerceIn(0, 12)).apply()
+    const val MAX_AMPLIFICATION_DB = 20
+    private const val START_AMPLIFICATION_DB = 6
+    /** Earlier versions had only the level: anyone who raised it keeps it on. */
+    fun amplificationOn(context: Context): Boolean =
+        prefs(context).getBoolean("amplification_on", prefs(context).getInt("amplification_db", 0) > 0)
+    /** The chosen level, kept while amplification is off. */
+    fun amplificationLevel(context: Context): Int =
+        prefs(context).getInt("amplification_db", 0).takeIf { it > 0 }?.coerceAtMost(MAX_AMPLIFICATION_DB) ?: START_AMPLIFICATION_DB
+    /** Amplify only while Dolby and phone effects are off. */
+    fun amplificationWithoutEffects(context: Context): Boolean = prefs(context).getBoolean("amplification_without_effects", false)
+    /** What the engine applies now, in dB. Changing the phone effects restarts playback, which reads this again. */
+    fun amplification(context: Context): Int = if (!amplificationOn(context) ||
+        amplificationWithoutEffects(context) && effectsCompatibility(context)) 0 else amplificationLevel(context)
+    fun setAmplification(context: Context, on: Boolean = amplificationOn(context), db: Int = amplificationLevel(context),
+                         withoutEffects: Boolean = amplificationWithoutEffects(context)) {
+        prefs(context).edit().putBoolean("amplification_on", on).putInt("amplification_db", db.coerceIn(1, MAX_AMPLIFICATION_DB))
+            .putBoolean("amplification_without_effects", withoutEffects).apply()
+        reconfigure(context)
     }
     fun effectsCompatibility(context: Context): Boolean = prefs(context).getBoolean("effects_compatibility", false)
     fun skipEffectsConfirmation(context: Context) = prefs(context).getBoolean("skip_effects_confirmation", false)

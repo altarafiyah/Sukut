@@ -51,7 +51,7 @@ internal object AdvancedMixDialog {
                 }
             })
         }
-        footer.addView(ui.button(R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+        footer.addView(ui.button(R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.actionGapPx })
         dialog = ui.sheet(body, footer)
         return dialog
     }

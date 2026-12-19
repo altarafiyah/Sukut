@@ -110,7 +110,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
             val voiceDb = CleanerPrefs.sourceVoiceDb(context)
             val musicDb = CleanerPrefs.sourceMusicDb(context)
             val otherDb = CleanerPrefs.sourceOtherDb(context)
-            val buffering = CleanerPrefs.buffering(context)
+            val buffering = CleanerPrefs.startingBuffer(context)
             val amplification = CleanerPrefs.amplification(context)
             val silent = CleanerPrefs.silentRecovery(context)
             val effects = CleanerPrefs.effectsCompatibility(context)
@@ -121,6 +121,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                     check(!stopping && request == epoch) { "Start cancelled" }
                     api.setProcessingMode(mode); api.setMusicReduction(reduction); api.setVoiceBoost(boost)
                     api.setSourceMix(voiceDb, musicDb, otherDb)
+                    api.setSmartMode(CleanerPrefs.smart(context))
                     api.setPlaybackOptions(buffering, amplification, silent, effects, sourceUid)
                     applyCpuLevel(api)
                     api.setOutputRouteListener(routeListener(request))
@@ -145,12 +146,14 @@ class WorkerBackend(private val context: Context, private val listener: Listener
         }
     }
 
-    fun start() {
+    fun start(local: ICleanWaveService? = null) {
         try {
-            val service = WorkerConnection.api?.asBinder()
+            val service = (local ?: WorkerConnection.api)?.asBinder()
                 ?: error("Activate Sukut from Windows → Phone before pressing Start.")
             bindingRequested = true; epoch++
-            service.linkToDeath(binderDeadListener, 0); deathRegistered = true
+            if (local == null) {
+                service.linkToDeath(binderDeadListener, 0); deathRegistered = true
+            }
             connection.onServiceConnected(null, service)
         } catch (t: Throwable) { fail(t.message ?: t.javaClass.simpleName) }
     }
@@ -190,6 +193,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
     }
 
     private fun applyCpuLevel(api: ICleanWaveService) {
+        if (CleanerPrefs.smart(context)) return
         val level = CleanerPrefs.activeCpuLevel(context)
         try {
             api.setCpuLevel(level)
@@ -208,7 +212,7 @@ class WorkerBackend(private val context: Context, private val listener: Listener
         val voiceDb = CleanerPrefs.sourceVoiceDb(context)
         val musicDb = CleanerPrefs.sourceMusicDb(context)
         val otherDb = CleanerPrefs.sourceOtherDb(context)
-        val buffering = CleanerPrefs.buffering(context)
+        val buffering = CleanerPrefs.startingBuffer(context)
         val amplification = CleanerPrefs.amplification(context)
         val silent = CleanerPrefs.silentRecovery(context)
         val effects = CleanerPrefs.effectsCompatibility(context)
@@ -257,8 +261,9 @@ class WorkerBackend(private val context: Context, private val listener: Listener
                 api.setProcessingMode(CleanerPrefs.processingMode(context))
                 api.setMusicReduction(reduction); api.setVoiceBoost(boost)
                 api.setSourceMix(voice, music, other)
+                api.setSmartMode(CleanerPrefs.smart(context))
                 applyCpuLevel(api)
-                api.setPlaybackOptions(CleanerPrefs.buffering(context), CleanerPrefs.amplification(context),
+                api.setPlaybackOptions(CleanerPrefs.startingBuffer(context), CleanerPrefs.amplification(context),
                     CleanerPrefs.silentRecovery(context), CleanerPrefs.effectsCompatibility(context), CleanerPrefs.sourceUid(context))
                 api.setOutputRouteListener(routeListener(request))
                 sentReduction = reduction; sentBoost = boost

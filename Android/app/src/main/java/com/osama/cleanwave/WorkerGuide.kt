@@ -1,19 +1,15 @@
 package com.osama.cleanwave
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputFilter
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.FrameLayout
-import android.widget.EditText
 
 /** One resumable guide. Never opens another guide in response to a worker event. */
 internal object WorkerGuide {
@@ -27,11 +23,13 @@ internal object WorkerGuide {
     const val GET_APP = 4
     class Controller(
         private val activity: Activity, state: Bundle?, initial: Int = UiPrefs.activationMethod(activity), private val showProgress: Boolean = true,
-        private val pair: () -> Unit, private val connect: (Int) -> Unit, private val cancelPair: () -> Unit,
+        private val pair: () -> Unit, private val cancelPair: () -> Unit,
         private val changed: () -> Unit
     ) {
         private val ui = MobileUi(activity)
         val view = FrameLayout(activity)
+        /** Step count and bars. Outside [view], so they stay in place while the steps slide. */
+        val header = LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL;tag="guide_header"}
         private lateinit var content:LinearLayout
         var method = if(!supportsPhoneActivation) WINDOWS else (state?.getInt("guide_method",initial)?:initial).coerceIn(PHONE,WINDOWS)
             private set
@@ -108,11 +106,13 @@ internal object WorkerGuide {
         }
         private fun progress() {
             if(!showProgress)return
-            content.addView(ui.text(activity.getString(R.string.guide_progress,progressIndex+1,progressCount),13f,true,ui.secondary).apply {tag="guide_step_counter";accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE},LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(10)})
-            content.addView(LinearLayout(activity).apply {
+            header.removeAllViews()
+            header.addView(ui.text(activity.getString(R.string.guide_progress,progressIndex+1,progressCount),13f,true,ui.secondary).apply {tag="guide_step_counter";accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE},LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(10)})
+            header.addView(LinearLayout(activity).apply {
                 tag="activation_progress_segments";importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 repeat(progressCount) {i->addView(View(activity).apply {isSelected=i<=progressIndex;background=ui.rounded(if(i<=progressIndex)ui.accent else ui.dividerColor,2)},LinearLayout.LayoutParams(0,ui.dp(4),1f).apply {if(i>0)marginStart=ui.dp(5)})}
-            },LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(18)})
+            },LinearLayout.LayoutParams(-1,-2))
+            SukutTypography.apply(header)
         }
         private fun statuses(vararg indices:Int) {
             content.addView(ActivationStatus.card(activity,*indices),LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(12);bottomMargin=ui.dp(20)})
@@ -143,7 +143,8 @@ internal object WorkerGuide {
             view.tag=if(method==WINDOWS)"guide_windows" else "guide_phone"
             progress()
             if(step<0) {
-                title(R.string.guide_choose_title,R.drawable.ic_worker);body(R.string.guide_choose_intro)
+                title(R.string.guide_choose_title,R.drawable.ic_worker)
+                content.addView(ui.space(16))
                 if (supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_phone_benefit, R.drawable.ic_phone)
                 choice(WINDOWS, R.string.guide_method_windows, R.string.guide_computer_benefit, R.drawable.ic_setup_pc)
                 if (!supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_wireless_min_api, R.drawable.ic_phone)
@@ -159,6 +160,18 @@ internal object WorkerGuide {
                     }
                     method==WINDOWS -> computerStep()
                     else -> phoneStep()
+                }
+                if (method == PHONE && !WorkerConnection.ready && !LocalActivationState.busy) {
+                    content.addView(ui.button(R.string.watch_phone_tutorial, R.drawable.ic_tutorial_video, MobileUi.Tone.FILLED) {
+                        AudioTools.website(activity, ReleaseLinks.PHONE_TUTORIAL)
+                    }.apply {
+                        tag = "guide_phone_video"
+                        // A calm video red, so it does not look like another step of the guide.
+                        setTextColor(android.graphics.Color.WHITE)
+                        compoundDrawableTintList = null
+                        background = android.graphics.drawable.RippleDrawable(
+                            android.content.res.ColorStateList.valueOf(0x33FFFFFF), ui.rounded(0xFFB9474A.toInt(), 18), ui.rounded(android.graphics.Color.WHITE, 18))
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
                 }
             }
             SukutTypography.apply(content)
@@ -176,11 +189,8 @@ internal object WorkerGuide {
                 addView(LinearLayout(activity).apply {
                     gravity=Gravity.CENTER_VERTICAL
                     addView(android.widget.ImageView(activity).apply {setImageResource(R.drawable.ic_store_microsoft);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(ui.dp(44),ui.dp(44)))
-                    addView(LinearLayout(activity).apply {
-                        orientation=LinearLayout.VERTICAL
-                        addView(ui.text(R.string.guide_store_windows_title,18f,true))
-                        addView(ui.text(R.string.guide_store_windows_detail,14f,color=ui.secondary).apply {setPadding(0,ui.dp(2),0,0)})
-                    },LinearLayout.LayoutParams(0,-2,1f).apply {marginStart=ui.dp(14)})
+                    addView(ui.text(R.string.guide_store_windows_title,18f,true),
+                        LinearLayout.LayoutParams(0,-2,1f).apply {marginStart=ui.dp(14)})
                 })
                 addView(ui.button(R.string.guide_store_windows_button,0,MobileUi.Tone.FILLED){AudioTools.website(activity,ReleaseLinks.MICROSOFT_STORE)}.apply {tag="guide_open_microsoft_store"},LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(14)})
             },LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(12)})
@@ -208,7 +218,7 @@ internal object WorkerGuide {
                 if(WorkerConnection.ready) {
                     title(R.string.guide_phone_ready_title,R.drawable.ic_worker)
                     statuses(0,1,2)
-                    instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor)
+                    instruction(R.string.ready_start,R.string.ready_start_usb_body,R.drawable.ic_power,ui.readyColor)
                     body(R.string.dev_turn_off_note)
                 } else {
                     title(R.string.guide_activate_title,R.drawable.ic_worker)
@@ -228,63 +238,33 @@ internal object WorkerGuide {
                 if (!DeveloperOptionsControl.wirelessEnabled(activity)) {
                     body(R.string.guide_wireless_body)
                     action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless, true, "guide_open_wireless") {
-                        AudioTools.openWirelessDebugging(activity)
+                        AudioTools.openWirelessDebugging(activity, 704)
                     }
                     picture(GuidePictures.Picture.WIRELESS)
                 }
             }
             PHONE_PAIR -> {
-                if (WorkerConnection.ready) {
+                if (LocalActivationState.busy && LocalActivationState.message in listOf(R.string.local_searching, R.string.local_activating, R.string.local_paired)) {
+                    title(R.string.auto_title, R.drawable.ic_worker)
+                    body(LocalActivationState.message)
+                    action(R.string.cancel, R.drawable.ic_info) { cancelPair() }
+                } else if (WorkerConnection.ready) {
                     title(R.string.guide_phone_ready_title, R.drawable.ic_worker)
                     statuses(0,3,2)
-                    instruction(R.string.ready_start,R.string.ready_start_body,R.drawable.ic_power,ui.readyColor)
-                    instruction(R.string.ready_reconnect,R.string.ready_reconnect_body,R.drawable.ic_setup_wireless)
-                    instruction(R.string.shortcut_optional_title,R.string.shortcut_optional_detail,R.drawable.ic_developer_tile,ui.warning)
-                    if (DeveloperOptionsControl.available(activity) && Build.VERSION.SDK_INT >= 33)
-                        action(R.string.dev_add_tile,R.drawable.ic_developer_tile) { DeveloperOptionsControl.requestTile(activity) { refresh() } }
                 } else {
                     title(R.string.guide_pair_title, R.drawable.ic_pair_key)
                     statuses(2)
                     val result = LocalActivationState.message
-                    if (result != 0 && result != R.string.local_ready && result != R.string.local_cancelled) body(result)
+                    if (result == R.string.local_pair_failed || LocalActivationState.busy) body(result)
                     if (!LocalActivationState.busy) {
-                        body(R.string.guide_manual_pair_short)
+                        if (result != R.string.local_pair_failed) body(R.string.guide_manual_pair_short)
                         action(R.string.local_pair_button,R.drawable.ic_pair_key,true,"guide_pair_phone",pair)
-                        if (DeveloperOptionsControl.wirelessEnabled(activity)) {
-                            action(R.string.local_already_paired, R.drawable.ic_worker) { connect(0) }
-                            action(R.string.local_manual_port, R.drawable.ic_setup_wireless) { showPortEntry() }
-                        } else action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless) { AudioTools.openWirelessDebugging(activity) }
+                        if (!DeveloperOptionsControl.wirelessEnabled(activity))
+                            action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless) { AudioTools.openWirelessDebugging(activity, 704) }
                     } else action(R.string.cancel, R.drawable.ic_info) { cancelPair() }
                     picture(GuidePictures.Picture.NOTIFICATION)
                 }
             }
         }}
-        private fun showPortEntry() {
-            val input = EditText(activity).apply {
-                inputType = InputType.TYPE_CLASS_NUMBER
-                filters = arrayOf(InputFilter.LengthFilter(5))
-                setHint(R.string.local_manual_port_hint)
-            }
-            val field = FrameLayout(activity).apply {
-                setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0)
-                addView(input, FrameLayout.LayoutParams(-1, -2))
-            }
-            val dialog = AlertDialog.Builder(activity)
-                .setTitle(R.string.local_manual_port)
-                .setMessage(R.string.local_manual_port_help)
-                .setView(field)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.local_activate_button, null)
-                .show()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val port = input.text.toString().toIntOrNull()
-                if (port == null || !AdbWire.validPort(port)) {
-                    input.error = activity.getString(R.string.local_manual_port_invalid)
-                } else {
-                    dialog.dismiss()
-                    connect(port)
-                }
-            }
-        }
     }
 }

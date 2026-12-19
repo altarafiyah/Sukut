@@ -12,11 +12,12 @@
  <string name="route_open_computer">افتح سُكوت على الكمبيوتر</string>
  <string name="route_open_computer_body">ويندوز أو لينكس · أبقِ الهاتف متصلًا عبر USB.</string>
  <string name="route_phone">الهاتف</string>
- <string name="route_phone_body">اختر «الهاتف» من القائمة الجانبية في تطبيق الكمبيوتر.</string>
+ <string name="route_phone_body">اختره من القائمة الجانبية في تطبيق الكمبيوتر.</string>
  <string name="route_activate">تفعيل سُكوت</string>
- <string name="route_activate_body">اختر «تفعيل سُكوت»، وانتظر ظهور حالة «جاهز» أعلاه.</string>
+ <string name="route_activate_body">انتظر حتى تظهر حالة «جاهز» بجانب عامل الصوت أعلاه.</string>
  <string name="ready_start">شغّل من الرئيسية</string>
- <string name="ready_start_body">اختر وضع الصوت، ثم اضغط زر التشغيل. يمكنك فصل كابل USB.</string>
+ <string name="ready_start_body">اختر وضع الصوت، ثم اضغط زر التشغيل.</string>
  <string name="ready_reconnect">عندما تحتاج إلى التفعيل مجددًا</string>
  <string name="ready_reconnect_body">إذا أوقفت خيارات المطوّر، يمكنك إعادة التفعيل على هذا الهاتف. اتصل بشبكة Wi-Fi، وشغّل خيارات المطوّر وتصحيح الأخطاء اللاسلكي مجددًا، ثم اضغط «تفعيل سُكوت». أعد الإقران إذا طلب أندرويد ذلك.</string>
+ <string name="ready_start_usb_body">يمكنك فصل كابل USB. اختر وضع الصوت، ثم اضغط زر التشغيل.</string>
 </resources>

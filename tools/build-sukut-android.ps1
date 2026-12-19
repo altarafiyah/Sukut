@@ -2,6 +2,7 @@ param(
     [string]$Jdk=$(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot' }),
     [string]$SigningProperties=(Join-Path (Split-Path -Parent $PSScriptRoot) 'Sukutkey\release-signing.properties'),
     [switch]$PlayBundle,
+    [switch]$ReuseDaemon,
     [string]$OutputDirectory
 )
 $ErrorActionPreference='Stop'
@@ -30,7 +31,8 @@ try {
         & (Join-Path $PSScriptRoot 'build-local-adb-crypto.ps1') -Sdk $sdkRoot
         $tasks+=@(':app:bundleEngine')
     }
-    & .\gradlew.bat @tasks --offline --no-daemon --max-workers=2
+    $daemon=if($ReuseDaemon){'--daemon'}else{'--no-daemon'}
+    & .\gradlew.bat @tasks --offline $daemon --max-workers=2
     if($LASTEXITCODE -ne 0){throw 'Sukut Android build failed'}
     $buildTools=Get-ChildItem -LiteralPath (Join-Path $sdkRoot 'build-tools') -Directory | Where-Object {$_.Name -match '^\d+\.\d+\.\d+$'} | Sort-Object {[version]$_.Name} -Descending | Select-Object -First 1
     if(-not $buildTools){throw 'Android SDK build-tools were not found'}

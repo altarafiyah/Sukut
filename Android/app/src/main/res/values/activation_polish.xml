@@ -12,11 +12,12 @@
  <string name="route_open_computer">Open Sukut on your computer</string>
  <string name="route_open_computer_body">Windows or Linux · keep the phone connected by USB.</string>
  <string name="route_phone">Phone</string>
- <string name="route_phone_body">Choose Phone in the computer app’s sidebar.</string>
+ <string name="route_phone_body">Select it in the computer app’s sidebar.</string>
  <string name="route_activate">Activate Sukut</string>
- <string name="route_activate_body">Choose Activate Sukut, then wait for the Ready status above.</string>
+ <string name="route_activate_body">Wait for the audio worker to show Ready above.</string>
  <string name="ready_start">Start on Home</string>
- <string name="ready_start_body">Choose your audio mode, then press the power button. You can unplug USB.</string>
+ <string name="ready_start_body">Choose an audio mode, then press the power button.</string>
  <string name="ready_reconnect">If activation is needed again</string>
  <string name="ready_reconnect_body">If you turn Developer options off, you can reactivate on this phone. Connect to Wi-Fi, turn Developer options and Wireless debugging back on, then tap Activate Sukut. Pair again if Android asks.</string>
+ <string name="ready_start_usb_body">You can unplug USB. Choose an audio mode, then press the power button.</string>
 </resources>

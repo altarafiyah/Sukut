@@ -2,7 +2,7 @@ package com.osama.cleanwave
 
 import android.content.Context
 
-/** Black/white by default. Optional tint affects surfaces and readable accents. */
+/** Surfaces follow the active theme’s background preference. */
 internal class UiPalette(context: Context) {
     val dark = UiPrefs.isDark(context)
     private val tinted = UiPrefs.tinted(context)

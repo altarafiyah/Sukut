@@ -34,9 +34,34 @@ final class WorkerSystemBridge {
         Class<?> thread = Class.forName("android.app.ActivityThread");
         Object instance = HiddenApiBypass.invoke(thread, null, "systemMain");
         Context system = (Context) HiddenApiBypass.invoke(thread, instance, "getSystemContext");
+        if (Build.VERSION.SDK_INT == 30 && android.os.Process.myUid() == 2000) {
+            try {
+                attributeShellAudio(thread, system);
+            } catch (Exception unavailable) {
+                // A vendor framework change must not prevent worker activation.
+                android.util.Log.w("SukutWorker", "Android 11 audio attribution unavailable");
+            }
+        }
         Object handle = HiddenApiBypass.newInstance(UserHandle.class, user);
         return (Context) HiddenApiBypass.invoke(Context.class, system, "createPackageContextAsUser",
                 WorkerProtocol.PACKAGE, Context.CONTEXT_IGNORE_SECURITY, handle);
+    }
+    private static void attributeShellAudio(Class<?> thread, Context system) throws Exception {
+        // Android 11 AudioRecord reads the process application’s op package.
+        // systemMain gives this standalone process "android" (UID 1000).
+        // Attribute audio to our real UID without changing any permissions.
+        Context shell = system.createPackageContext("com.android.shell", 0);
+        if (shell.getApplicationInfo().uid != android.os.Process.myUid()) {
+            throw new SecurityException("Unexpected shell UID");
+        }
+        android.app.Application app = (android.app.Application)
+                HiddenApiBypass.invoke(thread, null, "currentApplication");
+        if (app != null && "android".equals(app.getOpPackageName())) {
+            Context base = app.getBaseContext();
+            Field opPackage = base.getClass().getDeclaredField("mOpPackageName");
+            opPackage.setAccessible(true);
+            opPackage.set(base, shell.getPackageName());
+        }
     }
     void observe(int uid, Runnable onActive) throws Exception {
         Class<?> type = Class.forName("android.app.IUidObserver");

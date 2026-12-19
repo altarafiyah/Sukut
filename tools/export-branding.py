@@ -28,7 +28,7 @@ DEFAULT = ('blue', 'black')
 # Android offers a short, calm set of dark backgrounds. The other colours stay as
 # hidden launcher entries only, so phones that chose one keep an icon until Sukut
 # moves them to black.
-ANDROID_COLORS = [('black', '#000000'), ('graphite', '#2B2E33'), ('navy', '#0E2238'), ('forest', '#0F3B2E')]
+ANDROID_COLORS = [('black', '#000000'), ('graphite', '#2B2E33'), ('navy', '#0E2238'), ('forest', '#0F3B2E'), ('teal', '#063C48'), ('plum', '#2E1A47'), ('burgundy', '#4A1420'), ('raspberry', '#431D3B')]
 ANDROID_ALL = ANDROID_COLORS + [c for c in COLORS if c[0] not in dict(ANDROID_COLORS)]
 RADIUS = 0.225   # corner radius / side: the rounded square on every platform
 MARK_BOX = 0.72  # the mark fits a centred box this share of the side
@@ -80,6 +80,10 @@ for key, _ in MARKS:
     art = fit(marks[key], 52 * 4)
     fg = Image.new('RGBA', (layer, layer))
     fg.alpha_composite(art, ((layer - art.width) // 2, (layer - art.height) // 2))
+    if key == 'blue':
+        # Android's adaptive launcher and in-app picker share this padded layer.
+        fg = Image.open(ROOT / 'assets/branding/sukut-seen-pulse-layer.png').convert('RGBA')
+        assert fg.size == (layer, layer)
     fg.save(nodpi / f'icon_mark_{key}.png', optimize=True)
     mono = Image.new('RGBA', fg.size, (255, 255, 255, 255))
     mono.putalpha(fg.getchannel('A'))
@@ -100,6 +104,13 @@ for folder in ['mipmap-anydpi', 'mipmap-anydpi-v33']:
             xml = ('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
                    f'    <background android:drawable="@color/icon_bg_{color}" />\n'
                    f'    <foreground android:drawable="@drawable/{front}" />{mono}\n</adaptive-icon>\n')
+            if key == 'blue':
+                # The white wave is the default. "pulse" is the coloured mark.
+                write_if_changed(target / f'ic_launcher_pulse_{color}.xml',
+                    xml.replace('icon_mark_blue_layer', 'home_seen').replace('icon_mono_blue_layer', 'home_mono'))
+            elif key in ('soft', 'wave', 'wordmark', 'gold'):
+                layer = 'home_' + ('orbit' if key == 'wordmark' else key)
+                xml = xml.replace(f'icon_mark_{key}_layer', layer).replace(f'icon_mono_{key}_layer', layer)
             write_if_changed(target / f'ic_launcher_{key}_{color}.xml', xml)
             if (key, color) == DEFAULT:
                 write_if_changed(target / 'ic_launcher.xml', xml)

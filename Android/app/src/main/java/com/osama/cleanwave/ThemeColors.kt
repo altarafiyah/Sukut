@@ -15,10 +15,11 @@ internal object ThemeColors {
         return rgb
     }
     fun surfaces(dark: Boolean, tinted: Boolean, color: Int): Surfaces {
-        if (!tinted) return if (dark) Surfaces(0xFF000000.toInt(), 0xFF1C1C1C.toInt(), 0xFF2C2C2C.toInt(), 0xFF383838.toInt())
-            else Surfaces(0xFFFFFFFF.toInt(), 0xFFF4F4F4.toInt(), 0xFFE8E8E8.toInt(), 0xFFDDDDDD.toInt())
-        return if (dark) Surfaces(mix(0xFF121212.toInt(), color, .06f), mix(0xFF1C1C1C.toInt(), color, .16f), mix(0xFF2C2C2C.toInt(), color, .16f), mix(0xFF383838.toInt(), color, .18f))
-            else Surfaces(mix(0xFFFFFFFF.toInt(), color, .05f), mix(0xFFFFFFFF.toInt(), color, .025f), mix(0xFFE8E8E8.toInt(), color, .10f), mix(0xFFDDDDDD.toInt(), color, .15f))
+        if (!tinted) return if (dark) Surfaces(0xFF000000.toInt(),0xFF191919.toInt(),0xFF292929.toInt(),0xFF383838.toInt())
+            else Surfaces(0xFFFFFFFF.toInt(),0xFFF5F5F5.toInt(),0xFFEAEAEA.toInt(),0xFFDDDDDD.toInt())
+        fun shade(base:Int, weight:Float) = mix(base,color,weight)
+        return if (dark) Surfaces(shade(0xFF090909.toInt(),.18f),shade(0xFF151515.toInt(),.21f),shade(0xFF242424.toInt(),.22f),shade(0xFF353535.toInt(),.22f))
+            else Surfaces(shade(0xFFFAFAFA.toInt(),.19f),shade(0xFFFFFFFF.toInt(),.045f),shade(0xFFF6F6F6.toInt(),.12f),shade(0xFFEFEFEF.toInt(),.17f))
     }
     private fun luminance(color: Int): Double {
         fun channel(shift: Int): Double { val v = (color ushr shift and 255) / 255.0; return if (v <= .04045) v / 12.92 else ((v + .055) / 1.055).pow(2.4) }

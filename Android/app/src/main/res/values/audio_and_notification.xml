@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_notification">Hide Sukut’s notification</string>
+    <string name="hide_notification_detail">Opens Android’s switch for it. Sukut keeps working, and activation messages still appear.</string>
+    <string name="hide_notification_later">Sukut will take you to Android’s switch after you first turn it on.</string>
+    <string name="hide_notification_ask">Android keeps this switch in its own settings. Turn off notifications on the next page, then come back. Sukut keeps working, and activation messages still appear.</string>
+    <string name="hide_notification_open">Open settings</string>
+    <string name="hide_notification_not_now">Not now</string>
+    <string name="amplification_level">Level</string>
+    <string name="amplification_always">Always on</string>
+    <string name="amplification_always_detail">Amplifies all sound that Sukut plays.</string>
+    <string name="amplification_no_effects">Only without phone effects</string>
+    <string name="amplification_no_effects_detail">Amplifies only while Dolby and phone effects are off.</string>
+    <string name="amplification_waiting">Dolby and phone effects are on, so amplification is waiting.</string>
+</resources>

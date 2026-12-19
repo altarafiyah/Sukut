@@ -142,7 +142,10 @@ class SukutTabletPerformanceTest {
                     ins.runOnMainSync { views(setup.window.decorView).filterIsInstance<ScrollView>().first().fullScroll(View.FOCUS_DOWN) }
                     SystemClock.sleep(250)
                     footer(setup, R.string.next); screenshot("setup-$language-custom")
-                    click(setup, R.string.next); SystemClock.sleep(400); footer(setup, R.string.finish_setup); screenshot("setup-$language-4")
+                    while (views(setup.window.decorView).filterIsInstance<TextView>().none { it.isShown && it.text == setup.getString(R.string.finish_setup) }) {
+                        click(setup, R.string.next); SystemClock.sleep(400)
+                    }
+                    footer(setup, R.string.finish_setup); screenshot("setup-$language-4")
                 } finally { ins.runOnMainSync { setup.finish() } }
                 val settings = launch(MainActivity::class.java)
                 try {

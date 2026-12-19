@@ -4,26 +4,23 @@
     <string name="auto_step_debugging">جارٍ تشغيل تصحيح الأخطاء اللاسلكي…</string>
     <string name="auto_step_connecting">جارٍ الاتصال بهذا الهاتف…</string>
     <string name="auto_step_worker">جارٍ تشغيل عامل الصوت…</string>
-    <string name="auto_hint">يستغرق ذلك بضع ثوانٍ.</string>
+    <string name="auto_hint">اسمح باستخدام هذه الشبكة إذا طلب أندرويد ذلك.</string>
     <string name="auto_ready">سُكوت جاهز</string>
     <string name="auto_ready_detail">جارٍ العودة…</string>
     <string name="try_again">حاول مجددًا</string>
 
     <string name="fail_wifi_title">اتصل بشبكة Wi-Fi</string>
-    <string name="fail_wifi_body">فعّلتَ سُكوت عبر تصحيح الأخطاء اللاسلكي، لذا يجب أن يكون هذا الهاتف متصلًا بشبكة Wi-Fi.\n\nلا تحتاج الشبكة إلى إنترنت، وتكفي نقطة اتصال من هاتف آخر.</string>
-    <string name="fail_wifi_auto">سيكمل سُكوت بنفسه فور الاتصال بشبكة Wi-Fi.</string>
+    <string name="fail_wifi_body">تكفي نقطة اتصال من هاتف آخر، حتى من دون إنترنت.</string>
     <string name="open_wifi">فتح Wi-Fi</string>
     <string name="local_no_wifi">هذا الهاتف غير متصل بشبكة Wi-Fi. يحتاج تصحيح الأخطاء اللاسلكي إلى Wi-Fi (دون حاجة إلى إنترنت، وتكفي نقطة اتصال من هاتف آخر).</string>
     <string name="no_wifi_short">اتصل بشبكة Wi-Fi أولًا. يحتاج تصحيح الأخطاء اللاسلكي إلى Wi-Fi لا إلى الإنترنت.</string>
 
     <string name="fail_debugging_title">تعذّر تشغيل تصحيح الأخطاء</string>
-    <string name="fail_debugging_body">لم يسمح أندرويد لسُكوت بتشغيله بنفسه. شغّل الإعداد المشار إليه أدناه، ثم اضغط «حاول مجددًا».</string>
+    <string name="fail_debugging_body">شغّل الإعداد أدناه.</string>
     <string name="fail_worker_title">تعذّر إكمال التفعيل التلقائي</string>
-    <string name="fail_worker_retry">اضغط «حاول مجددًا». إذا طلب أندرويد السماح بتصحيح الأخطاء اللاسلكي على شبكة Wi-Fi هذه، فاضغط «سماح».</string>
-    <string name="fail_worker_manual_hint">إذا استمرّت المشكلة، اتبع خطوات إقران هذا الهاتف وتفعيله.</string>
-    <string name="activate_manually">التفعيل يدويًا</string>
-    <string name="status_worker_again_phone">اضغط الزر أعلاه لتفعيل سُكوت مجددًا.</string>
-    <string name="status_worker_again_pc">اضغط الزر أعلاه، ثم صِل هذا الهاتف بالكمبيوتر لتفعيل سُكوت مجددًا.</string>
+    <string name="fail_worker_retry">اسمح بتصحيح الأخطاء اللاسلكي على هذه الشبكة إذا طلب أندرويد ذلك.</string>
+    <string name="status_worker_again_phone">اضغط الزر أعلاه لإعادة الاتصال.</string>
+    <string name="status_worker_again_pc">اضغط الزر أعلاه، ثم وصّل هاتفك بالكمبيوتر بكابل USB.</string>
     <string name="home_sukut_on">سُكوت يعمل</string>
     <string name="on_music_muted">الموسيقى مكتومة</string>
     <string name="on_voices_effects">الكلام والمؤثرات الصوتية باقية</string>
@@ -32,12 +29,10 @@
     <string name="on_music_background_muted">الموسيقى والخلفية مكتومتان</string>
     <string name="on_only_voices">يبقى الكلام فقط</string>
     <string name="on_your_mix">مزيجك الخاص</string>
-    <string name="status_worker_wifi_auto">لا يوجد Wi-Fi. يعود سُكوت للعمل بنفسه فور اتصال هذا الهاتف بشبكة Wi-Fi (دون حاجة إلى إنترنت).</string>
-    <string name="status_worker_wifi">اتصل بشبكة Wi-Fi دون حاجة إلى الإنترنت، ثم اضغط الزر أعلاه.</string>
+    <string name="status_worker_wifi">اتصل بشبكة Wi-Fi. لا حاجة إلى الإنترنت.</string>
     <string name="guide_get_app_title">ثبّت سُكوت على الكمبيوتر</string>
     <string name="guide_get_app_body">يفعّل سُكوت على الكمبيوتر هذا الهاتف عبر كابل USB. التطبيق مجاني.</string>
     <string name="guide_store_windows_title">Windows</string>
-    <string name="guide_store_windows_detail">Microsoft Store</string>
     <string name="guide_store_windows_button">احصل عليه من Microsoft Store</string>
     <string name="guide_store_linux_title">تستخدم Ubuntu أو Linux؟</string>
     <string name="guide_store_linux_detail">Snap Store</string>
@@ -48,4 +43,11 @@
     <string name="pc_auto_ready_detail">يمكنك فصل الكابل.</string>
     <string name="pc_auto_close">إخفاء</string>
     <string name="dev_mode_no_wifi">خيارات المطوّر مفعّلة. يعمل التصحيح اللاسلكي عند الاتصال بشبكة Wi-Fi (لا حاجة للإنترنت).</string>
+    <string name="reconnect_pair">أعد إقران هذا الهاتف لتفعيل سُكوت.</string>
+    <string name="pair_again_title">أعد إقران سُكوت</string>
+    <string name="pair_again_body">لم يعد أندرويد يتعرّف على سُكوت. ربما حُذف من الأجهزة المقترنة في تصحيح الأخطاء اللاسلكي. أعد الإقران مرة واحدة، وستبقى إعداداتك كما هي.</string>
+    <string name="reconnect_tls">تحقّق من تصحيح الأخطاء اللاسلكي. إذا حذف أندرويد سُكوت من الأجهزة المقترنة، فأعد الإقران.</string>
+    <string name="reconnect_key">افتح قفل الهاتف وحاول مجددًا.</string>
+    <string name="reconnect_debugging">شغّل تصحيح الأخطاء اللاسلكي.</string>
+    <string name="reconnect_worker">تم الاتصال، لكن تعذّر تشغيل عامل الصوت.</string>
 </resources>

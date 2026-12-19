@@ -68,6 +68,7 @@ internal object AudioHelp {
                 addView(section(activity, icon, title, ui.accent, lines.toList()),
                     LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
             }
+            topic(R.drawable.ic_smart_brain, R.string.smart_mode, R.string.smart_help)
             topic(R.drawable.ic_buffer, R.string.buffering, R.string.reserve_help)
             topic(R.drawable.ic_delay, R.string.help_delay_title, R.string.sync_help)
             topic(R.drawable.ic_fast_output, R.string.low_cpu_mode, R.string.cpu_help, R.string.cpu_scale)

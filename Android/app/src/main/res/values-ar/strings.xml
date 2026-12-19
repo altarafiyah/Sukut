@@ -28,7 +28,6 @@
     <string name="back">رجوع</string>
     <string name="settings_description">إعدادات التطبيق</string>
     <string name="worker_running_shell">جاهز</string>
-    <string name="worker_not_running">يلزم التفعيل</string>
     <string name="notification_channel">سُكوت</string>
     <string name="notification_starting">جارٍ التشغيل…</string>
     <string name="notification_active">نشط</string>

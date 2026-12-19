@@ -2,6 +2,15 @@ package com.osama.cleanwave
 import org.junit.Assert.*
 import org.junit.Test
 class CleanerMetricsTest {
+    @Test fun bufferedVideoTransitionCanCatchUpWithoutSilencingTheMix() {
+        val stats = CleanerMetrics("stream", 20.0, fallbackOnBacklog = false).apply { overloadCreditMs = 60.0 }
+        for (ms in listOf(68L, 40L, 23L) + List(10) { 10L }) {
+            assertFalse(stats.add(ms * 1_000_000, 0, stats.nextWork(0)))
+            assertFalse(stats.paused)
+        }
+        repeat(4) { stats.add(40_000_000L, 0, stats.nextWork(0)) }
+        assertTrue(stats.paused)
+    }
     @Test fun reserveAbsorbsShortJitterButStillDetectsSustainedOverload() {
         val stats = CleanerMetrics("buffered", 20.0, fallbackOnBacklog = false,
             recoveryCooldownMs = 40.0).apply { overloadCreditMs = 60.0 }

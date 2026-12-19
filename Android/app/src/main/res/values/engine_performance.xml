@@ -21,7 +21,7 @@
  <string name="performance_quality_short">Smooth wireless and Dolby sound.</string>
  <string name="performance_custom_short">Your own sound path and reserve.</string>
  <string name="low_cpu_mode">CPU savings</string>
- <string name="low_cpu_detail">Try Light CPU savings. It can let more background music through.</string>
+ <string name="low_cpu_detail">Buffering is at Maximum. Saving CPU can let more music through.</string>
  <string name="use_low_cpu">Try Light CPU savings</string>
  <string name="audio_alerts">Audio alerts</string>
  <string name="audio_gaps">Audio keeps cutting out</string>
@@ -34,9 +34,9 @@
  <string name="cpu_level">CPU savings · %1$s</string>
  <string name="reserve_help">Start with Balanced. For short gaps, try High, then Maximum. More buffering adds delay but keeps the same audio quality.</string>
  <string name="sync_help">If voices lag behind the picture, lower the buffer one step. Try Low for games. Bluetooth can add delay.</string>
- <string name="cpu_help">Off uses full processing. Start with Light if sound keeps cutting out at Maximum buffering.</string>
+ <string name="cpu_help">Keep this off for full filtering. Try Light only if sound still cuts out at Maximum buffering.</string>
  <string name="cpu_scale">Higher settings use less CPU and may let more background music through.</string>
- <string name="effects_help">Restores supported Dolby and phone sound effects. This can add audio delay. Turning on CPU savings turns effects off once. You can switch them back on here.</string>
+ <string name="effects_help">Restores supported Dolby and phone effects. This can add audio delay.</string>
  <string name="speaker_gaps">The voice cuts out</string>
  <string name="listen_gaps">Listen for gaps before answering.</string>
  <string name="gaps_detected">Possible interruptions detected</string>
@@ -48,8 +48,13 @@
  <string name="enable_phone_effects_title">Enable Dolby &amp; phone effects?</string>
  <string name="enable_phone_effects_message">Restores Dolby and other supported phone sound enhancements.</string>
  <string name="enable_phone_effects">Enable</string>
- <string name="cpu_short_explanation">Eases the load on slower phones. Higher levels can weaken filtering.</string>
+ <string name="cpu_short_explanation">Keep off for the best filtering. Higher levels save more CPU.</string>
  <string name="phone_effects_summary">Restore sound effects</string>
  <string name="enable_phone_effects_delay">May add audio delay in videos or games.</string>
  <string name="effects_skip_confirmation">Don’t show me this again</string>
+ <string name="cpu_confirm_title">Enable CPU savings?</string>
+ <string name="cpu_confirm_advice">Most phones don’t need this. Keep it off unless audio still cuts out with buffering at Maximum. Start with Light.</string>
+ <string name="cpu_confirm_warning">Filtering will be less precise. You may hear more music.</string>
+ <string name="cpu_keep_off">Keep off</string>
+ <string name="cpu_use_level">Use %1$s</string>
 </resources>

@@ -23,6 +23,7 @@ class Release04UiTest {
     private fun views(v:View):List<View> = buildList { add(v); if(v is ViewGroup)for(i in 0 until v.childCount)addAll(views(v.getChildAt(i))) }
     private fun launch(type:Class<out Activity>)=ins.startActivitySync(Intent(context,type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     @Test fun setupProgressStaysOutsideTheSlidingPagesAndNoMoreOptionsRemain() {
+        org.junit.Assume.assumeTrue("Phone activation needs Android 11", android.os.Build.VERSION.SDK_INT >= 30)
         val language=UiPrefs.language(context); val method=UiPrefs.activationMethod(context)
         UiPrefs.setLanguage(context,"en"); UiPrefs.setActivationMethod(context,0)
         val page=launch(SetupActivity::class.java)
@@ -35,7 +36,10 @@ class Release04UiTest {
                 views(page.window.decorView).filterIsInstance<TextView>().first { it.text==page.getString(R.string.next) }.performClick()
                 assertSame(header,views(page.window.decorView).first { it.tag=="setup_progress_header" })
                 assertEquals(0f,header.translationX); assertEquals(1f,header.alpha)
-                assertEquals(page.getString(R.string.setup_worker_title),(views(page.window.decorView).first { it.tag=="setup_step_counter" } as TextView).text)
+                // The counter names the setup page and the activation step inside it.
+                val all=views(page.window.decorView); val pages=(0..9).count { i -> all.any { it.tag=="setup_progress_$i" } }
+                val steps=(all.first { it.tag=="setup_progress_1" } as ViewGroup).childCount
+                assertEquals(page.getString(R.string.setup_activation_progress,2,pages,1,steps),(all.first { it.tag=="setup_step_counter" } as TextView).text)
                 assertFalse(views(page.window.decorView).any { it.tag=="guide_more_options" })
                 assertTrue(views(page.window.decorView).first { it.tag=="guide_choose_phone" }.isSelected)
                 assertFalse(views(page.window.decorView).any { it.tag=="guide_step_counter" })

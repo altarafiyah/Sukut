@@ -9,7 +9,9 @@ import android.service.quicksettings.TileService
 
 /** Cycles through the same three filtering modes available on Home. */
 class ModeSwitchTileService : TileService() {
-    override fun onStartListening() { super.onStartListening(); refresh() }
+    override fun onTileAdded() { super.onTileAdded(); QuickSettingsTiles.mark(this, javaClass, true) }
+    override fun onTileRemoved() { QuickSettingsTiles.mark(this, javaClass, false); super.onTileRemoved() }
+    override fun onStartListening() { super.onStartListening(); QuickSettingsTiles.mark(this, javaClass, true); refresh() }
     override fun onClick() {
         super.onClick()
         CleanerPrefs.setSourcePreset(this, AudioModes.nextFilter(CleanerPrefs.sourcePreset(this)).id)

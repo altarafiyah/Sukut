@@ -21,7 +21,7 @@
  <string name="performance_quality_short">صوت لاسلكي و Dolby سلس.</string>
  <string name="performance_custom_short">مسار الصوت والاحتياط بنفسك.</string>
  <string name="low_cpu_mode">تخفيف حمل المعالج</string>
- <string name="low_cpu_detail">جرّب التخفيف البسيط لحمل المعالج. قد تسمع مزيدًا من الموسيقى في الخلفية.</string>
+ <string name="low_cpu_detail">التخزين المؤقت عند الحد الأقصى. قد تسمع مزيدًا من الموسيقى عند تخفيف حمل المعالج.</string>
  <string name="use_low_cpu">جرّب التخفيف البسيط</string>
  <string name="audio_alerts">تنبيهات الصوت</string>
  <string name="audio_gaps">الصوت يتقطّع</string>
@@ -34,9 +34,9 @@
  <string name="cpu_level">تخفيف حمل المعالج · %1$s</string>
  <string name="reserve_help">ابدأ بمتوازن. للتقطّع القصير جرّب مرتفع ثم الأكبر. زيادة التخزين تؤخّر الصوت قليلًا ولا تغيّر جودته.</string>
  <string name="sync_help">إذا سبقَت الصورة الصوت، اخفض التخزين درجة واحدة. جرّب المنخفض للألعاب. قد يزيد البلوتوث التأخير.</string>
- <string name="cpu_help">عند الإيقاف تُستخدم المعالجة الكاملة. ابدأ بالتخفيف البسيط إذا استمر التقطّع مع أكبر تخزين مؤقت.</string>
+ <string name="cpu_help">اتركه متوقفًا لأفضل تصفية. جرّب «بسيط» فقط إذا استمر التقطّع مع أكبر تخزين مؤقت.</string>
  <string name="cpu_scale">المستويات الأعلى تخفف الحمل على المعالج وقد تسمح بمرور مزيد من الموسيقى في الخلفية.</string>
- <string name="effects_help">يعيد مؤثرات دولبي ومؤثرات الهاتف المدعومة. قد يزيد تأخير الصوت. عند بدء تخفيف حمل المعالج تتوقف المؤثرات، ويمكنك تشغيلها مجددًا من هنا.</string>
+ <string name="effects_help">يعيد مؤثرات دولبي ومؤثرات الهاتف المدعومة. قد يزيد تأخير الصوت.</string>
  <string name="speaker_gaps">الصوت يتقطّع</string>
  <string name="listen_gaps">استمع قليلًا قبل الإجابة لتلاحظ أي تقطّع.</string>
  <string name="gaps_detected">رصدنا مؤشرات على تقطّع الصوت</string>
@@ -48,8 +48,13 @@
  <string name="enable_phone_effects_title">هل تريد تفعيل دولبي ومؤثرات الهاتف؟</string>
  <string name="enable_phone_effects_message">يعيد دولبي وتحسينات الصوت الأخرى التي يدعمها هاتفك.</string>
  <string name="enable_phone_effects">تفعيل</string>
- <string name="cpu_short_explanation">يخفف الحمل على الهواتف الأبطأ. المستويات الأعلى قد تُضعف التصفية.</string>
+ <string name="cpu_short_explanation">اتركه متوقفًا لأفضل تصفية. المستويات الأعلى تخفّف الحمل أكثر.</string>
  <string name="phone_effects_summary">استعادة المؤثرات الصوتية</string>
  <string name="enable_phone_effects_delay">قد يؤخّر الصوت في الفيديو أو الألعاب.</string>
  <string name="effects_skip_confirmation">لا تعرض هذا مجددًا</string>
+ <string name="cpu_confirm_title">تفعيل تخفيف حمل المعالج؟</string>
+ <string name="cpu_confirm_advice">معظم الهواتف لا تحتاج إلى هذا الخيار. اتركه متوقفًا إلا إذا استمر تقطّع الصوت بعد ضبط التخزين المؤقت على «الأكبر». ابدأ بمستوى «بسيط».</string>
+ <string name="cpu_confirm_warning">ستقلّ دقّة التصفية وقد تسمع مزيدًا من الموسيقى.</string>
+ <string name="cpu_keep_off">اتركه متوقفًا</string>
+ <string name="cpu_use_level">تفعيل «%1$s»</string>
 </resources>

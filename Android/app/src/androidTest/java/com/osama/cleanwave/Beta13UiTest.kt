@@ -37,9 +37,16 @@ class Beta13UiTest {
         assertFalse(CleanerPrefs.isEnabled(context))
         val language = UiPrefs.language(context); val mode = CleanerPrefs.sourcePreset(context)
         val buffer = CleanerPrefs.buffering(context); val effects = CleanerPrefs.effectsCompatibility(context); val custom = CleanerPrefs.customPerformance(context)
+        // Smart Mode replaces the manual buffering icon on Home.
+        val smart = CleanerPrefs.smart(context); CleanerPrefs.setSmart(context, false)
+        // An unfinished setup would cover Home, and a covered Home does not refresh.
+        val state = context.getSharedPreferences("cleanwave_ui", 0)
+        val completed = UiPrefs.setupCompleted(context); val welcome = UiPrefs.needsWelcome(context)
+        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
         try {
             for (locale in listOf("en", "ar")) {
                 UiPrefs.setLanguage(context, locale)
+                val inks=HashMap<Int,Int>()
                 val home = launch(MainActivity::class.java)
                 try {
                     for (id in listOf(2, 0, 3)) {
@@ -50,12 +57,16 @@ class Beta13UiTest {
                             listOf(2, 0, 3).forEach { mode ->
                                 val tile = views(home.window.decorView).first { it.tag == "mode_$mode" }
                                 val ink=views(tile).filterIsInstance<ImageView>().first().imageTintList!!.defaultColor
-                                assertEquals(if(mode==id)UiPalette(home).accent else UiPalette(home).secondary,ink)
+                                val label=views(tile).filterIsInstance<android.widget.TextView>().first().currentTextColor
+                                // Each mode has its own ink. Only the selected tile shows it, on the icon and its label.
+                                if(mode==id) { assertEquals(label,ink); assertNotEquals(UiPalette(home).secondary,ink); inks[mode]=ink }
+                                else assertEquals(UiPalette(home).secondary,ink)
                             }
                         }
                     }
+                    assertEquals(3,inks.values.distinct().size)
                     for (index in 0..2) {
-                        ins.runOnMainSync { CleanerPrefs.setBuffering(context, index) }; ins.waitForIdleSync()
+                        ins.runOnMainSync { CleanerPrefs.setBuffering(context, index) }; ins.waitForIdleSync(); SystemClock.sleep(150)
                         ins.runOnMainSync {
                             val row = views(home.window.decorView).first { it.tag == "home_sound_quality" } as LinearLayout
                             val icon = row.getChildAt(0) as ImageView
@@ -111,11 +122,13 @@ class Beta13UiTest {
                 } finally { ins.runOnMainSync { settings.finish() } }
             }
         } finally {
-            ins.runOnMainSync { CleanerPrefs.setSourcePreset(context, mode); CleanerPrefs.setEnginePerformance(context, effects, buffer, custom) }
+            ins.runOnMainSync { CleanerPrefs.setSourcePreset(context, mode); CleanerPrefs.setEnginePerformance(context, effects, buffer, custom); CleanerPrefs.setSmart(context, smart)
+            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_060_seen", !welcome).commit() }
             UiPrefs.setLanguage(context, language)
         }
     }
     @Test fun activationGuideIsReadableWithoutStartingPairing() {
+        org.junit.Assume.assumeTrue("Phone activation needs Android 11", android.os.Build.VERSION.SDK_INT >= 30)
         val language = UiPrefs.language(context)
         val method=UiPrefs.activationMethod(context); UiPrefs.setActivationMethod(context,0)
         try {
@@ -141,16 +154,18 @@ class Beta13UiTest {
                     ins.runOnMainSync {
                         assertFalse("Reading the guide must not start pairing",LocalActivationState.busy)
                         assertFalse("Reading guide closed: locale=$locale",page.isFinishing)
-                        repeat(3) {
-                            views(page.window.decorView).filterIsInstance<android.widget.TextView>().first { it.isClickable && it.text==page.getString(R.string.next) }.performClick()
+                        // Steps Android has already completed are skipped, so go on until a picture appears.
+                        fun picture()=views(page.window.decorView).firstOrNull { it.tag?.toString()?.startsWith("guide_picture_")==true }
+                        repeat(4) {
+                            if(picture()==null)views(page.window.decorView).filterIsInstance<android.widget.TextView>().first { it.isClickable && it.text==page.getString(R.string.next) }.performClick()
                         }
-                        views(page.window.decorView).first { it.tag=="guide_picture_wireless" }.performClick()
+                        requireNotNull(picture()) {"The phone guide has no picture"}.performClick()
                     }
                     val pictureDeadline=SystemClock.elapsedRealtime()+3000
-                    while(ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(page.getString(R.string.guide_photo_note))?.isNotEmpty()!=true && SystemClock.elapsedRealtime()<pictureDeadline)SystemClock.sleep(80)
-                    assertTrue("The guide picture viewer must open",ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(page.getString(R.string.guide_photo_note))?.isNotEmpty()==true)
+                    while(ins.sukutWindowWith(page.getString(R.string.guide_photo_note))==null && SystemClock.elapsedRealtime()<pictureDeadline)SystemClock.sleep(80)
+                    assertTrue("The guide picture viewer must open",ins.sukutWindowWith(page.getString(R.string.guide_photo_note))!=null)
                     shot("guide-photo-$locale")
-                    val done=ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(page.getString(R.string.performance_done))?.firstOrNull()
+                    val done=ins.sukutWindowWith(page.getString(R.string.guide_photo_note))?.findAccessibilityNodeInfosByText(page.getString(R.string.performance_done))?.firstOrNull()
                     assertTrue("Close the picture using its fixed Done action",done?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)==true)
                     SystemClock.sleep(250); ins.waitForIdleSync()
                     assertFalse("Dismissing the picture must leave its guide open",page.isFinishing)

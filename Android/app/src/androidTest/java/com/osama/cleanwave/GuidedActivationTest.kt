@@ -171,9 +171,14 @@ class GuidedActivationTest {
                     putInt("guide_step", WorkerGuide.PHONE_PAIR)
                 }
                 val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ },
-                    connect = {}, cancelPair = {}, changed = {})
+                    cancelPair = {}, changed = {})
                 val controls = views(guide.view)
-                assertTrue(controls.first { it.tag == "guide_pair_phone" }.performClick())
+                assertEquals(page.getString(R.string.watch_phone_tutorial),
+                    (controls.single { it.tag == "guide_phone_video" } as TextView).text.toString())
+                assertTrue(controls.single { it.tag == "guide_pair_phone" }.performClick())
+                assertFalse(controls.filterIsInstance<android.widget.TextView>().any {
+                    it.text == page.getString(R.string.local_already_paired) || it.text == page.getString(R.string.local_manual_port)
+                })
                 assertEquals(1, pairCalls)
                 assertFalse(controls.any { it.tag == "guide_pair_auto" || it.tag == "guide_pair_reader" })
                 assertFalse(LocalActivationState.busy)
@@ -189,7 +194,7 @@ class GuidedActivationTest {
             ins.runOnMainSync {
                 var pairCalls = 0
                 val saved = Bundle().apply { putInt("guide_method", WorkerGuide.WINDOWS); putInt("guide_step", 3) }
-                val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ }, connect = {}, cancelPair = {}, changed = {})
+                val guide = WorkerGuide.Controller(page, saved, pair = { pairCalls++ }, cancelPair = {}, changed = {})
                 assertFalse(guide.canNext)
                 assertFalse(guide.next())
                 assertEquals(3, guide.step)
@@ -210,7 +215,7 @@ class GuidedActivationTest {
             val guide = WorkerGuide.Controller(page, Bundle().apply {
                 putInt("guide_method", WorkerGuide.PHONE)
                 putInt("guide_step", WorkerGuide.PHONE_PAIR)
-            }, pair = {}, connect = {}, cancelPair = {}, changed = {})
+            }, pair = {}, cancelPair = {}, changed = {})
             assertFalse(guide.canNext)
             WorkerConnection.attach(Bundle().apply {
                 putBinder("worker", binder)
@@ -221,7 +226,17 @@ class GuidedActivationTest {
             guide.refresh()
             val all = views(guide.view)
             assertEquals(WorkerGuide.PHONE_PAIR, guide.step)
-            assertEquals(3, all.count { it.tag?.toString()?.startsWith("activation_status_detail_") == true })
+            for (index in listOf(ActivationStatus.DEVELOPER, ActivationStatus.WIRELESS, ActivationStatus.WORKER)) {
+                assertEquals(1, all.count { it.tag == "activation_status_$index" })
+            }
+            assertFalse(all.any { it.tag?.toString()?.startsWith("activation_status_detail_") == true })
+            val labels = all.filterIsInstance<TextView>().map { it.text.toString() }
+            assertTrue(page.getString(R.string.guide_phone_ready_title) in labels)
+            assertFalse(all.any { it.tag == "guide_phone_video" })
+            for (id in listOf(R.string.ready_start, R.string.ready_start_body, R.string.ready_reconnect,
+                R.string.ready_reconnect_body, R.string.shortcut_optional_title, R.string.shortcut_optional_detail,
+                R.string.dev_add_tile)) assertFalse(page.getString(id) in labels)
+            assertFalse(all.filterIsInstance<TextView>().any { it.text.toString() == page.getString(R.string.ready_start_usb_body) })
             assertFalse(all.any { it.tag == "guide_pair_phone" })
             assertTrue(guide.canNext)
         }} finally {ins.runOnMainSync { WorkerConnection.clear(binder) }; finish(page)}
@@ -238,6 +253,8 @@ class GuidedActivationTest {
             try {
                 ins.runOnMainSync {
                     val text = labels(page)
+                    assertEquals(1, text.count { it == page.getString(R.string.status_activation_needed) })
+                    assertFalse(all(page).any { it.tag == "activation_status_detail_2" })
                     val positions = headings.mapIndexed { index, heading ->
                         text.indexOf(page.getString(R.string.guide_numbered_step, index + 1, page.getString(heading)))
                     }
@@ -297,25 +314,36 @@ class GuidedActivationTest {
         val page=launch(SetupActivity::class.java,1)
         try {
             click(page,R.string.next);click(page,R.string.next)
+            // PC setup skips Developer options and USB debugging when already enabled.
+            val expected = when {
+                DeveloperOptionsControl.readyForUsb(page) -> 5
+                DeveloperOptionsControl.developerEnabled(page) -> 4
+                else -> 3
+            }
             ins.runOnMainSync { context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             ins.waitForIdleSync();SystemClock.sleep(1200)
             ins.runOnMainSync {
                 val resumed=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                 assertTrue(resumed.contains(page))
-                assertEquals(page.getString(R.string.setup_activation_progress,2,4,3,4),(byTag(page,"setup_step_counter") as TextView).text.toString())
+                assertEquals(page.getString(R.string.setup_activation_progress,2,(0..9).count { i -> all(page).any { it.tag == "setup_progress_$i" } },expected,5),(byTag(page,"setup_step_counter") as TextView).text.toString())
                 val segments=byTag(page,"setup_progress_1") as ViewGroup
-                assertEquals(4,segments.childCount)
-                assertEquals(3,(0 until segments.childCount).count {segments.getChildAt(it).isSelected})
+                assertEquals(5,segments.childCount)
+                assertEquals(expected,(0 until segments.childCount).count {segments.getChildAt(it).isSelected})
             }
         } finally {finish(page)}
     }
     @Test fun finishingSetupRemovesItsHistoryBehindHome() = preservingPreferences {
         val prefs=context.getSharedPreferences("cleanwave_ui",Context.MODE_PRIVATE)
         val had=prefs.contains("sukut_setup_v1");val previous=UiPrefs.setupCompleted(context)
-        val page=launch(SetupActivity::class.java,3)
+        val asked="quick_tile_prompted_v1";val state=context.getSharedPreferences("cleanwave_state",Context.MODE_PRIVATE)
+        val before=if(state.contains(asked))state.getBoolean(asked,false) else null
+        state.edit().putBoolean(asked,false).commit()
+        val page=launch(SetupActivity::class.java,9) // Opens the last page.
         var home:Activity?=null
         try {
-            click(page,R.string.finish_setup);ins.waitForIdleSync();SystemClock.sleep(250)
+            click(page,R.string.finish_setup)
+            assertTrue("Home must not ask about toggles again",state.getBoolean(asked,false))
+            ins.waitForIdleSync();SystemClock.sleep(250)
             ins.runOnMainSync {
                 val monitor=ActivityLifecycleMonitorRegistry.getInstance()
                 home=monitor.getActivitiesInStage(Stage.RESUMED).first {it is MainActivity}
@@ -325,6 +353,7 @@ class GuidedActivationTest {
             }
         } finally {
             finish(home)
+            if(before==null)state.edit().remove(asked).commit() else state.edit().putBoolean(asked,before).commit()
             if(had)prefs.edit().putBoolean("sukut_setup_v1",previous).commit() else prefs.edit().remove("sukut_setup_v1").commit()
         }
     }
@@ -379,6 +408,123 @@ class GuidedActivationTest {
         }} finally {finish(page);ins.runOnMainSync {LocalActivationState.update(0,false)}}
     }
 
+    @Test fun wifiWaitOffersOnlyWifi() = preservingPreferences {
+        assumeFalse(DeveloperOptionsControl.wifiConnected(context))
+        assumeFalse(WorkerConnection.ready || LocalActivationState.busy)
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE)
+        val page = launch(ReactivationActivity::class.java)
+        try {
+            ins.runOnMainSync {
+                assertTrue(byTag(page, "recovery_open_wifi").isShown)
+                assertFalse(all(page).any { it.tag in listOf("recovery_retry", "recovery_guide", "guide_pair_phone") })
+            }
+        } finally { finish(page) }
+    }
+
+    /** Start with Wi-Fi off on a dedicated emulator. The host restores Wi-Fi during this check. */
+    @Test fun wifiReturnAdvancesWithoutRetry() = preservingPreferences {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("phase") == "wifi")
+        assumeFalse(DeveloperOptionsControl.wifiConnected(context))
+        assumeFalse(WorkerConnection.ready || LocalActivationState.busy)
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE)
+        val page = launch(ReactivationActivity::class.java)
+        try {
+            ins.runOnMainSync { assertTrue(byTag(page,"recovery_open_wifi").isShown) }
+            android.util.Log.i("SukutRecoveryTest", "waiting for Wi-Fi")
+            val deadline = SystemClock.elapsedRealtime() + 45000
+            var advanced = false
+            while (!advanced && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(250)
+                ins.runOnMainSync {
+                    advanced = page.isFinishing || page.isDestroyed || all(page).any { it.isShown && it.tag in listOf(
+                        "recovery_developer", "recovery_transport", "recovery_auto", "recovery_ready_card") }
+                }
+            }
+            assertTrue(advanced)
+        } finally { finish(page) }
+    }
+
+    @Test fun workerFailureDoesNotSuggestPairing() = preservingPreferences {
+        org.junit.Assume.assumeTrue("Phone activation needs Android 11", android.os.Build.VERSION.SDK_INT >= 30)
+        assumeTrue(DeveloperOptionsControl.wifiConnected(context))
+        assumeFalse(WorkerConnection.ready || LocalActivationState.busy)
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE)
+        val page = launch(ReactivationActivity::class.java)
+        try {
+            ins.runOnMainSync {
+                LocalActivationState.update(R.string.local_searching, true)
+                LocalActivationState.update(R.string.reconnect_worker, false)
+                assertTrue(labels(page).contains(page.getString(R.string.reconnect_worker)))
+                assertTrue(byTag(page, "recovery_retry").isEnabled)
+                assertFalse(all(page).any { it.tag == "recovery_manual" })
+            }
+        } finally { finish(page); ins.runOnMainSync { LocalActivationState.update(0,false) } }
+    }
+
+    @Test fun stepBarStaysInPlaceWhileTheStepsSlide() = preservingPreferences {
+        UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
+        val page = launch(LocalActivationActivity::class.java)
+        try {
+            ins.runOnMainSync {
+                val header = byTag(page, "guide_header")
+                val before = IntArray(2).also(header::getLocationOnScreen)
+                val counter = (byTag(page, "guide_step_counter") as TextView).text.toString()
+                all(page).filterIsInstance<TextView>().first { it.isShown && it.text.toString() == page.getString(R.string.next) }.performClick()
+                assertNotEquals(counter, (byTag(page, "guide_step_counter") as TextView).text.toString())
+                // The steps move inside their own frame; the bar is outside every moving view.
+                var parent: android.view.ViewParent? = header.parent
+                while (parent is View) { assertFalse(parent is android.widget.ScrollView); assertEquals(0f, parent.translationX); parent = parent.parent }
+                assertArrayEquals(before, IntArray(2).also(header::getLocationOnScreen))
+                assertEquals(1, all(page).count { it.tag == "guide_header" })
+            }
+        } finally { finish(page) }
+    }
+
+    @Test fun removedPairingOffersPairingInsteadOfOnlyRetry() = preservingPreferences {
+        org.junit.Assume.assumeTrue("Phone activation needs Android 11", android.os.Build.VERSION.SDK_INT >= 30)
+        assumeFalse(WorkerConnection.ready || LocalActivationState.busy)
+        assumeTrue(DeveloperOptionsControl.wifiConnected(context))
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE); context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE).edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+        // Android's own question about adding the toggle would cover Home.
+        context.getSharedPreferences("cleanwave_state", Context.MODE_PRIVATE).edit().putBoolean("quick_tile_prompted_v1", true).commit()
+        val monitor = ins.addMonitor(ReactivationActivity::class.java.name, null, false)
+        var home: Activity? = null; var page: Activity? = null
+        val wasLost = PairingLost.get(context)
+        try {
+            // Already offered: nothing may happen until the pairing is found missing again.
+            PairingLost.set(context, true); PairingLost.offered()
+            home = launch(MainActivity::class.java)
+            ins.runOnMainSync {
+                PairingLost.set(context, true)
+                LocalActivationState.update(R.string.reconnect_pair, false)
+            }
+            // Home opens the pairing page by itself.
+            page = requireNotNull(ins.waitForMonitorWithTimeout(monitor, 5000)); SystemClock.sleep(500)
+            ins.runOnMainSync {
+                assertFalse("Offered once", PairingLost.offer(context))
+                assertTrue(labels(page!!).contains(page!!.getString(R.string.pair_again_title)))
+                assertEquals(page!!.getString(R.string.local_pair_button), (byTag(page!!, "recovery_manual") as TextView).text.toString())
+                assertTrue(byTag(page!!, "recovery_retry").isShown)
+            }
+            // Back on Home it is not offered twice, and opening Sukut afresh offers it again.
+            // Waiting for a monitor removes it, so each check adds its own.
+            val again = ins.addMonitor(ReactivationActivity::class.java.name, null, false)
+            finish(page); page = null
+            assertNull("Offered again without a reason", ins.waitForMonitorWithTimeout(again, 1500))
+            home?.let(::finish); PairingLost.set(context, true); SystemClock.sleep(600)
+            val fresh = ins.addMonitor(ReactivationActivity::class.java.name, null, false)
+            home = launch(MainActivity::class.java)
+            page = requireNotNull(ins.waitForMonitorWithTimeout(fresh, 8000))
+            // Nothing retries in the background while only pairing can help.
+            ins.runOnMainSync { (context.applicationContext as SukutApplication).recovery.request() }
+            SystemClock.sleep(700)
+            assertFalse(LocalActivationState.busy)
+        } finally {
+            ins.removeMonitor(monitor); page?.let(::finish); home?.let(::finish)
+            ins.runOnMainSync { PairingLost.set(context, wasLost); LocalActivationState.update(0, false) }
+        }
+    }
+
     @Test fun automaticFailureShowsRetryAndOpensTheRemainingWirelessStep() = preservingPreferences {
         assumeFalse(WorkerConnection.ready)
         assumeFalse(LocalActivationState.busy)
@@ -386,20 +532,18 @@ class GuidedActivationTest {
         assumeTrue(DeveloperOptionsControl.developerEnabled(context))
         UiPrefs.setActivationMethod(context, WorkerGuide.PHONE)
         val originalMessage = LocalActivationState.message
-        val recovery = launch(ReactivationActivity::class.java)
+        // Opened the way Home and the notification open it after a failed background attempt.
+        val recovery = ins.startActivitySync(Intent(context, ReactivationActivity::class.java)
+            .putExtra("recovery_failure", R.string.reconnect_tls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ins.waitForIdleSync(); SystemClock.sleep(350)
         val monitor = ins.addMonitor(LocalActivationActivity::class.java.name, null, false)
         var guide: Activity? = null
         try {
             ins.runOnMainSync {
-                // Deliver a failed background attempt without changing the phone's pairing or settings.
-                LocalActivationState.update(R.string.local_searching, true)
-                LocalActivationState.update(R.string.local_activate_failed, false)
                 assertTrue(byTag(recovery, "recovery_auto_failed").isShown)
                 assertTrue(byTag(recovery, "recovery_retry").isEnabled)
-                assertTrue(labels(recovery).contains(recovery.getString(R.string.fail_worker_retry)))
-                assertTrue(labels(recovery).contains(recovery.getString(R.string.fail_worker_manual_hint)))
-                assertFalse(labels(recovery).contains(recovery.getString(R.string.phone_wifi_note)))
-                assertFalse(labels(recovery).contains(recovery.getString(R.string.worker_needed_detail)))
+                assertTrue(labels(recovery).contains(recovery.getString(R.string.reconnect_tls)))
+                assertFalse(all(recovery).any { it.tag == "activation_status_pills" })
                 assertTrue(byTag(recovery, "recovery_manual").performClick())
             }
             guide = requireNotNull(ins.waitForMonitorWithTimeout(monitor, 4000))
@@ -419,7 +563,7 @@ class GuidedActivationTest {
         }
     }
 
-    @Test fun liveWorkerReadyReplacesRecoveryHelpAndQuickActions() = preservingPreferences {
+    @Test fun liveWorkerReadyRemovesRecoveryHelpAndCloses() = preservingPreferences {
         assumeFalse(WorkerConnection.ready);assumeFalse(LocalActivationState.busy)
         UiPrefs.setActivationMethod(context,WorkerGuide.WINDOWS)
         val page=launch(ReactivationActivity::class.java);val binder=Binder()
@@ -427,13 +571,9 @@ class GuidedActivationTest {
             ins.runOnMainSync {WorkerConnection.attach(Bundle().apply {putBinder("worker",binder);putInt("protocol",WorkerProtocol.VERSION);putInt("version",BuildConfig.VERSION_CODE);putInt("pid",12345)})}
             ins.waitForIdleSync();SystemClock.sleep(150)
             ins.runOnMainSync {
-                assertTrue(byTag(page,"recovery_ready_card").isShown)
                 assertFalse(all(page).any {it.tag=="recovery_guide" || it.tag=="reactivation_start" || it.tag=="activation_status_pills"})
-                assertTrue(byTag(page,"recovery_back").width<=52*context.resources.displayMetrics.density)
-                WorkerConnection.clear(binder)
+                assertTrue("Recovery returns to Sukut by itself once the worker is ready",page.isFinishing)
             }
-            ins.waitForIdleSync();SystemClock.sleep(150)
-            ins.runOnMainSync {assertFalse(all(page).any {it.tag=="recovery_ready_card"});assertTrue(byTag(page,"recovery_guide").isShown)}
         } finally {ins.runOnMainSync {WorkerConnection.clear(binder)};finish(page)}
     }
     @Test fun missingComputerPermissionCannotChangeAnyDebuggingSetting() {
@@ -520,9 +660,17 @@ class GuidedActivationTest {
             }
             try {
                 capture("choose")
-                click(page, R.string.next); capture("developer")
-                click(page, R.string.next); capture("usb")
-                click(page, R.string.next); capture("activate")
+                click(page, R.string.next); capture("get-app")
+                click(page, R.string.next)
+                if (!DeveloperOptionsControl.developerEnabled(page)) {
+                    capture("developer")
+                    click(page, R.string.next)
+                }
+                if (!DeveloperOptionsControl.readyForUsb(page)) {
+                    capture("usb")
+                    click(page, R.string.next)
+                }
+                capture("activate")
             } finally { finish(page) }
         }
     }

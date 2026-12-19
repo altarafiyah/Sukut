@@ -28,8 +28,8 @@ android {
         applicationId = "com.altarafiyah.sukut"
         minSdk = 29
         targetSdk = 36
-        versionCode = 81
-        versionName = "0.5.11"
+        versionCode = 103
+        versionName = "0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -75,6 +75,7 @@ android {
     }
 
     sourceSets {
+        getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("speechFixtures"))
         getByName("debug").assets.srcDir("src/legacy/assets")
         getByName("release").assets.srcDir("src/legacy/assets")
     }
@@ -129,4 +130,12 @@ configurations.matching { it.name.contains("AndroidTest") }.configureEach {
         substitute(module("androidx.annotation:annotation"))
             .using(module("androidx.annotation:annotation-jvm:1.9.1"))
     }
+}
+
+val prepareSpeechFixtures by tasks.registering(Sync::class) {
+    from("src/test/resources") { include("clean-speech-reference.wav") }
+    into(layout.buildDirectory.dir("speechFixtures"))
+}
+tasks.matching { it.name == "mergeEngineAndroidTestAssets" }.configureEach {
+    dependsOn(prepareSpeechFixtures)
 }

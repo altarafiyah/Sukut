@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_title">إبقاء سُكوت يعمل</string>
+    <string name="background_body">اختياري. يقلّل احتمال أن يغلق هاتفك سُكوت، ويساعده على إعادة الاتصال تلقائيًا مع التفعيل من الهاتف.</string>
+    <string name="background_battery">اضغط «فتح الإعدادات»، ثم «البطارية».</string>
+    <string name="background_unrestricted">اختر «غير مقيّد». وقد يظهر باسم «عدم التحسين».</string>
+    <string name="background_xiaomi_autostart">اضغط «فتح الإعدادات» وفعّل «التشغيل التلقائي».</string>
+    <string name="background_xiaomi_battery">افتح «البطارية» أو «موفّر البطارية»، ثم اختر «بلا قيود».</string>
+    <string name="background_xiaomi_lock">افتح التطبيقات الأخيرة، واضغط مطوّلًا على سُكوت، ثم اضغط رمز القفل.</string>
+    <string name="background_oppo_battery">اضغط «فتح الإعدادات»، ثم «استخدام البطارية».</string>
+    <string name="background_oppo_allow">فعّل «السماح بالتشغيل التلقائي» و«السماح بالنشاط في الخلفية».</string>
+    <string name="background_oppo_lock">افتح التطبيقات الأخيرة، واضغط القائمة أعلى سُكوت، ثم اختر «قفل».</string>
+    <string name="background_open">فتح الإعدادات</string>
+    <string name="background_done">استخدام سُكوت للبطارية غير مقيّد.</string>
+    <string name="background_note">قد تختلف التسميات حسب الهاتف.</string>
+    <string name="background_label_battery">البطارية</string>
+    <string name="background_label_unrestricted">غير مقيّد</string>
+    <string name="background_label_autostart">التشغيل التلقائي</string>
+    <string name="background_label_no_restrictions">بلا قيود</string>
+    <string name="background_label_battery_usage">استخدام البطارية</string>
+    <string name="background_label_auto_launch">السماح بالتشغيل التلقائي</string>
+    <string name="background_label_background">السماح بالنشاط في الخلفية</string>
+    <string name="background_label_lock">قفل</string>
+</resources>

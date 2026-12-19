@@ -17,7 +17,9 @@ class MusicRemovalProcessor private constructor(private val cleaner: AudioCleane
         fun forFiles(directory: File, mode: Int): MusicRemovalProcessor =
             MusicRemovalProcessor(create(mode, false) { File(directory, it).readBytes() })
 
-        private fun createAudio(context: Context): AudioCleaner {
+        internal fun benchmark(context: Context) = createAudio(context, false)
+
+        private fun createAudio(context: Context, enforceBudget: Boolean = true): AudioCleaner {
             try {
                 val type = Class.forName("com.osama.cleanwave.StreamingCleaner")
                 val constructor = type.getConstructor(
@@ -30,7 +32,7 @@ class MusicRemovalProcessor private constructor(private val cleaner: AudioCleane
                     AssetSeal.model(context),
                     AssetSeal.bytes(context, "window_576_q15.bin"),
                     AssetSeal.bytes(context, "window_960_q15.bin"),
-                    true,
+                    enforceBudget,
                 ) as AudioCleaner
             } catch (problem: ReflectiveOperationException) {
                 throw IllegalStateException("Sukut audio engine unavailable", problem)

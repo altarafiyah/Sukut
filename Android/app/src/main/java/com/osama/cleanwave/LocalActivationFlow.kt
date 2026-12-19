@@ -30,7 +30,7 @@ internal class LocalActivationFlow(private val activity: Activity, state: Bundle
     val awaitingWorker get() = returning
     fun notificationButton(ui: MobileUi): View = ui.button(R.string.local_allow_notifications, R.drawable.ic_notifications, MobileUi.Tone.TONAL) {
         val manager = activity.getSystemService(NotificationManager::class.java)
-        val intent = if (manager.getNotificationChannel(LocalActivationService.CHANNEL) != null)
+        val intent = if (manager.areNotificationsEnabled() && manager.getNotificationChannel(LocalActivationService.CHANNEL) != null)
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, LocalActivationService.CHANNEL)
         else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         activity.startActivity(intent.putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
@@ -39,10 +39,10 @@ internal class LocalActivationFlow(private val activity: Activity, state: Bundle
         if (Build.VERSION.SDK_INT < 30 || action !in listOf(LocalActivationService.PAIR, LocalActivationService.ACTIVATE)) return
         pendingSettings = openSettings
         pendingPort = port
-        if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (action == LocalActivationService.PAIR && Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             pendingAction = action; activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42); changed(); return
         }
-        if (!notificationsAllowed()) { pendingAction = action; changed(); return }
+        if (action == LocalActivationService.PAIR && !notificationsAllowed()) { pendingAction = action; changed(); return }
         pendingAction = null; pairSettingsPending = openSettings; returning = true
         LocalActivationState.update(if (openSettings) R.string.local_pair_wait else R.string.local_searching, true)
         try {
@@ -60,10 +60,13 @@ internal class LocalActivationFlow(private val activity: Activity, state: Bundle
         if (!resumed || !pairSettingsPending || !LocalActivationState.busy || !LocalActivationState.notificationReady || activity.isFinishing) return
         pairSettingsPending = false; AudioTools.openWirelessDebugging(activity, 704)
     }
-    // The code was accepted: close Android's Wireless debugging screen and come back to
-    // Sukut at once, while activation finishes.
+    // A saved-key retry has no pairing dialog. Return as soon as discovery starts.
+    // Explicit pairing stays in Settings until the code is accepted.
     private fun returnAfterPairing() {
-        if (LocalActivationState.message != R.string.local_paired && LocalActivationState.message != R.string.local_activating) return
+        when (LocalActivationState.message) {
+            R.string.local_searching, R.string.local_paired, R.string.local_activating -> Unit
+            else -> return
+        }
         @Suppress("DEPRECATION")
         activity.finishActivity(704)
     }

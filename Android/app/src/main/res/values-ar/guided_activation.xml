@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="guide_choose_title">كيف تريد تفعيل سُكوت؟</string>
-    <string name="guide_choose_intro">اختر طريقة واحدة، وسنرشدك خطوة بخطوة.</string>
     <string name="guide_recommended">موصى به</string>
     <string name="guide_computer_benefit">استخدم USB مع ويندوز أو لينكس. إذا أوقفت خيارات المطوّر، فستحتاج إلى الكمبيوتر لإعادة التفعيل.</string>
     <string name="guide_phone_benefit">استخدم Wi-Fi وتصحيح الأخطاء اللاسلكي. يمكنك إعادة التفعيل على هذا الهاتف بعد تشغيل خيارات المطوّر مجددًا.</string>
@@ -13,7 +12,7 @@
     <string name="guide_activate_title">فعّل من الكمبيوتر</string>
     <string name="guide_turn_off_title">أوقف خيارات المطوّر</string>
     <string name="guide_code_title">اعرف أين تُدخل الرمز</string>
-    <string name="guide_pair_title">أقرن هذا الهاتف</string>
+    <string name="guide_pair_title">رمز الإقران</string>
     <string name="guide_phone_ready_title">جاهز على هذا الهاتف</string>
     <string name="dev_tile_label">وضع المطوّر</string>
     <string name="dev_tile_setup">فعّل سُكوت مرة واحدة</string>

@@ -108,34 +108,17 @@ internal object DeveloperOptionsControl {
         DeveloperOptionsTileService.requestRefresh(context)
         return success
     }
-    /** Wireless debugging off and on again, keeping the saved pairing. Needs the shell-granted permission. */
-    fun restartWireless(context: Context, after: () -> Unit) {
-        if (!available(context) || Build.VERSION.SDK_INT < 30) { after(); return }
-        val resolver = context.contentResolver
-        runCatching { Settings.Global.putInt(resolver, WIFI, 0) }
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            runCatching { Settings.Global.putInt(resolver, WIFI, 1) }
-            DeveloperOptionsTileService.requestRefresh(context); after()
-        }, 1500)
-    }
-
-    /**
-     * Tries to activate on the phone without opening Sukut (the Debugging tile, Wi-Fi
-     * returning). Android may refuse a background start; that is fine, the user can
-     * still tap Activate.
-     */
-    /** Wi-Fi is back: switch Wireless debugging on again if Sukut may, then try to activate. */
-    fun wifiReturned(context: Context) {
-        if (!UiPrefs.setupCompleted(context) || !usesWireless(context) || WorkerConnection.ready || !available(context)) return
-        // Developer options off: switch everything back on only when Sukut was filtering when it lost Wi-Fi.
-        if (!developerEnabled(context)) { if (!CleanerPrefs.resumeAfterWorkerPending(context) || !setEnabled(context, true)) return }
-        else if (!wirelessEnabled(context)) runCatching { Settings.Global.putInt(context.contentResolver, WIFI, 1) }
-        // Give Wireless debugging a moment to start listening on the new network.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ activateQuietly(context) }, 2500)
-    }
-    fun activateQuietly(context: Context) {
-        if (!usesWireless(context) || WorkerConnection.ready || LocalActivationState.busy || !readyForActivation(context)) return
-        runCatching { context.startForegroundService(android.content.Intent(context, LocalActivationService::class.java).setAction(LocalActivationService.ACTIVATE).putExtra(LocalActivationService.QUIET, true)) }
+    /** Background requests never turn Developer options on. */
+    fun activateQuietly(context: Context): Boolean {
+        if (!usesWireless(context) || WorkerConnection.ready || LocalActivationState.busy ||
+            !readyForActivation(context) || !wifiConnected(context)) return false
+        return runCatching {
+            context.startForegroundService(android.content.Intent(context, LocalActivationService::class.java)
+                .setAction(LocalActivationService.ACTIVATE).putExtra(LocalActivationService.QUIET, true))
+                ?: return false
+            LocalActivationState.update(R.string.local_searching, true)
+            true
+        }.getOrDefault(false)
     }
     fun changeFromGuide(activity: Activity, enabled: Boolean): Boolean {
         val success = setEnabled(activity, enabled)
@@ -147,7 +130,7 @@ internal object DeveloperOptionsControl {
     fun requestTile(activity: Activity, result: (Boolean) -> Unit) {
         QuickSettingsTiles.request(activity, DeveloperOptionsTileService::class.java, R.string.dev_tile_label,
             R.drawable.ic_developer_tile) { added ->
-            if (added) markTileAdded(activity, true)
+            if (added) QuickSettingsTiles.mark(activity, DeveloperOptionsTileService::class.java, true)
             result(added)
         }
     }

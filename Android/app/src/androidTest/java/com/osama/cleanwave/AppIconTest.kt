@@ -21,27 +21,48 @@ class AppIconTest {
     private val context = ins.targetContext
     private fun views(v: View): List<View> = buildList { add(v); if (v is ViewGroup) for (i in 0 until v.childCount) addAll(views(v.getChildAt(i))) }
     private fun state(mark: String, color: String) = context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, "com.osama.cleanwave.Launcher_${mark}_$color"))
+    private fun sheet() = android.view.inspector.WindowInspector.getGlobalWindowViews().single { it.findViewWithTag<View>("app_icon_picker") != null }
+    private fun option(tag: String, name: Int) =
+        views(sheet().findViewWithTag(tag)).single { it.isClickable && it.contentDescription == context(name) }
+    private fun context(name: Int) = sheet().context.getString(name)
 
     @Test fun choosingAnIconDoesNotRestartAndAppliesAfterLeaving() {
         val originalMark = AppIcon.mark(context); val originalColor = AppIcon.color(context)
         // Start from the default icon, so the click below is a real change.
         AppIcon.choose(context, AppIcon.DEFAULT_MARK, AppIcon.DEFAULT_COLOR); AppIcon.applyPending(context)
         try {
-            val page = ins.startActivitySync(Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val page = ins.openQaScreen(Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             ins.waitForIdleSync()
             ins.runOnMainSync {
-                val marks = views(page.window.decorView).first { it.tag == "app_icon_marks" } as ViewGroup
-                marks.getChildAt(0).performClick() // "soft"
+                page.window.decorView.findViewWithTag<View>("appearance_more").performClick()
+                assertTrue(page.window.decorView.findViewWithTag<View>("app_icon_row").performClick())
+            }
+            ins.waitForIdleSync(); SystemClock.sleep(400)
+            ins.runOnMainSync {
+                assertEquals(AppIcon.MARKS.size, views(sheet().findViewWithTag("app_icon_marks")).count { it.isClickable })
+                val colors = views(sheet().findViewWithTag("app_icon_colors")).filter { it.isClickable }
+                assertEquals(AppIcon.COLORS.size, colors.size)
+                val touch = 48 * page.resources.displayMetrics.density
+                assertTrue("Every choice is a full touch target", colors.all { it.width >= touch && it.height >= touch })
+                // Every name is readable in full.
+                for (text in views(sheet()).filterIsInstance<android.widget.TextView>().filter { it.isShown })
+                    for (line in 0 until (text.layout?.lineCount ?: 0)) assertEquals("${text.text}", 0, text.layout.getEllipsisCount(line))
+                assertTrue(option("app_icon_marks", R.string.icon_mark_soft).performClick())
+                assertTrue(option("app_icon_colors", R.string.icon_color_navy).performClick())
             }
             ins.waitForIdleSync(); SystemClock.sleep(300)
             ins.runOnMainSync {
                 assertTrue("Settings must stay the same screen", ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).contains(page))
                 assertFalse(page.isFinishing)
-                assertTrue((views(page.window.decorView).first { it.tag == "app_icon_marks" } as ViewGroup).getChildAt(0).isSelected)
+                assertTrue(option("app_icon_marks", R.string.icon_mark_soft).isSelected)
+                assertTrue(option("app_icon_colors", R.string.icon_color_navy).isSelected)
+                assertTrue(page.window.decorView.findViewWithTag<View>("app_icon_row").contentDescription.contains(page.getString(R.string.icon_color_navy)))
+                views(sheet()).single { it.tag == "app_icon_done" }.performClick()
             }
+            assertEquals("navy", AppIcon.color(context))
             assertEquals("soft", AppIcon.mark(context))
             assertNotEquals("The launcher must not change while Sukut is open", PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("soft", AppIcon.color(context)))
-            ins.runOnMainSync { page.finish() }
+            ins.runOnMainSync { page.finishAffinity() }
             // The switch happens once the last Sukut screen has stopped.
             val deadline = SystemClock.uptimeMillis() + 8000
             while (state("soft", AppIcon.color(context)) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(200)
@@ -49,6 +70,26 @@ class AppIconTest {
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("blue", "black"))
         } finally {
             AppIcon.choose(context, originalMark, originalColor); AppIcon.applyPending(context)
+            saved().edit().commit() // Android may stop the process right after the test; write the choice now.
+        }
+    }
+    private fun saved() = context.getSharedPreferences("sukut_app_icon", android.content.Context.MODE_PRIVATE)
+
+    @Test fun logoInsideFollowsTheHomeScreenIcon() {
+        val originalMark = AppIcon.mark(context); val originalColor = AppIcon.color(context)
+        try {
+            AppIcon.choose(context, "wave", "navy"); AppIcon.applyPending(context)
+            // What a restored backup or an interrupted save leaves behind.
+            saved().edit().putString("mark", "soft").putString("color", "black").putBoolean("pending", false).commit()
+            AppIcon.repair(context)
+            assertEquals("wave", AppIcon.mark(context)); assertEquals("navy", AppIcon.color(context))
+            saved().edit().clear().commit(); AppIcon.repair(context)
+            assertEquals("wave", AppIcon.mark(context)); assertEquals("navy", AppIcon.color(context))
+            // A choice still waiting for the user to leave must not be undone.
+            AppIcon.choose(context, "gold", "teal"); AppIcon.repair(context)
+            assertEquals("gold", AppIcon.mark(context)); assertEquals("teal", AppIcon.color(context))
+        } finally {
+            AppIcon.choose(context, originalMark, originalColor); AppIcon.applyPending(context); saved().edit().commit()
         }
     }
     @Test fun captureIconSettingsWhenRequested() {
@@ -58,10 +99,15 @@ class AppIconTest {
             UiPrefs.setLanguage(context, locale)
             val page = ins.startActivitySync(Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             ins.waitForIdleSync()
-            ins.runOnMainSync { views(page.window.decorView).first { it.tag == "app_icon_marks" }.let { it.parent.requestChildFocus(it, it); (it as View).requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height * 6), true) } }
-            ins.waitForIdleSync(); SystemClock.sleep(500)
-            val shot = requireNotNull(ins.uiAutomation.takeScreenshot())
-            java.io.File(context.getExternalFilesDir("icon-settings-qa"), "$locale.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            fun shoot(name: String) {
+                ins.waitForIdleSync(); SystemClock.sleep(600)
+                val shot = requireNotNull(ins.uiAutomation.takeScreenshot())
+                java.io.File(context.getExternalFilesDir("icon-settings-qa"), "$name.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            ins.runOnMainSync { page.window.decorView.findViewWithTag<View>("appearance_more").performClick() }
+            shoot("$locale-settings")
+            ins.runOnMainSync { page.window.decorView.findViewWithTag<View>("app_icon_row").performClick() }
+            shoot("$locale-picker")
             ins.runOnMainSync { page.finish() }; ins.waitForIdleSync()
         } } finally { UiPrefs.setLanguage(context, language) }
     }

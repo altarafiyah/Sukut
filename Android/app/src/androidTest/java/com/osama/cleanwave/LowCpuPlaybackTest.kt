@@ -10,6 +10,21 @@ import kotlin.math.sin
 /** Run the packaged model on generated PCM, independent of device audio permissions. */
 @RunWith(AndroidJUnit4::class)
 class LowCpuPlaybackTest {
+    private fun clickDialogButton(label: String) {
+        val ins = InstrumentationRegistry.getInstrumentation()
+        ins.uiAutomation.serviceInfo = ins.uiAutomation.serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        val node = (1..60).firstNotNullOfOrNull {
+            Thread.sleep(50)
+            // Android can put its own prompt in front, so look only at Sukut's windows.
+            ins.uiAutomation.windows.mapNotNull { it.root }.filter { it.packageName == ins.targetContext.packageName }
+                .firstNotNullOfOrNull { root -> root.findAccessibilityNodeInfosByText(label).firstOrNull { it.isClickable } }
+        } ?: error("Missing confirmation button: $label")
+        assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        ins.waitForIdleSync()
+    }
+
     @Test fun effectsRepeatConfirmationUntilUserOptsOut() {
         val ins = InstrumentationRegistry.getInstrumentation()
         val c = ins.targetContext
@@ -31,8 +46,6 @@ class LowCpuPlaybackTest {
         var performance: android.app.Dialog? = null
         try {
             state.edit().remove("skip_effects_confirmation").putBoolean("effects_disclosure_accepted", true).apply()
-            uiState.edit().remove("surface_tinted").apply()
-            assertTrue(!UiPrefs.tinted(c))
             UiPrefs.finishSetup(c)
             CleanerPrefs.setEnginePerformance(c, false, buffer, custom)
             val activity = ins.startActivitySync(android.content.Intent(c, MainActivity::class.java)
@@ -50,15 +63,6 @@ class LowCpuPlaybackTest {
             ins.waitForIdleSync()
             assertTrue(!switch.isChecked && !CleanerPrefs.effectsCompatibility(c))
             val cancel = activity.getString(R.string.cancel)
-            fun clickDialogButton(label: String) {
-                val node = (1..30).firstNotNullOfOrNull {
-                    Thread.sleep(50)
-                    ins.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)
-                        ?.firstOrNull { it.isClickable }
-                } ?: error("Missing confirmation button: $label")
-                assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
-                ins.waitForIdleSync()
-            }
             val skipLabel = activity.getString(R.string.effects_skip_confirmation)
             val enable = activity.getString(R.string.enable_phone_effects)
             clickDialogButton(skipLabel)
@@ -85,7 +89,6 @@ class LowCpuPlaybackTest {
             CleanerPrefs.setEnginePerformance(c, effects, buffer, custom)
             restoreBoolean(state, saved, "effects_disclosure_accepted")
             restoreBoolean(state, saved, "skip_effects_confirmation")
-            restoreBoolean(uiState, savedUi, "surface_tinted")
             restoreBoolean(uiState, savedUi, "sukut_setup_v1")
         }
     }
@@ -94,10 +97,13 @@ class LowCpuPlaybackTest {
         val ins = InstrumentationRegistry.getInstrumentation()
         val c = ins.targetContext
         org.junit.Assume.assumeFalse(CleanerService.isAlive)
+        val smart = CleanerPrefs.smart(c)
+        CleanerPrefs.setSmart(c,false)
         val cpu = CleanerPrefs.activeCpuLevel(c)
         val buffer = CleanerPrefs.buffering(c)
         val effects = CleanerPrefs.effectsCompatibility(c)
         val custom = CleanerPrefs.customPerformance(c)
+        CleanerPrefs.setCpuLevel(c, 0) // The page must open on Off, or tapping a level asks nothing.
         val a = ins.startActivitySync(android.content.Intent(c, SetupActivity::class.java)
             .putExtra("page", 2)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -109,12 +115,17 @@ class LowCpuPlaybackTest {
                 val setup = a.window.decorView
                 assertTrue(setup.findViewWithTag<SegmentedChoice>("low_cpu_levels").orientation == android.widget.LinearLayout.HORIZONTAL)
                 assertTrue(setup.findViewWithTag<SegmentedChoice>("audio_buffering").orientation == android.widget.LinearLayout.HORIZONTAL)
-                assertTrue(setup.findViewWithTag<SukutSwitch>("phone_effects_switch") == null)
+                assertTrue(setup.findViewWithTag<SukutSwitch>("phone_effects_switch").isShown)
                 val questionMarks = arrayListOf<android.view.View>()
                 setup.findViewsWithText(questionMarks, "?", android.view.View.FIND_VIEWS_WITH_TEXT)
                 assertTrue(questionMarks.isEmpty())
-                sheet = EnginePerformance.show(a)
+                setup.findViewWithTag<SegmentedChoice>("low_cpu_levels").getChildAt(2).performClick()
             }
+            ins.waitForIdleSync()
+            assertTrue(!CleanerPrefs.lowCpuMode(c) && CleanerPrefs.effectsCompatibility(c))
+            clickDialogButton(a.getString(R.string.cpu_keep_off))
+            assertTrue(!CleanerPrefs.lowCpuMode(c) && CleanerPrefs.effectsCompatibility(c))
+            ins.runOnMainSync { sheet = EnginePerformance.show(a) }
             ins.waitForIdleSync()
             ins.runOnMainSync {
                 val root = sheet!!.window!!.decorView
@@ -126,8 +137,17 @@ class LowCpuPlaybackTest {
                 assertTrue(root.findViewWithTag<android.view.View>("performance_help").isShown)
                 assertTrue(root.findViewWithTag<SukutSwitch>("phone_effects_switch").isShown)
                 levels.getChildAt(1).performClick()
+                assertTrue(levels.selected == 0 && !CleanerPrefs.lowCpuMode(c))
+                assertTrue(CleanerPrefs.effectsCompatibility(c))
+            }
+            clickDialogButton(a.getString(R.string.cpu_use_level, a.getString(R.string.cpu_light)))
+            ins.runOnMainSync {
+                val root = sheet!!.window!!.decorView
+                val levels = root.findViewWithTag<SegmentedChoice>("low_cpu_levels")
+                val buffers = root.findViewWithTag<SegmentedChoice>("audio_buffering")
+                assertTrue(levels.selected == 1)
                 assertTrue(CleanerPrefs.activeCpuLevel(c) == 1)
-                assertTrue(CleanerPrefs.buffering(c) == 3 && !CleanerPrefs.effectsCompatibility(c))
+                assertTrue(CleanerPrefs.buffering(c) == 3 && CleanerPrefs.effectsCompatibility(c))
                 CleanerPrefs.setEnginePerformance(c, true, 3, true)
                 for (i in listOf(2, 3, 0)) {
                     levels.getChildAt(i).performClick()
@@ -138,7 +158,7 @@ class LowCpuPlaybackTest {
                 }
                 val help = AudioHelp.showPerformance(a)
                 val sections = help.window!!.decorView.findViewWithTag<android.view.ViewGroup>("performance_help_sections")
-                assertTrue(sections.childCount == 4)
+                assertTrue(sections.childCount == 5)
                 help.dismiss()
             }
         } finally {
@@ -147,6 +167,7 @@ class LowCpuPlaybackTest {
                 a.finish()
                 CleanerPrefs.setCpuLevel(c, cpu)
                 CleanerPrefs.setEnginePerformance(c, effects, buffer, custom)
+                CleanerPrefs.setSmart(c,smart)
             }
         }
     }
@@ -160,26 +181,42 @@ class LowCpuPlaybackTest {
         val effects = CleanerPrefs.effectsCompatibility(context)
         val custom = CleanerPrefs.customPerformance(context)
         val ui = UiPrefs.wrapLocale(context)
-        fun alert() = (1..30).firstNotNullOfOrNull {
+        // Smart Mode changes the buffer by itself, so its alert has no button.
+        val smart = CleanerPrefs.smart(context)
+        CleanerPrefs.setSmart(context, false)
+        fun alert(expectedAction: Int? = null) = (1..60).firstNotNullOfOrNull {
             Thread.sleep(50)
-            manager.activeNotifications.firstOrNull { it.notification.channelId == "sukut_audio_alerts" }?.notification
-        } ?: error("Missing alert")
+            manager.activeNotifications.map { it.notification }.firstOrNull {
+                it.channelId == "sukut_audio_alerts" && (expectedAction == null ||
+                    it.actions?.singleOrNull()?.title?.toString() == ui.getString(expectedAction))
+            }
+        } ?: error("Missing alert for action ${expectedAction?.let(ui::getString)}")
         try {
+            PlaybackAlerts.recovered(context)
             CleanerPrefs.setCpuLevel(context, 0)
             for (profile in 0..2) {
                 CleanerPrefs.setBuffering(context, profile)
                 PlaybackAlerts.gaps(context)
-                assertTrue(alert().actions.single().title == ui.getString(EnginePerformance.bufferAction(profile)))
+                val increase = alert(EnginePerformance.bufferAction(profile)).actions.single()
+                if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(increase.actionIntent.isBroadcast)
             }
             CleanerPrefs.setBuffering(context, 3)
             PlaybackAlerts.gaps(context)
-            val action = alert().actions.single()
-            assertTrue(action.title == ui.getString(R.string.use_low_cpu))
+            val action = alert(R.string.use_low_cpu).actions.single()
+            assertTrue(action.actionIntent.isActivity)
             if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(action.actionIntent.isImmutable)
-            action.actionIntent.send()
-            Thread.sleep(500)
-            assertTrue(!CleanerPrefs.lowCpuMode(context) && !CleanerService.isAlive)
-            assertTrue(manager.activeNotifications.none { it.notification.channelId == "sukut_audio_alerts" })
+            // PendingIntent delivery needs a foreground app on newer Android versions.
+            val ins = InstrumentationRegistry.getInstrumentation()
+            val page = ins.startActivitySync(android.content.Intent(context, SetupActivity::class.java)
+                .putExtra("page", 2).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            try {
+                action.actionIntent.send()
+                assertTrue((1..60).any {
+                    Thread.sleep(50)
+                    manager.activeNotifications.none { it.notification.channelId == "sukut_audio_alerts" }
+                })
+                assertTrue(!CleanerPrefs.lowCpuMode(context) && !CleanerService.isAlive)
+            } finally { ins.runOnMainSync { page.finish() } }
             CleanerPrefs.setCpuLevel(context, 1)
             PlaybackAlerts.gaps(context)
             assertTrue(alert().actions.isNullOrEmpty())
@@ -193,6 +230,7 @@ class LowCpuPlaybackTest {
             PlaybackAlerts.recovered(context)
             CleanerPrefs.setCpuLevel(context, original)
             CleanerPrefs.setEnginePerformance(context, effects, buffer, custom)
+            CleanerPrefs.setSmart(context, smart)
         }
     }
 

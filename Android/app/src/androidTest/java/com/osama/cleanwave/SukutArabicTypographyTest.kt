@@ -86,12 +86,12 @@ class SukutArabicTypographyTest {
                 lateinit var currentGuide: Activity
                 ins.runOnMainSync {
                     currentGuide = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).first { it is SetupActivity }
-                    assertTrue(views(currentGuide.window.decorView).any { it.tag == "worker_method_0" })
+                    assertTrue(views(currentGuide.window.decorView).any { it.tag == "guide_choose_computer" })
                 }
                 ins.waitForIdleSync(); SystemClock.sleep(600)
                 ins.runOnMainSync {
                     checkText(currentGuide.window.decorView)
-                    assertTrue(views(currentGuide.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == currentGuide.getString(R.string.guide_restart_note) })
+                    assertTrue(views(currentGuide.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == currentGuide.getString(R.string.guide_choose_title) })
                 }
                 shot("setup-worker-$suffix")
                 ins.runOnMainSync { currentGuide.finish() }

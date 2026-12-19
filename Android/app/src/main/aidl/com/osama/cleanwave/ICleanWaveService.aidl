@@ -19,5 +19,6 @@ interface ICleanWaveService {
     String[] getHealthSnapshot() = 14;
     void setLowCpuMode(boolean enabled) = 15;
     void setCpuLevel(int level) = 16;
+    void setSmartMode(boolean enabled) = 17;
     void destroy() = 16777114;
 }

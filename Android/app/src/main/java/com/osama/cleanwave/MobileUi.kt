@@ -89,6 +89,9 @@ internal class MobileUi(val activity: Activity) {
         setBackgroundColor(dividerColor)
         layoutParams = LinearLayout.LayoutParams(-1, maxOf(1, dp(1) / 2)).apply { marginStart = dp(inset) }
     }
+    // Space between adjacent actions, independent of dialog content padding.
+    val actionGapDp = 14
+    val actionGapPx get() = dp(actionGapDp)
     fun space(height: Int) = View(activity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
 
     fun card(padding: Int = 20) = LinearLayout(activity).apply {
@@ -223,19 +226,28 @@ internal class MobileUi(val activity: Activity) {
     fun scroll(root: View): BounceScrollView = BounceScrollView(activity).apply {
         isFillViewport = true; setBackgroundColor(this@MobileUi.background)
         isVerticalScrollBarEnabled = false
+        // Content stops at the status bar instead of sliding under the clock. Before Android 15
+        // it also stops at the navigation bar, as it did when that bar had its own colour.
+        setOnApplyWindowInsetsListener { view, insets ->
+            val bars = systemBars(insets)
+            val edges = if (Build.VERSION.SDK_INT >= 35) intArrayOf(0, bars[1], 0, 0) else bars
+            view.setPadding(edges[0], edges[1], edges[2], edges[3])
+            insets.inset(edges[0], edges[1], edges[2], edges[3])
+        }
         addView(FrameLayout(activity).apply {
             addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         })
     }
 
     /** A light bottom sheet: one framework Dialog, rounded top, bounded height. */
-    fun sheet(content: View, fixedFooter: View? = null): Dialog {
+    fun sheet(content: View, fixedFooter: View? = null,
+              sheetColor: Int = if (dark) palette.card else palette.background): Dialog {
         val dialog = Dialog(activity, R.style.Sukut_Sheet)
         val maxHeight = activity.resources.displayMetrics.heightPixels * 9 / 10
         val panel = SheetColumn(activity, maxHeight, dp(13)).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(if (dark) palette.card else palette.background)
+                setColor(sheetColor)
                 val r = dp(30).toFloat()
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
             }
@@ -268,7 +280,6 @@ internal class MobileUi(val activity: Activity) {
             setGravity(Gravity.BOTTOM)
             setLayout(minOf(activity.resources.displayMetrics.widthPixels, dp(600)), ViewGroup.LayoutParams.WRAP_CONTENT)
             setWindowAnimations(if (motion) R.style.Sukut_SheetMotion else 0)
-            navigationBarColor = if (dark) palette.card else palette.background
         }
         dialog.show()
         dialog.window?.setLayout(minOf(activity.resources.displayMetrics.widthPixels, dp(600)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -300,15 +311,18 @@ internal class MobileUi(val activity: Activity) {
         view.performHapticFeedback(feedback)
     }
 
+    /** The bars are transparent in the theme; each page paints its own background behind them. */
     fun styleBars() {
-        activity.window.statusBarColor = background; activity.window.navigationBarColor = background
         if (Build.VERSION.SDK_INT >= 30) activity.window.decorView.post {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             activity.window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
-        } else {
+        }
+        // Android 15 and later always lay out edge to edge. Earlier versions are asked to here.
+        if (Build.VERSION.SDK_INT < 35) {
             @Suppress("DEPRECATION")
-            activity.window.decorView.systemUiVisibility = if (dark) 0
-                else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            activity.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
     }
 

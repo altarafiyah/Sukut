@@ -21,8 +21,11 @@ class SetupActivity : Activity() {
     private val progressBars=mutableListOf<LinearLayout>()
     private var progressSignature=""
     private var page = 0
+    private var background = true
+    private var backgroundDone = false
+    private val ready get() = if (background) 4 else 3
+    private val last get() = ready + 1
     private var appearance = ""
-    private var connectionStatus: TextView? = null
     private var nextButton: TextView? = null
     private var guide: WorkerGuide.Controller? = null
     private var guideState = Bundle()
@@ -36,7 +39,9 @@ class SetupActivity : Activity() {
         super.onCreate(state)
         AppNavigation.registerActivationHost(this)
         AppNavigation.configurePage(this)
-        page = (state?.getInt("page") ?: intent.getIntExtra("page", 0)).coerceIn(0, 3)
+        background = state?.getBoolean("background", true)
+            ?: BackgroundAccess.needed(BackgroundAccess.family(), BackgroundAccess.unrestricted(this))
+        page = (state?.getInt("page") ?: intent.getIntExtra("page", 0)).coerceIn(0, last)
         guideState = state?.getBundle("activation_guide") ?: Bundle()
         appearance = UiPrefs.signature(this)
         ui = MobileUi(this); ui.styleBars()
@@ -45,7 +50,9 @@ class SetupActivity : Activity() {
             orientation=LinearLayout.VERTICAL; setBackgroundColor(ui.background)
             setOnApplyWindowInsetsListener { view,insets ->
                 val bars=MobileUi.systemBars(insets)
-                view.setPadding(bars[0],bars[1],bars[2],bars[3]+ui.dp(8)); insets
+                // The extra gap belongs to Android 15 and later; older versions keep their own spacing.
+                view.setPadding(bars[0],bars[1],bars[2],bars[3]+if(android.os.Build.VERSION.SDK_INT>=35)ui.dp(8) else 0)
+                insets.inset(bars[0],bars[1],bars[2],bars[3])
             }
         }
         setupHeading=AdaptiveColumn(this,ui.dp(680)).apply {
@@ -56,7 +63,7 @@ class SetupActivity : Activity() {
             }; addView(stepCounter)
             addView(LinearLayout(this@SetupActivity).apply {
                 importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                repeat(4) { index ->
+                repeat(last + 1) { index ->
                     val bar=LinearLayout(this@SetupActivity).apply {tag="setup_progress_$index"}
                     progressBars.add(bar)
                     addView(bar,LinearLayout.LayoutParams(0,ui.dp(4),1f).apply { if(index>0)marginStart=ui.dp(6) })
@@ -79,13 +86,14 @@ class SetupActivity : Activity() {
     override fun onBackPressed() = back()
     override fun onSaveInstanceState(state: Bundle) {
         guide?.save(guideState); state.putBundle("activation_guide", guideState)
-        state.putInt("page", page); activation.save(state); super.onSaveInstanceState(state)
+        state.putInt("page", page); state.putBoolean("background", background); activation.save(state); super.onSaveInstanceState(state)
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); refreshConnection() }
     override fun onResume() {
         super.onResume()
         if (appearance != UiPrefs.signature(this)) { recreate(); return }
         activation.resume()
+        if (background && page == 3 && backgroundDone != BackgroundAccess.unrestricted(this)) render()
         refreshConnection()
     }
     override fun onPause() { activation.pause(); super.onPause() }
@@ -105,28 +113,43 @@ class SetupActivity : Activity() {
 
     private fun render(direction: Int = 0) {
         guide?.save(guideState); guide = null
-        connectionStatus = null; nextButton = null; notificationAction = null
+        nextButton = null; notificationAction = null
         setupHeading.visibility=View.VISIBLE
-        stepCounter.text=getString(R.string.setup_step,page+1,4)
+        stepCounter.text=getString(R.string.setup_step,page+1,last+1)
         progressSignature=""
         val root = AdaptiveColumn(this, ui.dp(680)).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(16))
         }
 
-        val title = intArrayOf(R.string.setup_welcome, R.string.setup_worker_title, R.string.setup_sound_title, R.string.setup_ready_title)[page]
-        val body = intArrayOf(R.string.setup_welcome_body, R.string.setup_worker_body, R.string.setup_sound_body, R.string.setup_ready_body)[page]
         if (page == 0) {
             root.addView(ui.brandIcon(72), LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)).apply { bottomMargin = ui.dp(20) })
         }
-        root.addView(ui.text(getString(title), 30f, true).apply {
-            isAccessibilityHeading = true; includeFontPadding = true
-            visibility = if(page==1) View.GONE else View.VISIBLE
-        }, LinearLayout.LayoutParams(-1, -2))
-        root.addView(ui.text(TextAccents.color(this, getString(body)), 16f, color = ui.secondary).apply {
-            setPadding(0, ui.dp(8), 0, ui.dp(24)); setLineSpacing(ui.dp(3).toFloat(), 1f)
-            visibility = if(page==1) View.GONE else View.VISIBLE
-        })
+        // The activation guide supplies its own headings. Performance explains each setting inline.
+        if (page != 1) {
+            val title = when (page) {
+                0 -> R.string.setup_welcome
+                2 -> R.string.engine_performance
+                ready -> R.string.setup_ready_title
+                last -> R.string.setup_toggles_title
+                else -> R.string.background_title
+            }
+            root.addView(ui.text(title, 30f, true).apply {
+                isAccessibilityHeading = true; includeFontPadding = true
+            }, LinearLayout.LayoutParams(-1, -2))
+            if (page == 2) root.addView(ui.space(20))
+            else {
+                val body = when (page) {
+                    0 -> R.string.setup_welcome_body
+                    ready -> R.string.setup_ready_body
+                    last -> R.string.setup_toggles_body
+                    else -> R.string.background_body
+                }
+                root.addView(ui.text(TextAccents.color(this, getString(body)), 16f, color = ui.secondary).apply {
+                    setPadding(0, ui.dp(8), 0, ui.dp(24)); setLineSpacing(ui.dp(3).toFloat(), 1f)
+                })
+            }
+        }
         when (page) {
             0 -> root.addView(ui.card(16).apply {
                 addView(ui.text(R.string.setup_language, 15f, true))
@@ -139,17 +162,16 @@ class SetupActivity : Activity() {
             })
             1 -> root.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                connectionStatus = ui.text("", 15f, true, ui.warning).also { addView(it) }
                 notificationAction = activation.notificationButton(ui).also { addView(it) }
                 addView(ui.space(12))
                 guide = WorkerGuide.Controller(this@SetupActivity, guideState, showProgress=false,
                     pair = { activation.begin(LocalActivationService.PAIR, true) },
-                    connect = { activation.begin(LocalActivationService.ACTIVATE, port = it) },
                     cancelPair = { activation.cancel() }, changed = { refreshConnection() })
                 addView(guide!!.view)
             })
             2 -> root.addView(EnginePerformance.choices(this))
-            3 -> {
+            last -> root.addView(SetupToggles.page(this, ui))
+            ready -> {
                 // Sukut rests by itself when nothing plays; say it once here instead of showing a Standby state.
                 root.addView(ui.card(14).apply {
                     tag = "setup_rest_note"
@@ -160,7 +182,6 @@ class SetupActivity : Activity() {
                     })
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
                 root.addView(AudioHelp.modeCards(this))
-                root.addView(ui.text(R.string.setup_model_note, 13f, color = ui.secondary).apply { setPaddingRelative(ui.dp(8), ui.dp(12), ui.dp(8), 0) })
                 root.addView(ui.text("ادعوا لخالي بالرَّحمة، ولزوجته بالشِّفاء،\nولجميع المسلمين.", 17f, color = ui.palette.highlight).apply {
                     textDirection = View.TEXT_DIRECTION_RTL
                     textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -169,15 +190,21 @@ class SetupActivity : Activity() {
                     setPaddingRelative(ui.dp(8), ui.dp(28), ui.dp(8), ui.dp(10))
                 }, LinearLayout.LayoutParams(-1, -2))
             }
+            else -> {
+                backgroundDone = BackgroundAccess.unrestricted(this)
+                root.addView(BackgroundAccess.page(this, ui, done = backgroundDone))
+            }
         }
         val navigation = AdaptiveColumn(this, ui.dp(680)).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(10))
             if (page > 0) addView(ui.button(R.string.back, 0, MobileUi.Tone.PLAIN) { back() },
-                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(10) })
-            nextButton = ui.button(if (page == 3) R.string.finish_setup else R.string.next, 0, MobileUi.Tone.FILLED) {
-                if (page == 3) {
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
+            nextButton = ui.button(if (page == last) R.string.finish_setup else R.string.next, 0, MobileUi.Tone.FILLED) {
+                if (page == last) {
                     UiPrefs.finishSetup(this@SetupActivity)
+                    // This page has just offered the toggles, so Home does not ask about them again.
+                    getSharedPreferences("cleanwave_state", MODE_PRIVATE).edit().putBoolean("quick_tile_prompted_v1", true).apply()
                     AppNavigation.finishActivation(this@SetupActivity)
                 } else {
                     if (page == 1) {
@@ -191,6 +218,8 @@ class SetupActivity : Activity() {
         }
         navigationHost.removeAllViews()
         navigationHost.addView(navigation,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_HORIZONTAL))
+        // Arabic paragraphs need their side inset back after the paddings set above.
+        SukutTypography.apply(root)
         StartupMotion.slidePage(pages,ui.scroll(root),direction)
         refreshConnection()
     }
@@ -210,20 +239,14 @@ class SetupActivity : Activity() {
                 background=ui.rounded(if(isSelected)ui.accent else ui.dividerColor,2)
             },LinearLayout.LayoutParams(0,ui.dp(4),1f).apply {if(part>0)marginStart=ui.dp(3)})}
         }
-        stepCounter.text=if(page==1 && guide!=null)getString(R.string.setup_activation_progress,2,4,selected+1,count) else getString(R.string.setup_step,page+1,4)
+        stepCounter.text=if(page==1 && guide!=null)getString(R.string.setup_activation_progress,2,last+1,selected+1,count) else getString(R.string.setup_step,page+1,last+1)
     }
     private fun refreshConnection() {
         updateProgress()
         if (page != 1) return
         guide?.refresh()
         updateProgress()
-        val ready = WorkerConnection.ready
-        connectionStatus?.visibility = View.GONE
-        val message=if(activation.notificationsBlocked) R.string.local_notifications_needed else if(ready) R.string.worker_ready_short
-            else LocalActivationState.message.takeIf { it!=0 } ?: R.string.setup_worker_required
-        connectionStatus?.text = getString(message)
         notificationAction?.visibility = if(activation.notificationsBlocked) View.VISIBLE else View.GONE
-        connectionStatus?.setTextColor(if (ready) ui.readyColor else ui.warning)
         val canNext = guide?.canNext == true
         nextButton?.setText(guide?.nextLabel ?: R.string.next)
         nextButton?.isEnabled = canNext; nextButton?.alpha = if (canNext) 1f else .45f

@@ -30,8 +30,11 @@ class CleanerTileService : TileService() {
     private val dead = WorkerConnection.OnChanged { queueRefresh() }
     private val tileIcon by lazy { Icon.createWithResource(this, R.drawable.ic_sukut_tile) }
 
+    override fun onTileAdded() { super.onTileAdded(); QuickSettingsTiles.mark(this, javaClass, true) }
+    override fun onTileRemoved() { QuickSettingsTiles.mark(this, javaClass, false); super.onTileRemoved() }
     override fun onStartListening() {
         super.onStartListening()
+        QuickSettingsTiles.mark(this, javaClass, true)
         lastTileState = "" // SystemUI may have recreated its tile while we weren't listening.
         if (!listening) {
             listening = true

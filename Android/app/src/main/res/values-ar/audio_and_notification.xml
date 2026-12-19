@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_notification">إخفاء إشعار سُكوت</string>
+    <string name="hide_notification_detail">يفتح خيار الإشعار في إعدادات أندرويد. يستمر سُكوت في العمل، وتظل رسائل التفعيل ظاهرة.</string>
+    <string name="hide_notification_later">سيفتح لك سُكوت خيار أندرويد بعد تشغيله لأول مرة.</string>
+    <string name="hide_notification_ask">يوجد هذا الخيار في إعدادات أندرويد. أوقف الإشعارات في الصفحة التالية ثم عُد إلى سُكوت. يستمر سُكوت في العمل، وتظل رسائل التفعيل ظاهرة.</string>
+    <string name="hide_notification_open">فتح الإعدادات</string>
+    <string name="hide_notification_not_now">ليس الآن</string>
+    <string name="amplification_level">المستوى</string>
+    <string name="amplification_always">دائمًا</string>
+    <string name="amplification_always_detail">يضخّم كل صوت يشغّله سُكوت.</string>
+    <string name="amplification_no_effects">بدون مؤثرات الهاتف فقط</string>
+    <string name="amplification_no_effects_detail">يضخّم الصوت فقط عند إيقاف Dolby ومؤثرات الهاتف.</string>
+    <string name="amplification_waiting">التضخيم متوقف مؤقتًا لأن Dolby ومؤثرات الهاتف مفعّلة.</string>
+</resources>

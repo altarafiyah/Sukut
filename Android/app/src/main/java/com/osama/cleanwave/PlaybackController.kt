@@ -37,6 +37,7 @@ internal object PlaybackController {
         }
     }
     fun disable(context: Context) {
+        PowerActivationRequest.cancel()
         CleanerPrefs.clearResumeAfterWorker(context)
         val hasWorker = CleanerService.isAlive || CleanerPrefs.startPending(context)
         CleanerPrefs.beginStop(context)

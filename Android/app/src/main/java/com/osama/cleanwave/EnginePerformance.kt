@@ -41,12 +41,17 @@ internal object EnginePerformance {
         return true
     }
 
-    fun bufferLabel(context: Context) = context.getString(listOf(R.string.buffer_lowest, R.string.buffer_balanced, R.string.buffer_high, R.string.buffer_maximum)[CleanerPrefs.buffering(context)])
+    fun bufferLabel(context: Context, level: Int = CleanerPrefs.buffering(context)) = context.getString(listOf(R.string.buffer_lowest, R.string.buffer_balanced, R.string.buffer_high, R.string.buffer_maximum)[level.coerceIn(0,3)])
     val cpuLabels = listOf(R.string.off, R.string.cpu_light, R.string.cpu_moderate, R.string.cpu_maximum)
     fun bufferAction(profile: Int) = when (profile) {
         0 -> R.string.use_balanced
         1 -> R.string.use_high
         else -> R.string.use_maximum
+    }
+
+    private fun performanceCard(ui: MobileUi, name: String) = ui.card(16).apply {
+        tag = name
+        if (ui.dark) background = ui.surface().apply { setStroke(ui.dp(1), ui.dividerColor) }
     }
 
     fun choices(activity: Activity, onChanged: () -> Unit = {}): View {
@@ -57,6 +62,71 @@ internal object EnginePerformance {
             isFillViewport = true
             addView(choice, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
+        val smart = SukutSwitch(activity).apply {
+            tag = "smart_switch"
+            contentDescription = activity.getString(R.string.smart_mode)
+            isChecked = CleanerPrefs.smart(activity)
+        }
+        val status = ui.text("", 14f, true, ui.accent).apply {
+            tag = "calibration_status"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val brain = ui.icon(R.drawable.ic_smart_brain,ui.accent,29)
+        val title = RainbowBrandView(activity).smartLabel(18f,ui.rtl)
+        val grey = if (ui.dark) 0xffa4a4a4.toInt() else 0xff666666.toInt()
+        val reserve = ui.text("",13f,true)
+        val saving = ui.text("",13f,true)
+        val readings = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "smart_readings"
+            for (item in listOf(reserve,saving)) {
+                item.compoundDrawablePadding = ui.dp(8)
+                item.gravity = Gravity.CENTER_VERTICAL
+                addView(item, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(6) })
+            }
+        }
+        fun reading(item: android.widget.TextView, icon: Int, color: Int, caption: String) {
+            item.text = caption
+            item.setTextColor(color)
+            val glyph = activity.getDrawable(icon)?.mutate()?.apply {
+                setTint(color)
+                setBounds(0,0,ui.dp(17),ui.dp(17))
+            }
+            item.setCompoundDrawablesRelative(glyph,null,null,null)
+        }
+        fun updateReadings() {
+            val live = CleanerService.liveLevels.takeIf { CleanerService.isAlive &&
+                CleanerPrefs.smart(activity) && CleanerPrefs.status(activity) == "Active" }
+            readings.visibility = if (live == null) View.GONE else View.VISIBLE
+            if (live != null) {
+                reading(reserve, ModeStyle.bufferIcon(live.buffer), ModeStyle.buffer(live.buffer,ui.dark),
+                    activity.getString(R.string.live_buffer,bufferLabel(activity,live.buffer)))
+                reading(saving, R.drawable.ic_fast_output, if (live.cpu == 0) ui.secondary else ui.accent,
+                    activity.getString(R.string.cpu_level, activity.getString(cpuLabels[live.cpu])))
+            }
+        }
+        val details = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ui.text(R.string.smart_summary, 14f, color = ui.secondary))
+            addView(readings)
+            addView(status, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(12) })
+        }
+        panel.addView(performanceCard(ui, "smart_card").apply {
+            addView(LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(brain,
+                    LinearLayout.LayoutParams(ui.dp(29),ui.dp(29)).apply { marginEnd = ui.dp(12) })
+                addView(title,LinearLayout.LayoutParams(0,-2,1f))
+                addView(smart)
+            })
+            addView(details)
+        })
+        val manual = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "manual_performance"
+            visibility = if (smart.isChecked) View.GONE else View.VISIBLE
+        }
+        panel.addView(manual, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(12) })
         val buffering = SegmentedChoice(activity,
             listOf(R.string.buffer_lowest, R.string.buffer_balanced, R.string.buffer_high, R.string.buffer_maximum).map(activity::getString),
             CleanerPrefs.buffering(activity), (0..3).map { ModeStyle.buffer(it, ui.dark) }, keepHorizontal = true) { which ->
@@ -66,7 +136,7 @@ internal object EnginePerformance {
             }
         }.apply { tag = "audio_buffering" }
         val bufferIcon = ui.icon(ModeStyle.bufferIcon(CleanerPrefs.buffering(activity)), ModeStyle.buffer(CleanerPrefs.buffering(activity), ui.dark), 23).apply { tag = "buffering_icon" }
-        panel.addView(ui.card(16).apply {
+        manual.addView(performanceCard(ui, "buffering_card").apply {
             addView(LinearLayout(activity).apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(bufferIcon, LinearLayout.LayoutParams(ui.dp(23), ui.dp(23)).apply { marginEnd = ui.dp(12) })
@@ -76,13 +146,31 @@ internal object EnginePerformance {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
             addView(oneRow(buffering), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         })
-        val levels = SegmentedChoice(activity, cpuLabels.map(activity::getString),
+        var confirmation: Dialog? = null
+        lateinit var levels: SegmentedChoice
+        levels = SegmentedChoice(activity, cpuLabels.map(activity::getString),
             CleanerPrefs.activeCpuLevel(activity), keepHorizontal = true) { which ->
-            if (!applying) { CleanerPrefs.setCpuLevel(activity, which); onChanged() }
+            if (!applying) {
+                if (which > 0 && !CleanerPrefs.lowCpuMode(activity)) {
+                    // SegmentedChoice paints a tap immediately. Keep Off selected until confirmed.
+                    levels.select(0)
+                    confirmation?.dismiss()
+                    confirmation = confirmCpuSavings(activity, which) {
+                        if (panel.isAttachedToWindow && !CleanerPrefs.lowCpuMode(activity)) {
+                            CleanerPrefs.setCpuLevel(activity, which)
+                            levels.select(which)
+                            onChanged()
+                        }
+                    }
+                } else {
+                    CleanerPrefs.setCpuLevel(activity, which)
+                    onChanged()
+                }
+            }
         }.apply {
             tag = "low_cpu_levels"
         }
-        panel.addView(ui.card(16).apply {
+        manual.addView(performanceCard(ui, "cpu_card").apply {
             addView(LinearLayout(activity).apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(ui.icon(R.drawable.ic_fast_output, ui.accent, 23), LinearLayout.LayoutParams(ui.dp(23), ui.dp(23)).apply { marginEnd = ui.dp(12) })
@@ -92,26 +180,106 @@ internal object EnginePerformance {
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6) })
             addView(oneRow(levels), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        var showingSmart: Boolean? = null
+        var slide: android.animation.ValueAnimator? = null
+        fun swap(auto: Boolean) {
+            if (showingSmart == auto) return
+            val animate = showingSmart != null && panel.isLaidOut && ui.motion
+            showingSmart = auto
+            slide?.cancel()
+            val incoming = if (auto) details else manual
+            val outgoing = if (auto) manual else details
+            fun finish() {
+                outgoing.visibility = View.GONE
+                incoming.visibility = View.VISIBLE
+                for (v in listOf(manual, details)) {
+                    v.layoutParams = v.layoutParams.apply { height = -2 }
+                    v.alpha = 1f
+                    v.translationY = 0f
+                }
+            }
+            val host = incoming.parent as View
+            val width = host.width - host.paddingLeft - host.paddingRight
+            if (!animate || width <= 0) { finish(); return }
+            val startHeight = if (incoming.visibility == View.GONE) 0 else incoming.height
+            val endHeight = outgoing.height
+            incoming.visibility = View.VISIBLE
+            incoming.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val full = incoming.measuredHeight.coerceAtLeast(1)
+            val fromAlpha = if (startHeight == 0) 0f else incoming.alpha
+            val outAlpha = outgoing.alpha
+            fun frame(t: Float) {
+                incoming.layoutParams = incoming.layoutParams.apply { height = (startHeight + (full-startHeight)*t).toInt() }
+                outgoing.layoutParams = outgoing.layoutParams.apply { height = (endHeight*(1f-t)).toInt() }
+                incoming.alpha = fromAlpha + (1f-fromAlpha)*t*t
+                outgoing.alpha = outAlpha*(1f-t)*(1f-t)
+                incoming.translationY = -ui.dp(8)*(1f-incoming.alpha)
+                outgoing.translationY = -ui.dp(8)*(1f-outgoing.alpha)
+            }
+            frame(0f)
+            slide = android.animation.ValueAnimator.ofFloat(0f,1f).apply {
+                duration = 310
+                interpolator = android.view.animation.PathInterpolator(.32f,0f,.16f,1f)
+                addUpdateListener {
+                    frame(it.animatedFraction)
+                    if (it.animatedFraction >= 1f) finish()
+                }
+                start()
+            }
+        }
         fun refresh() {
             applying = true
+            val auto = CleanerPrefs.smart(activity)
+            title.rainbowEnabled = auto
+            title.setTextColor(if (auto) ui.accent else grey)
+            brain.imageTintList = if (auto) null else ColorStateList.valueOf(grey)
+            updateReadings()
+            smart.isChecked = auto
+
+            status.setText(when {
+                DeviceCalibration.running -> R.string.smart_measuring
+                DeviceCalibration.failed -> R.string.smart_failed
+                CleanerPrefs.calibrated(activity) -> R.string.smart_ready
+                else -> R.string.smart_auto
+            })
             buffering.select(CleanerPrefs.buffering(activity))
             bufferIcon.setImageResource(ModeStyle.bufferIcon(buffering.selected))
             bufferIcon.imageTintList = android.content.res.ColorStateList.valueOf(ModeStyle.buffer(buffering.selected, ui.dark))
             levels.select(CleanerPrefs.activeCpuLevel(activity))
+            swap(auto)
             applying = false
         }
+        smart.setOnCheckedChangeListener { _, checked ->
+            if (!applying) {
+                CleanerPrefs.setSmart(activity, checked)
+                refresh()
+                if (checked) DeviceCalibration.start(activity)
+                onChanged()
+            }
+        }
+        val tuningChanged: () -> Unit = { updateReadings() }
+        val updateCalibration: () -> Unit = { refresh() }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "buffering" || key == CleanerPrefs.LOW_CPU_MODE || key == CleanerPrefs.CPU_LEVEL) panel.post { if (panel.isAttachedToWindow) refresh() }
+            if (key == CleanerPrefs.SMART || key == "enabled" || key == "status" || key == "buffering" || key == CleanerPrefs.LOW_CPU_MODE || key == CleanerPrefs.CPU_LEVEL) panel.post { if (panel.isAttachedToWindow) refresh() }
         }
         panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
+                CleanerService.levelsChanged = tuningChanged
+                DeviceCalibration.listen(updateCalibration)
                 CleanerPrefs.registerListener(activity,listener)
+                DeviceCalibration.start(activity)
                 refresh()
             }
             override fun onViewDetachedFromWindow(view: View) {
+                if (CleanerService.levelsChanged === tuningChanged) CleanerService.levelsChanged = null
+                DeviceCalibration.remove(updateCalibration)
                 CleanerPrefs.unregisterListener(activity,listener)
+                confirmation?.dismiss()
+                confirmation = null
             }
         })
+        panel.addView(effectsCard(activity, onChanged), LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(12) })
         return panel
     }
     fun show(activity: Activity, onChanged: () -> Unit = {}): Dialog {
@@ -135,16 +303,13 @@ internal object EnginePerformance {
                 }, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
             })
             addView(ui.space(16)); addView(choices(activity, onChanged))
-            addView(effectsCard(activity, onChanged), LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = ui.dp(12)
-            })
         }
         content.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {}
             override fun onViewDetachedFromWindow(view: View) { help?.dismiss(); help = null }
         })
         val done = ui.button(R.string.performance_done, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() }
-        return ui.sheet(content, done).also { dialog = it }
+        return ui.sheet(content, done, sheetColor = ui.background).also { dialog = it }
     }
 
     private fun effectsCard(activity: Activity, onChanged: () -> Unit): View {
@@ -182,7 +347,7 @@ internal object EnginePerformance {
                 }
             }
         }
-        val card = ui.card(16).apply {
+        val card = performanceCard(ui, "effects_card").apply {
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(ui.icon(R.drawable.ic_headphones, ui.accent, 23),
@@ -213,6 +378,51 @@ internal object EnginePerformance {
         return card
     }
 
+    private fun confirmationContent(
+        activity: Activity, ui: MobileUi, icon: Int, title: Int, advice: Int, warningIcon: Int, warning: Int
+    ) = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(8))
+        addView(ui.badge(icon, size = 48).apply {
+            imageTintList = ColorStateList.valueOf(ui.palette.onAccentContainer)
+            background = ui.rounded(ui.palette.accentContainer, 16)
+        })
+        addView(ui.text(TextAccents.color(activity, activity.getString(title)), 24f, true).apply {
+            isAccessibilityHeading = true
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        addView(ui.text(TextAccents.color(activity, activity.getString(advice)), 15f, color = ui.secondary),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
+        addView(ui.notice(ui.palette.warningContainer).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ui.icon(warningIcon, ui.warning, 22),
+                LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)).apply { marginEnd = ui.dp(10) })
+            addView(ui.text(warning, 14f, true, ui.warning), LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(14) })
+    }
+
+    fun confirmCpuSavings(activity: Activity, level: Int, onConfirm: () -> Unit): Dialog {
+        val ui = MobileUi(activity)
+        var dialog: Dialog? = null
+        val content = confirmationContent(activity, ui, R.drawable.ic_fast_output,
+            R.string.cpu_confirm_title, R.string.cpu_confirm_advice,
+            R.drawable.ic_music_filter, R.string.cpu_confirm_warning).apply {
+            tag = "cpu_confirmation"
+        }
+        val actions = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ui.button(R.string.cpu_keep_off, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
+            addView(ui.button(R.string.cpu_use_level, 0, MobileUi.Tone.PLAIN) {
+                dialog?.dismiss()
+                onConfirm()
+            }.apply {
+                text = activity.getString(R.string.cpu_use_level, activity.getString(cpuLabels[level]))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        return ui.sheet(content, actions).also { dialog = it }
+    }
+
     private fun confirmPhoneEffects(activity: Activity, onConfirm: (Boolean) -> Unit): Dialog {
         val ui = MobileUi(activity)
         var dialog: Dialog? = null
@@ -221,27 +431,10 @@ internal object EnginePerformance {
             tag = "skip_phone_effects_confirmation"
             contentDescription = skipLabel
         }
-        val content = LinearLayout(activity).apply {
+        val content = confirmationContent(activity, ui, R.drawable.ic_headphones,
+            R.string.enable_phone_effects_title, R.string.enable_phone_effects_message,
+            R.drawable.ic_delay, R.string.enable_phone_effects_delay).apply {
             tag = "phone_effects_confirmation"
-            orientation = LinearLayout.VERTICAL
-            setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(8))
-            addView(ui.badge(R.drawable.ic_headphones, size = 48).apply {
-                imageTintList = ColorStateList.valueOf(ui.palette.onAccentContainer)
-                background = ui.rounded(ui.palette.accentContainer, 16)
-            })
-            addView(ui.text(TextAccents.color(activity, activity.getString(R.string.enable_phone_effects_title)), 24f, true).apply {
-                isAccessibilityHeading = true
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
-            addView(ui.text(TextAccents.color(activity, activity.getString(R.string.enable_phone_effects_message)), 15f, color = ui.secondary),
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
-            addView(ui.notice(ui.palette.warningContainer).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(ui.icon(R.drawable.ic_delay, ui.warning, 22),
-                    LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)).apply { marginEnd = ui.dp(10) })
-                addView(ui.text(R.string.enable_phone_effects_delay, 14f, true, ui.warning),
-                    LinearLayout.LayoutParams(0, -2, 1f))
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(14) })
             addView(ui.notice(ui.palette.cardAlt).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -255,7 +448,7 @@ internal object EnginePerformance {
         val actions = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(ui.button(R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() },
-                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(8) })
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
             addView(ui.button(R.string.enable_phone_effects, 0, MobileUi.Tone.FILLED) {
                 dialog?.dismiss()
                 onConfirm(skip.isChecked)

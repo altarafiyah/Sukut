@@ -14,6 +14,7 @@ internal object PlaybackAlerts {
     private const val GAPS = 1080
     private const val FAILURE = 1081
     const val BUFFER_AT_ALERT = "buffer_at_alert"
+    const val REVIEW_CPU_SAVINGS = "review_cpu_savings"
 
     fun clearAdvice(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(GAPS)
     fun recovered(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(FAILURE)
@@ -22,6 +23,7 @@ internal object PlaybackAlerts {
         val buffer = CleanerPrefs.buffering(context)
         val cpuOff = !CleanerPrefs.lowCpuMode(context)
         when {
+            CleanerPrefs.smart(context) -> post(context, GAPS, R.string.audio_gaps, R.string.smart_gaps)
             buffer < 3 -> post(context, GAPS, R.string.audio_gaps, R.string.buffer_delay_warning,
                 EnginePerformance.bufferAction(buffer), buffer)
             cpuOff -> post(context, GAPS, R.string.audio_gaps, R.string.low_cpu_detail, R.string.use_low_cpu, buffer)
@@ -46,9 +48,15 @@ internal object PlaybackAlerts {
             .setSmallIcon(R.drawable.ic_sukut_tile).setContentTitle(ui.getString(title))
             .setContentText(ui.getString(body)).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
         if (action != 0) {
-            val change = PendingIntent.getBroadcast(context, GAPS + buffer, Intent(context, LowCpuReceiver::class.java)
-                .putExtra(BUFFER_AT_ALERT, buffer),
-                PendingIntent.FLAG_IMMUTABLE)
+            // The last step affects filtering quality and must be confirmed in the foreground.
+            val change = if (buffer == 3) {
+                PendingIntent.getActivity(context, GAPS + buffer, Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(REVIEW_CPU_SAVINGS, true), PendingIntent.FLAG_IMMUTABLE)
+            } else {
+                PendingIntent.getBroadcast(context, GAPS + buffer, Intent(context, LowCpuReceiver::class.java)
+                    .putExtra(BUFFER_AT_ALERT, buffer), PendingIntent.FLAG_IMMUTABLE)
+            }
             alert.addAction(Notification.Action.Builder(null, ui.getString(action), change).build())
         }
         if (id == GAPS) alert.setTimeoutAfter(60_000L)
@@ -63,10 +71,9 @@ internal object PlaybackAlerts {
 class LowCpuReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         PlaybackAlerts.clearAdvice(context)
-        if (!CleanerService.isAlive || !CleanerPrefs.isEnabled(context)) return
+        if (CleanerPrefs.smart(context) || !CleanerService.isAlive || !CleanerPrefs.isEnabled(context)) return
         val buffer = CleanerPrefs.buffering(context)
         if (intent.getIntExtra(PlaybackAlerts.BUFFER_AT_ALERT, -1) != buffer) return
         if (buffer < 3) EnginePerformance.increaseBuffering(context)
-        else if (!CleanerPrefs.lowCpuMode(context)) CleanerPrefs.setCpuLevel(context, 1)
     }
 }

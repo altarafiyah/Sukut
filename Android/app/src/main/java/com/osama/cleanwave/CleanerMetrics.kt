@@ -85,7 +85,13 @@ internal class CleanerMetrics(
 
         missed = if (overloaded) missed + 1 else 0
         debtMs = (debtMs + ns / 1e6 - windowMs).coerceAtLeast(0.0)
-        if ((missed >= 2 && debtMs > overloadCreditMs) || (fallbackOnBacklog && backlog >= 2)) {
+        // Video start and background transitions can delay two or three consecutive
+        // model calls even while the output track advances. On buffered streaming
+        // routes, give the model two more calls to catch up before fading to silence.
+        // Keep the original cutoff for unbuffered paths and emergency queue handling.
+        val credit = overloadCreditMs
+        val requiredMisses = if (!fallbackOnBacklog && credit >= 3 * budgetMs) 4 else 2
+        if ((missed >= requiredMisses && debtMs > credit) || (fallbackOnBacklog && backlog >= 2)) {
             enterFallback()
             return true
         }

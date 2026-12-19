@@ -1,5 +1,5 @@
 <resources>
-<string name="recovery_ready_detail">No activation steps needed. Return to Sukut to choose a mode.</string>
+<string name="recovery_ready_detail">Choose a mode on Home to start.</string>
 <string name="recovery_return">Return to Sukut</string>
 <string name="recovery_pc_route">On your computer: Sukut → Phone → Activate Sukut</string>
 <string name="recovery_enable_debugging">Enable debugging</string>
@@ -8,10 +8,24 @@
     <string name="error_worker">The audio worker stopped. Tap Activate Sukut to start it again.</string>
     <string name="error_background">Android didn’t let Sukut start in the background. Open Sukut and press Start.</string>
     <string name="error_permission">Android refused Sukut access to the sound. Activate Sukut again, then press Start.</string>
-    <string name="error_route">Sukut couldn’t connect to your phone’s sound. Press Start to try again.</string>
+    <string name="error_route">Sukut couldn’t connect to your phone’s audio.</string>
+    <string name="error_capture_android11">Activation succeeded. Use Android 11 audio mode to start filtering.</string>
+    <string name="compat_start">Set up audio</string>
+    <string name="compat_title">Android 11 audio</string>
+    <string name="compat_description">Media will be muted while filtered speech plays at reduced call volume. Pause to hear the original. Resume within 10 minutes without another prompt.</string>
+    <string name="compat_permission">Android asks for recording and casting access. Sukut uses only playback audio on this phone. No microphone, screen images or saved recordings. Some apps block capture.</string>
+    <string name="compat_continue">Continue</string>
+    <string name="compat_active">Filtering media</string>
+    <string name="compat_unavailable">Audio output unavailable. End any call, check your headphones and try again.</string>
+    <string name="compat_pause">Pause filtering</string>
+    <string name="compat_resume">Resume filtering</string>
+    <string name="compat_paused">Filtering paused</string>
+    <string name="compat_paused_detail">Original audio restored. Sharing stays active for up to 10 minutes. Tap power to end it.</string>
+    <string name="compat_headphones">Wired headphones or USB</string>
+    <string name="compat_bluetooth">Bluetooth audio</string>
+    <string name="compat_speaker">Phone speaker</string>
     <string name="error_generic">The sound stopped unexpectedly. Press Start to try again.</string>
     <string name="setup_rest_note">When nothing is playing, Sukut rests to save battery. You can leave it on in the background.</string>
     <string name="phone_wifi_title">Stay on Wi-Fi</string>
-    <string name="phone_wifi_note">Activation on the phone needs Wi-Fi. A phone hotspot works, even without internet. If Wi-Fi disconnects, Sukut can stop; when Wi-Fi is back, Sukut turns Wireless debugging on again by itself if it can, or turn it on and tap Activate.</string>
     <string name="mode_tile_label">Sukut mode</string>
 </resources>

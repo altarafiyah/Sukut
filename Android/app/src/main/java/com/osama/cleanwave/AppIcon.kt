@@ -2,6 +2,7 @@ package com.osama.cleanwave
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -15,19 +16,21 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 
 /**
- * The launcher icon the user chose: one of five marks on a rounded square of one of
+ * The launcher icon the user chose: one of six marks on a rounded square of one of
  * four calm colours. Mirrors tools/export-branding.py (same ids, same order). Android can't
  * draw a launcher icon at runtime, so each pair is a manifest activity-alias with its
  * own adaptive icon; choosing one enables that alias and disables the rest.
  */
 internal object AppIcon {
-    val MARKS = listOf("soft", "wave", "wordmark", "gold", "blue")
+    val MARKS = listOf("blue", "pulse", "soft", "wave", "wordmark", "gold")
     // The colours offered: a short set of dark backgrounds.
     val COLORS = listOf("black" to 0xFF000000.toInt(), "graphite" to 0xFF2B2E33.toInt(), "navy" to 0xFF0E2238.toInt(),
-        "forest" to 0xFF0F3B2E.toInt())
+        "forest" to 0xFF0F3B2E.toInt(),
+        "teal" to 0xFF063C48.toInt(), "plum" to 0xFF2E1A47.toInt(),
+        "burgundy" to 0xFF4A1420.toInt(), "raspberry" to 0xFF431D3B.toInt())
     // Earlier colours: still launcher entries, so a phone that chose one keeps an icon
     // until repair() moves it to black.
-    private val LEGACY = listOf("burgundy", "plum", "teal", "orange", "raspberry")
+    private val LEGACY = listOf("orange")
     const val DEFAULT_MARK = "blue"
     const val DEFAULT_COLOR = "black"
     private const val PREFS = "sukut_app_icon"
@@ -37,29 +40,64 @@ internal object AppIcon {
     fun colorValue(key: String) = COLORS.firstOrNull { it.first == key }?.second ?: COLORS[0].second
 
     fun markResource(key: String) = when (key) {
-        "soft" -> R.drawable.icon_mark_soft
-        "wave" -> R.drawable.icon_mark_wave
-        "wordmark" -> R.drawable.icon_mark_wordmark
-        "gold" -> R.drawable.icon_mark_gold
+        "soft" -> R.drawable.home_soft
+        "wave" -> R.drawable.home_wave
+        "wordmark" -> R.drawable.home_orbit
+        "gold" -> R.drawable.home_gold
+        "pulse" -> R.drawable.home_seen
         else -> R.drawable.icon_mark_blue
     }
 
     /** A colour that is no longer offered moves to black (applied when the user next leaves Sukut). */
     fun repair(context: Context) {
-        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("color", null) ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Test builds of 0.6.0 used "pulse" for the white wave, which is "blue" again as in 0.5.14.
+        if (!prefs.getBoolean("wave_is_default", false)) {
+            prefs.edit().putBoolean("wave_is_default", true).apply()
+            if (prefs.getString("mark", null) == "pulse") choose(context, "blue", color(context))
+        }
+        matchLauncher(context, prefs)
+        val stored = prefs.getString("color", null) ?: return
         if (COLORS.none { it.first == stored }) choose(context, mark(context), DEFAULT_COLOR)
     }
+
+    /**
+     * Android keeps the launcher entry apart from this saved choice. A backup restored on a new
+     * install brings back the choice but not the entry, and Sukut then shows another logo inside.
+     * The icon on the home screen is the one people know, so the saved choice follows it.
+     */
+    private fun matchLauncher(context: Context, prefs: SharedPreferences) {
+        if (prefs.getBoolean("pending", false)) return
+        val mark = prefs.getString("mark", null) ?: DEFAULT_MARK
+        val color = prefs.getString("color", null) ?: DEFAULT_COLOR
+        if (shown(context, mark, color)) return
+        for (m in MARKS) for (c in COLORS.map { it.first } + LEGACY) if (shown(context, m, c)) {
+            prefs.edit().putString("mark", m).putString("color", c).apply(); return
+        }
+    }
+    private fun shown(context: Context, mark: String, color: String) = runCatching {
+        when (context.packageManager.getComponentEnabledSetting(alias(context, mark, color))) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> mark == DEFAULT_MARK && color == DEFAULT_COLOR
+            else -> false
+        }
+    }.getOrDefault(false)
     fun markName(key: String) = when (key) {
         "soft" -> R.string.icon_mark_soft
         "wave" -> R.string.icon_mark_wave
         "wordmark" -> R.string.icon_mark_wordmark
         "gold" -> R.string.icon_mark_gold
+        "pulse" -> R.string.icon_resonance
         else -> R.string.icon_mark_blue
     }
     fun colorName(key: String) = when (key) {
         "graphite" -> R.string.icon_color_graphite
         "navy" -> R.string.icon_color_navy
         "forest" -> R.string.icon_color_forest
+        "teal" -> R.string.icon_color_lagoon
+        "plum" -> R.string.icon_color_plum
+        "burgundy" -> R.string.icon_color_burgundy
+        "raspberry" -> R.string.icon_color_berry
         else -> R.string.icon_color_black
     }
 
@@ -98,7 +136,7 @@ internal object AppIcon {
 
     /** The chosen icon as an in-app drawable: the same rounded square as the launcher's. */
     fun tile(context: Context, mark: String = mark(context), color: String = color(context)): Drawable =
-        TileDrawable(BitmapFactory.decodeResource(context.resources, markResource(mark)), colorValue(color))
+        TileDrawable(if (mark!="blue") Bitmap.createBitmap(432,432,Bitmap.Config.ARGB_8888).also { b -> context.getDrawable(markResource(mark))!!.apply { setBounds(0,0,432,432); draw(Canvas(b)) } } else BitmapFactory.decodeResource(context.resources, markResource(mark)), colorValue(color))
 
     private class TileDrawable(private val mark: Bitmap, background: Int) : Drawable() {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }

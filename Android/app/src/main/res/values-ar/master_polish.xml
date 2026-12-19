@@ -1,5 +1,5 @@
 <resources>
-<string name="recovery_ready_detail">لا حاجة إلى خطوات تفعيل. ارجع إلى سُكوت لاختيار وضع.</string>
+<string name="recovery_ready_detail">اختر وضع الصوت من الرئيسية للبدء.</string>
 <string name="recovery_return">العودة إلى سُكوت</string>
 <string name="recovery_pc_route">في الكمبيوتر: سُكوت ← الهاتف ← تفعيل سُكوت</string>
 <string name="recovery_enable_debugging">تفعيل تصحيح الأخطاء</string>
@@ -8,10 +8,24 @@
     <string name="error_worker">توقّف عامل الصوت. اضغط «تفعيل سُكوت» لتشغيله مجددًا.</string>
     <string name="error_background">لم يسمح أندرويد لسُكوت بالبدء في الخلفية. افتح سُكوت واضغط زر التشغيل.</string>
     <string name="error_permission">رفض أندرويد وصول سُكوت إلى الصوت. فعّل سُكوت مجددًا ثم اضغط زر التشغيل.</string>
-    <string name="error_route">تعذّر على سُكوت الاتصال بصوت هاتفك. اضغط زر التشغيل للمحاولة مجددًا.</string>
+    <string name="error_route">تعذّر على سُكوت الاتصال بصوت هاتفك.</string>
+    <string name="error_capture_android11">تم التفعيل. استخدم وضع الصوت لأندرويد ١١ لبدء التنقية.</string>
+    <string name="compat_start">إعداد الصوت</string>
+    <string name="compat_title">الصوت على أندرويد ١١</string>
+    <string name="compat_description">يكتم سُكوت الوسائط ويُشغّل الكلام المنقّى بمستوى مخفّض من صوت المكالمات. أوقف التنقية مؤقتًا لسماع الأصل، واستأنفها خلال ١٠ دقائق دون طلب إذن جديد.</string>
+    <string name="compat_permission">يطلب أندرويد إذن التسجيل والمشاركة. يعالج سُكوت صوت الوسائط فقط على هاتفك، دون استخدام الميكروفون أو تصوير الشاشة أو حفظ التسجيلات. بعض التطبيقات تمنع التقاط الصوت.</string>
+    <string name="compat_continue">متابعة</string>
+    <string name="compat_active">تنقية الوسائط</string>
+    <string name="compat_unavailable">تعذّر تشغيل الصوت. أنهِ أي مكالمة وتحقّق من السماعات ثم أعد المحاولة.</string>
+    <string name="compat_pause">إيقاف مؤقت</string>
+    <string name="compat_resume">استئناف التنقية</string>
+    <string name="compat_paused">التنقية متوقفة مؤقتًا</string>
+    <string name="compat_paused_detail">عاد الصوت الأصلي. تبقى المشاركة نشطة لمدة ١٠ دقائق. اضغط زر التشغيل لإنهائها.</string>
+    <string name="compat_headphones">سماعات سلكية أو USB</string>
+    <string name="compat_bluetooth">صوت البلوتوث</string>
+    <string name="compat_speaker">مكبّر الهاتف</string>
     <string name="error_generic">توقّف الصوت على نحو غير متوقّع. اضغط زر التشغيل للمحاولة مجددًا.</string>
     <string name="setup_rest_note">عندما لا يُشغَّل أي صوت، يرتاح سُكوت لتوفير البطارية. يمكنك تركه يعمل في الخلفية.</string>
     <string name="phone_wifi_title">ابقَ متصلًا بشبكة Wi-Fi</string>
-    <string name="phone_wifi_note">يحتاج التفعيل من الهاتف إلى Wi-Fi، وتكفي نقطة اتصال من هاتف آخر ولو دون إنترنت. إذا انقطع Wi-Fi فقد يتوقف سُكوت؛ وعند عودته يعيد سُكوت تشغيل تصحيح الأخطاء اللاسلكي بنفسه إن استطاع، أو شغّله واضغط «تفعيل».</string>
     <string name="mode_tile_label">وضع سُكوت</string>
 </resources>

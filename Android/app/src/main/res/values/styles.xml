@@ -12,8 +12,9 @@
         <item name="android:colorBackground">@color/sukut_background</item>
         <item name="android:colorAccent">@color/sukut_accent</item>
         <item name="android:colorPrimary">@color/sukut_accent</item>
-        <item name="android:navigationBarColor">@color/sukut_background</item>
-        <item name="android:statusBarColor">@color/sukut_background</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">@bool/sukut_light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/sukut_light_bars</item>
     </style>
@@ -24,6 +25,9 @@
         <item name="android:colorPrimary">#326A56</item>
         <item name="android:colorControlActivated">#326A56</item>
         <item name="android:textColorPrimary">#202723</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
@@ -34,6 +38,9 @@
         <item name="android:colorPrimary">#87B9A7</item>
         <item name="android:colorControlActivated">#87B9A7</item>
         <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

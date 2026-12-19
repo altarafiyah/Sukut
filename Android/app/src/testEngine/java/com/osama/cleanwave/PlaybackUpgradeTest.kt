@@ -21,12 +21,13 @@ class PlaybackUpgradeTest {
     @Test fun routeRepairPrecedesAdviceAndIsRateLimited() {
         val repair = RouteRepair()
         repair.routeChanged(500)
-        assertFalse(repair.tryRepair(2000,1))
-        assertTrue(repair.tryRepair(3000,2))
+        assertFalse(repair.tryRepair(1000,true,100,true))
+        assertFalse(repair.tryRepair(2000,true,100,true))
+        assertTrue(repair.tryRepair(3000,true,100,false))
         assertFalse(repair.canAdvise(46_000))
-        assertFalse(repair.tryRepair(50_000,3))
+        repeat(3) { assertFalse(repair.tryRepair(48_000L+it*1000,true,200,true)) }
         assertTrue(repair.canAdvise(51_000))
-        assertTrue(repair.tryRepair(64_000,2))
+        assertTrue(repair.tryRepair(64_000,true,200,true))
     }
     @Test fun speakerDataIsBoundedToTheTestAndDistinguishesMissingEvidence() {
         val off = GapProbe()

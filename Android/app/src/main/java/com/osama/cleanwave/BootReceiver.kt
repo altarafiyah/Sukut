@@ -12,6 +12,8 @@ class BootReceiver : BroadcastReceiver() {
         // Android 15+ also delivers BOOT_COMPLETED after a force-stopped app
         // is reopened. That must not re-enable a stale saved audio route.
         val newBoot = CleanerPrefs.consumeNewBoot(context)
+        // The Wi-Fi callback registered at process start must not launch activation now.
+        (context.applicationContext as? SukutApplication)?.recovery?.bootCompleted()
         Log.i("CleanWaveLifecycle", "Boot broadcast: newBoot=$newBoot")
         if (!newBoot) {
             CleanerPrefs.reconcileRuntimeState(context)

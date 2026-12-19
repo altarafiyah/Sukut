@@ -28,7 +28,6 @@
     <string name="back">Back</string>
     <string name="settings_description">App settings</string>
     <string name="worker_running_shell">Ready</string>
-    <string name="worker_not_running">Activation needed</string>
     <string name="notification_channel">Sukut</string>
     <string name="notification_starting">Starting…</string>
     <string name="notification_active">Active</string>

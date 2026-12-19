@@ -18,12 +18,13 @@ class SukutBetaContractTest {
     private val ins = InstrumentationRegistry.getInstrumentation()
     private val context get() = ins.targetContext
 
-    @Test fun longPressTileTargetsTheAppRatherThanSystemAppInfo() {
+    @Test fun longPressTileOpensSukutAndOnlyTheSystemMayCallIt() {
         val intent = Intent("android.service.quicksettings.action.QS_TILE_PREFERENCES")
             .setPackage(context.packageName).addCategory(Intent.CATEGORY_DEFAULT)
         val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         assertNotNull("Long-press tile has no app activity", resolved)
-        assertEquals(MainActivity::class.java.name, resolved!!.activityInfo.name)
+        assertEquals(TilePreferencesActivity::class.java.name, resolved!!.activityInfo.name)
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", resolved.activityInfo.permission)
     }
 
     @Test fun languageChoicesUseAutonymsInBothLocales() {

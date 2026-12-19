@@ -44,12 +44,14 @@ class LocalPairingPhoneTest {
                 if (node != null) { add(node); for (i in 0 until node.childCount) addAll(nodes(node.getChild(i))) }
             }
             var all = nodes(ins.uiAutomation.rootInActiveWindow)
-            val settingsDeadline=SystemClock.elapsedRealtime()+5000
+            val settingsDeadline=SystemClock.elapsedRealtime()+15000
             fun settingsReady(list:List<AccessibilityNodeInfo>)=list.any { n ->
                 val text=n.text?.toString().orEmpty()
                 text.contains("pairing code",true)||text.contains("Wireless debugging",true)||text.contains("رمز الإقران")||text.contains("التصحيح اللاسلكي")
             }
-            while(!settingsReady(all) && SystemClock.elapsedRealtime()<settingsDeadline) {
+            // Sukut's own page names these controls too, so wait until Settings is in front.
+            fun inSettings() = ins.uiAutomation.rootInActiveWindow?.packageName?.toString() != context.packageName
+            while((!inSettings() || !settingsReady(all)) && SystemClock.elapsedRealtime()<settingsDeadline) {
                 SystemClock.sleep(100); all=nodes(ins.uiAutomation.rootInActiveWindow)
             }
             fun click(words: List<String>): Boolean {
@@ -101,7 +103,7 @@ class LocalPairingPhoneTest {
                 return
             }
             client = LocalAdb()
-            try { client.pair(pairingPort, entered) }
+            try { client.pair(context, pairingPort, entered) }
             catch (e: Throwable) { throw AssertionError("Pairing stage: ${client.stage}", e) }
             client.close(); SystemClock.sleep(300)
             client = LocalAdb()

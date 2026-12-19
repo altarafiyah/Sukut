@@ -8,7 +8,15 @@ import android.content.Context
  * person can act on. The technical text stays in the logs.
  */
 internal object ErrorText {
+    fun captureBlocked(raw: String) = android.os.Build.VERSION.SDK_INT == 30 &&
+        when (SpeakerTestReport.startIssue(raw)) {
+            SpeakerTestReport.StartIssue.CAPTURE_START, SpeakerTestReport.StartIssue.CAPTURE_SETUP -> true
+            else -> false
+        }
+
     fun friendly(context: Context, raw: String): String {
+        if ("Android 11 playback unavailable" in raw || "Android 11 output" in raw) return context.getString(R.string.compat_unavailable)
+        if (captureBlocked(raw)) return context.getString(R.string.error_capture_android11)
         val text = raw.lowercase()
         val id = when {
             text.isBlank() -> R.string.error_generic

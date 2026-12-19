@@ -4,6 +4,7 @@ import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -19,6 +20,7 @@ class QualityUpgradeInstrumentedTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test fun nativeVocalModelMatchesDesktopAndLeavesProcessingHeadroom() {
+        assumeFalse("The released engine has no singing model", BuildConfig.ENGINE_RUNTIME)
         val old=Process.getThreadPriority(Process.myTid());Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
         try {
             val features=floats("vocal-features.bin");val reference=floats("vocal-reference.bin")
@@ -38,6 +40,7 @@ class QualityUpgradeInstrumentedTest {
     }
 
     @Test fun bothActiveRoutesPreserveStereoPcmAtZeroStrength() {
+        assumeFalse("Checks the fixed delay of the earlier engine", BuildConfig.ENGINE_RUNTIME)
         HiddenApiBypass.setHiddenApiExemptions("")
         val old=Process.getThreadPriority(Process.myTid());Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
         try {

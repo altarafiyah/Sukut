@@ -2,14 +2,16 @@
 <resources>
     <string name="app_icon">App icon</string>
     <string name="app_icon_color">Background colour</string>
-    <string name="app_icon_updated">Icon saved. It changes when you leave Sukut.</string>
-    <string name="icon_mark_soft">Seen</string>
-    <string name="icon_mark_wave">Seen wave</string>
-    <string name="icon_mark_wordmark">Sukut wordmark</string>
-    <string name="icon_mark_gold">Original gold</string>
-    <string name="icon_mark_blue">White and blue</string>
+    <string name="app_icon_hint">The icon on your home screen changes when you leave Sukut.</string>
+    <string name="app_icon_design">Design</string>
+    <string name="icon_mark_soft">Silk</string>
+    <string name="icon_mark_wave">Ripple</string>
+    <string name="icon_mark_wordmark">Orbit</string>
+    <string name="icon_mark_gold">Starlight</string>
+    <string name="icon_mark_blue">Seen · Wave</string>
     <string name="icon_color_black">Black</string>
     <string name="icon_color_graphite">Graphite</string>
     <string name="icon_color_navy">Navy</string>
     <string name="icon_color_forest">Forest green</string>
+    <string name="icon_resonance">Resonance</string>
 </resources>

@@ -15,8 +15,8 @@ class DeveloperOptionsTileService : TileService() {
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) { refresh() }
     }
-    override fun onTileAdded() { super.onTileAdded(); DeveloperOptionsControl.markTileAdded(this,true) }
-    override fun onTileRemoved() { DeveloperOptionsControl.markTileAdded(this,false); super.onTileRemoved() }
+    override fun onTileAdded() { super.onTileAdded(); QuickSettingsTiles.mark(this,DeveloperOptionsTileService::class.java,true) }
+    override fun onTileRemoved() { QuickSettingsTiles.mark(this,DeveloperOptionsTileService::class.java,false); super.onTileRemoved() }
     override fun onStartListening() {
         super.onStartListening()
         if (!observing) {
@@ -36,7 +36,7 @@ class DeveloperOptionsTileService : TileService() {
         if (isLocked) unlockAndRun { toggle() } else toggle()
     }
     private fun toggle() {
-        DeveloperOptionsControl.markTileAdded(this,true)
+        QuickSettingsTiles.mark(this,DeveloperOptionsTileService::class.java,true)
         if (!DeveloperOptionsControl.available(this)) {
             Toast.makeText(this, UiPrefs.wrapLocale(this).getString(R.string.dev_computer_required), Toast.LENGTH_LONG).show(); refresh(); return
         }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="guide_choose_title">How would you like to activate?</string>
-    <string name="guide_choose_intro">Choose one method. We will guide you one step at a time.</string>
     <string name="guide_recommended">Recommended</string>
     <string name="guide_computer_benefit">Use USB with Windows or Linux. If you turn Developer options off, you’ll need your computer to reactivate.</string>
     <string name="guide_phone_benefit">Use Wi-Fi and Wireless debugging. You can reactivate on this phone after turning Developer options back on.</string>
@@ -13,7 +12,7 @@
     <string name="guide_activate_title">Activate from your computer</string>
     <string name="guide_turn_off_title">Turn Developer options off</string>
     <string name="guide_code_title">Know where to enter the code</string>
-    <string name="guide_pair_title">Pair this phone</string>
+    <string name="guide_pair_title">Pairing code</string>
     <string name="guide_phone_ready_title">Ready on this phone</string>
     <string name="dev_tile_label">Developer mode</string>
     <string name="dev_tile_setup">Activate Sukut once</string>
