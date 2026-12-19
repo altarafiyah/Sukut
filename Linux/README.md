@@ -1,6 +1,6 @@
 ## Linux 0.5.14 and Sukut Toggle 2.2.3
 
-[Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-11/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/latest)
+[Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/latest)
 
 The status pill uses the original Plasma layout with its green power symbol, divider and On or Off text. Use the left button to toggle filtering. The right button is gone. Button-only and full-size layouts remain available. If you installed a user copy, upgrade it with the new archive. A Snap update alone cannot replace the user copy.
 
