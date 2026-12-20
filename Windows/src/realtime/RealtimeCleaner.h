@@ -1,4 +1,5 @@
-﻿#pragma once
+#pragma once
+#include <memory>
 
 #include <atomic>
 #include <chrono>
@@ -20,6 +21,8 @@ struct RecoverySnapshot {
   std::uint64_t off_packets = 0;
   std::uint64_t fallbacks = 0, recoveries = 0, probe_failures = 0;
   std::uint64_t burst_covered_overruns = 0;
+  int cpu_savings=0, smart_profile=0;
+  std::uint64_t mask_reuses=0;
   double burst_allowance_ms = 0, burst_credit_ms = 0;
   bool paused = false;
   // Standby: >=5 s of exact digital silence; no FFT/model work until sound returns.
@@ -46,11 +49,14 @@ class RealtimeCleaner final : public PacketProcessor {
                          bool buffered_recovery = false,
                          std::chrono::milliseconds burst_allowance = std::chrono::milliseconds(40),
                          bool collect_diagnostics = true);
+  int CalibrateWindows();
   void Configure(RealtimeMix mix, bool silence_recovery = false);
   void SetMode(ProcessingMode mode, bool silence_recovery = false);
   CleanerControlSnapshot Controls() const;
   // Sukut only: Standby after 5 s of exact digital silence and the >16 kHz
   // guard. Call before the pipeline starts. Off keeps reference behaviour.
+  // Connected before the processing thread starts.
+  void SetCpuControl(const std::shared_ptr<std::atomic<int>>& control) { manual_cpu_=control; }
   void EnableEfficiency(bool enabled);
   bool Warmup(std::stop_token stop) override;
   ProcessInfo Process(std::span<const std::int16_t> input, bool first,
@@ -74,6 +80,9 @@ class RealtimeCleaner final : public PacketProcessor {
   StreamingDsp dsp_;
   AudioLevel level_;
   RecoveryController recovery_;
+  std::shared_ptr<std::atomic<int>> manual_cpu_;
+  int smart_cpu_=0, smart_profile_=0;
+  unsigned smart_max_=0, smart_credit_=0, pressure_=0, stable_=0, cooldown_=0;
   std::array<float, StreamingDsp::kFirstInputFrames * 2> decoded_{};
   StreamingDsp::HopStereo dry_{}, wet_{};
   StreamingDsp::HopStereo silent_dry_{};

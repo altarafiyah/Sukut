@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -27,6 +27,7 @@ public readonly record struct AudioModePreset(
 
     public static float DbToLinear(float db) => db <= -80.0f ? 0.0f : MathF.Pow(10.0f, db / 20.0f);
 
+    private static float AdvancedGain(int value) => value<=-21 ? -100 : Math.Min(value,10);
     public static AudioModePreset ForMode(int mode, int optimizedBackgroundDb = 0, bool advanced = false, int voiceDb = 0, int musicDb = -20, int backgroundDb = 0) => mode switch
     {
         // Music Filter keeps voice and background at unity.
@@ -52,11 +53,11 @@ public readonly record struct AudioModePreset(
         2 => new AudioModePreset(
             Mode: 2,
             Name: "Optimized",
-            MusicDb: advanced ? Math.Clamp(musicDb,-20,10) : -100.0f,
-            BackgroundDb: advanced ? Math.Clamp(backgroundDb,-20,10) : Math.Clamp(optimizedBackgroundDb, -20, 10),
-            VoiceDb: advanced ? Math.Clamp(voiceDb,-20,10) : 0.0f,
-            MuteMusic: !advanced,
-            MuteBackground: false),
+            MusicDb: advanced ? AdvancedGain(musicDb) : -100.0f,
+            BackgroundDb: advanced ? AdvancedGain(backgroundDb) : Math.Clamp(optimizedBackgroundDb, -20, 10),
+            VoiceDb: advanced ? AdvancedGain(voiceDb) : 0.0f,
+            MuteMusic: !advanced || musicDb<=-21,
+            MuteBackground: advanced && backgroundDb<=-21),
 
         // OFF stops the bridge and restores the original route.
         _ => new AudioModePreset(
@@ -123,6 +124,10 @@ public sealed class EngineState
     public string Source { get; set; } = "";
     public string Capture { get; set; } = "";
     public long EndpointsVersion { get; set; }
+    public int SmartProfile { get; set; }
+    public int CpuSavings { get; set; }
+    public int HostCpuSavings { get; set; }
+    public double SmartCredit { get; set; }
     public long Session { get; set; }
     public long Fallbacks { get; set; }
     public long Recoveries { get; set; }
@@ -174,12 +179,13 @@ internal sealed class HostSettingsRevision
         if (state.HostCommand != 0 || state.HostSettingsVersion <= Version) return false;
         Version = state.HostSettingsVersion;
         if (!string.IsNullOrEmpty(state.HostOutput)) preferences.Output = state.HostOutput;
-        preferences.Buffering = Math.Clamp(state.HostBuffering, 0, 2);
+        preferences.Buffering = Math.Clamp(state.HostBuffering, 0, 4);
+        preferences.CpuSavings = Math.Clamp(state.HostCpuSavings,0,3);
         preferences.SourcePid = state.HostSourcePid;
         if (state.HostOptimizedBackgroundDb is int background) preferences.OptimizedBackgroundDb = Math.Clamp(background, -20, 10);
         if(state.HostAdvancedOptimized is bool advanced) {
-            preferences.AdvancedOptimized=advanced; preferences.AdvancedVoiceDb=Math.Clamp(state.HostAdvancedVoiceDb,-20,10);
-            preferences.AdvancedMusicDb=Math.Clamp(state.HostAdvancedMusicDb,-20,10); preferences.AdvancedBackgroundDb=Math.Clamp(state.HostAdvancedBackgroundDb,-20,10);
+            preferences.AdvancedOptimized=advanced; preferences.AdvancedVoiceDb=Math.Clamp(state.HostAdvancedVoiceDb,-21,10);
+            preferences.AdvancedMusicDb=Math.Clamp(state.HostAdvancedMusicDb,-21,10); preferences.AdvancedBackgroundDb=Math.Clamp(state.HostAdvancedBackgroundDb,-21,10);
         }
         preferences.HostSettingsVersion = Version;
         return true;

@@ -26,21 +26,19 @@ internal static class ArabicTypography
 
     internal static void Text(TextBlock text, bool arabic)
     {
-        // Keep the developer's pixel wordmark and native symbol fonts intact.
+        // Leave the wordmark and native symbol fonts intact.
         string family = text.FontFamily.Source;
-        if (family.Contains("Handjet") || family.Contains("Symbol") || family.Contains("MDL2") || family.Contains("Fluent Icons")) return;
+        if (text.Name=="BrandName" || family.Contains("Symbol") || family.Contains("MDL2") || family.Contains("Fluent Icons")) return;
         var original = Originals.GetValue(text, t => new(t.FontFamily, t.FontSize, t.Padding, t.CharacterSpacing, t.TextLineBounds));
         bool hasArabic = text.Text.Any(c => c is >= '\u0600' and <= '\u06ff');
         bool useArabic = arabic || hasArabic;
         text.FontFamily = useArabic
             ? (FontFamily)Application.Current.Resources[text.FontWeight.Weight >= 600 ? "SukutTitleFontFamily" : "SukutArabicFontFamily"]
-            : original.Face;
-        // Captions 12 -> 14, body 14 -> 16. Titles keep their existing hierarchy.
-        text.FontSize = arabic ? original.Size <= 12 ? 14 : Math.Max(16, original.Size) : original.Size;
+            : (FontFamily)Application.Current.Resources["ContentControlThemeFontFamily"];
+        text.FontSize = useArabic && original.Size < 16 ? original.Size+1 : original.Size;
         text.CharacterSpacing = useArabic ? 0 : original.Spacing;
         text.TextLineBounds = useArabic ? TextLineBounds.Full : original.Bounds;
-        text.Padding = useArabic ? new Thickness(Math.Max(3, original.Padding.Left), Math.Max(2, original.Padding.Top),
-            Math.Max(3, original.Padding.Right), Math.Max(2, original.Padding.Bottom)) : original.Padding;
+        text.Padding = original.Padding;
         if (useArabic)
             foreach (var inline in text.Inlines)
             {

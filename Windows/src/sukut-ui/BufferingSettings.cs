@@ -9,35 +9,44 @@ public sealed partial class ShellView
     private long _recoveryUntil, _recoverySession = -1, _pausedSince;
     private long _lastFallbacks, _lastRecoveries, _lastBypasses, _lastCovered;
     private readonly Queue<long> _overloadEvents = new();
-    private bool _overloadTipOpen, _overloadTipDismissed, _showBuffering, _overloadDetected;
+    private bool _overloadTipOpen, _overloadTipDismissed, _overloadDetected;
 
     private void RenderBufferingSettings()
     {
-        _preferences.Buffering = Math.Clamp(_preferences.Buffering, 0, 2);
-        HomeBuffering?.Render(Arabic, _preferences.Buffering);
-        SetupBuffering?.Render(Arabic, _preferences.Buffering);
-        RenderEngineRow();
-        if (_showBuffering)
+        _preferences.Buffering = Math.Clamp(_preferences.Buffering, 0, 4);
+        if (PerformanceLabel != null)
         {
-            _showBuffering = false;
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            {
-                if (_quitting || !_visible || PlaybackBox?.IsLoaded != true) return;
-                PlaybackBox.StartBringIntoView();
-            });
+            bool smart = _preferences.Buffering == 3;
+            PerformanceLabel.Text = smart ? L("Smart mode","الوضع الذكي") : L("Performance","الأداء");
+            var palette = (ResourceDictionary)Application.Current.Resources.ThemeDictionaries[_accessibility.HighContrast ? "HighContrast" : Dark ? "Default" : "Light"];
+            PerformanceLabel.Foreground = smart ? (Microsoft.UI.Xaml.Media.Brush)palette["Spectrum"] : PhoneBrush("ModeOffText");
+            BrainIcon.Opacity = smart ? 1 : .55;
+            string help=L("About engine performance","شرح إعدادات الأداء");
+            AutomationProperties.SetName(PerformanceHelp,help);
+            ToolTipService.SetToolTip(PerformanceHelp,help);
+            AutomationProperties.SetName(PerformanceButton,L("Engine performance","أداء المحرّك"));
+            ToolTipService.SetToolTip(PerformanceButton,L("Engine performance","أداء المحرّك"));
         }
+        SetupBuffering?.Render(Arabic, _preferences.Buffering, _preferences.ManualBuffer,_preferences.CpuSavings);
+        RenderEngineRow();
+
     }
 
     private async void Buffering_Committed(object? sender, EventArgs args)
     {
         if (_applying || _command || sender is not BufferingControl control) return;
         int previous = _preferences.Buffering, level = control.Level;
-        if (previous == level) return;
+        int last = _preferences.ManualBuffer, previousCpu=_preferences.CpuSavings;
+        _preferences.CpuSavings=control.CpuSavings;
+        _preferences.ManualBuffer = control.ManualLevel;
+        if (previous == level && previousCpu==control.CpuSavings) { if (last != control.ManualLevel) Save(); return; }
         _preferences.Buffering = level;
         if (_mode != 0 && !await ChangeMode(_mode, true))
         {
             string failure = _rawError;
             _preferences.Buffering = previous;
+            _preferences.ManualBuffer = last;
+            _preferences.CpuSavings=previousCpu;
             // Restore the previous route/profile after a failed reconfiguration.
             await ChangeMode(_mode, true);
             Error(failure);
@@ -89,12 +98,14 @@ public sealed partial class ShellView
     {
         if (OverloadTip == null) return;
         OverloadTip.Title = L("Audio needs more headroom", "الصوت يحتاج إلى هامش أكبر");
-        OverloadTip.Message = _preferences.Buffering < 2
+        OverloadTip.Message = _preferences.Buffering is 0 or 1 or 4
             ? L("Audio still needs more headroom after automatic restarts. Try more Audio buffering for steadier playback; it adds some delay.", "ما زال الصوت يحتاج إلى هامش أكبر بعد محاولات إعادة التشغيل. جرّب زيادة التخزين المؤقت لتشغيل أثبت، مع زيادة بسيطة في التأخير.")
-            : L("Processing is still struggling after automatic restarts. Restart audio or reduce other demanding tasks.", "ما زالت المعالجة تواجه ضغطًا بعد محاولات إعادة التشغيل. أعد تشغيل الصوت أو خفّف المهام الأخرى الثقيلة.");
+            : _preferences.Buffering==2 && _preferences.CpuSavings==0
+            ? L("Buffering is already at Maximum. Try Light CPU saving.", "التخزين المؤقت عند أقصى مستوى. جرّب التوفير الخفيف للمعالج.")
+            : L("Try closing demanding apps or restarting audio.", "جرّب إغلاق التطبيقات الثقيلة أو إعادة تشغيل الصوت.");
         BufferTipButton.Content = L("Buffering settings", "إعدادات التخزين المؤقت");
         RestartOverloadButton.Content = L("Restart audio", "إعادة تشغيل الصوت");
-        BufferTipButton.Visibility = _preferences.Buffering < 2 ? Visibility.Visible : Visibility.Collapsed;
+        BufferTipButton.Visibility = Visibility.Visible;
         bool open = _overloadTipOpen;
         OverloadTip.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         OverloadTip.IsOpen = open;
@@ -110,8 +121,6 @@ public sealed partial class ShellView
 
     private void OpenBufferingSettings_Click(object sender, RoutedEventArgs args)
     {
-        _showBuffering = true;
-        Navigate(0);
-        RenderBufferingSettings();
+        Performance_Click(sender,args);
     }
 }

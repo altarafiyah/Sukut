@@ -14,11 +14,12 @@ internal static class WindowSizing
     {
         IntPtr handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
         double scale = GetDpiForWindow(handle) / 96.0;
-        // Desktop proportions: modes and the Playback box side by side. Tall
-        // enough for the whole Home in Arabic with Optimized's background slider.
-        int width = (int)Math.Round(1040 * scale), height = (int)Math.Round(720 * scale);
+        // Leave the window frame outside the 1300 × 856 design surface.
+        int width = (int)Math.Round(1316 * scale), height = (int)Math.Round(865 * scale);
         UpdateMinimum(window);
         var work = DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        width=Math.Min(width, Math.Max((int)(420*scale), work.Width-(int)(40*scale)));
+        height=Math.Min(height, Math.Max((int)(480*scale), work.Height-(int)(24*scale)));
         width = Math.Min(width, work.Width); height = Math.Min(height, work.Height);
         window.AppWindow.MoveAndResize(new RectInt32(work.X + Math.Max(0, (work.Width - width) / 2), work.Y + Math.Max(0, (work.Height - height) / 2), width, height));
     }

@@ -15,7 +15,7 @@ public sealed partial class ShellView
         // Keep the cached list open immediately. Enumeration and icon loading
         // must never gate a click or close/reopen the user's popup.
         QueueTypography();
-        _ = RefreshRoutingChoices(ReferenceEquals(sender, AppChoice));
+        _ = RefreshRoutingChoices(false);
     }
     private Task RefreshRoutingChoices(bool includeApps)
     {

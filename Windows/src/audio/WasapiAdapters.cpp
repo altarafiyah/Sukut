@@ -1,3 +1,4 @@
+#include "SukutGain.h"
 #include "audio/WinAudio.h"
 #include "audio/WasapiAdapters.h"
 #include "audio/FloatPcm.h"
@@ -334,25 +335,12 @@ std::size_t WasapiRender::Write(std::span<const std::int16_t> source,
   CheckHr(state.render->GetBuffer(frames, &bytes), "render GetBuffer");
   auto pcm = source.first(frames * 2);
   auto converted = std::span(reinterpret_cast<float*>(bytes), frames * 2);
-  const int boost_db = amplification_db_ ? std::clamp(amplification_db_->load(std::memory_order_relaxed),0,12) : 0;
-  if (boost_db == 0 && state.amplification_gain <= 1.00001f) {
+  const int boost_db = amplification_db_ ? std::clamp(amplification_db_->load(std::memory_order_relaxed),0,20) : 0;
+  if (boost_db == 0 && state.amplification_gain == 1.0f) {
     state.amplification_gain = 1.0f;
     Pcm16ToFloat(pcm,converted); // Exact existing conversion at the default.
   } else {
-    const float requested = std::pow(10.0f,boost_db/20.0f);
-    int peak = 0;
-    for (const auto sample : pcm) peak = std::max(peak,std::abs(static_cast<int>(sample)));
-    const float safe = peak ? std::max(1.0f,32767.0f/peak) : requested;
-    const float target = std::min(requested,safe);
-    state.amplification_gain = std::min(state.amplification_gain,safe);
-    // Gain response only: no lookahead, additional frames or queue. Stereo
-    // channels share one gain; limit to this already-available chunk's headroom.
-    const float smoothing = 1.0f/std::max(1u,rate_/200);
-    for (UINT32 frame = 0; frame < frames; ++frame) {
-      state.amplification_gain += (target-state.amplification_gain)*smoothing;
-      converted[frame*2] = pcm[frame*2]*(state.amplification_gain/32768.0f);
-      converted[frame*2+1] = pcm[frame*2+1]*(state.amplification_gain/32768.0f);
-    }
+    ApplySukutGain(pcm,converted,boost_db,state.amplification_gain);
   }
   CheckHr(state.render->ReleaseBuffer(frames, 0), "render ReleaseBuffer");
   if (!state.session.started) {

@@ -1,4 +1,4 @@
-﻿#include <windows.h>
+#include <windows.h>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -14,6 +14,7 @@ struct BufferingSettings {
   std::atomic<int> requested{0}, applied{0};
   std::atomic<bool> cable_passthrough_confirmed{false};
   std::atomic<std::uint64_t> session{0};
+  std::shared_ptr<std::atomic<int>> cpu=std::make_shared<std::atomic<int>>(0);
   std::shared_ptr<std::atomic<int>> amplification_db=std::make_shared<std::atomic<int>>(0);
 };
 class RoutedBackend final:public DesktopBackend {
@@ -47,6 +48,7 @@ class RoutedBackend final:public DesktopBackend {
       const int level=buffering_->requested.load();
       session_=std::make_unique<LiveSession>(resources_/L"assets/engine/separator.tflite",resources_/L"assets/engine/window_576_q15.bin",resources_/L"assets/engine/window_960_q15.bin",preferences_.route,true,level,false,buffering_->amplification_db,true);
       // Standby during digital silence and the >16 kHz music guard (as Android).
+      session_->SetCpuControl(buffering_->cpu);
       session_->EnableEfficiency(true);
       ApplyConfiguration();session_->Start();
       volume_guard_=std::make_unique<sukut::VolumeGuard>(root_);
@@ -144,7 +146,8 @@ EXPORT int __cdecl Sukut_Error(char* output,int capacity){return Copy(last_error
 static int ReadSnapshot(void* handle,std::int64_t known_endpoints,char* output,int capacity){
   try{auto& c=*static_cast<Context*>(handle);auto s=c.controller->Snapshot();std::ostringstream o;
     o<<"{\"initialized\":"<<s.initialized<<",\"busy\":"<<s.busy<<",\"state\":"<<static_cast<int>(s.live.state)<<",\"paused\":"<<s.live.cleaner.paused
-     <<",\"session\":"<<c.buffering->session.load()<<",\"fallbacks\":"<<s.live.cleaner.fallbacks<<",\"recoveries\":"<<s.live.cleaner.recoveries
+     <<",\"cpuSavings\":"<<s.live.cleaner.cpu_savings<<",\"smartProfile\":"<<s.live.cleaner.smart_profile
+     <<",\"smartCredit\":"<<s.live.cleaner.burst_allowance_ms<<",\"session\":"<<c.buffering->session.load()<<",\"fallbacks\":"<<s.live.cleaner.fallbacks<<",\"recoveries\":"<<s.live.cleaner.recoveries
      <<",\"bypasses\":"<<s.live.cleaner.bypasses<<",\"coveredOverruns\":"<<s.live.cleaner.burst_covered_overruns
      <<",\"pipelineActive\":"<<s.live.pipeline.active
      <<",\"standby\":"<<(s.live.cleaner.standby?1:0)<<",\"standbyPackets\":"<<s.live.cleaner.standby_packets
@@ -172,12 +175,17 @@ EXPORT int __cdecl Sukut_Apps(char* output,int capacity){
   try{std::ostringstream o;o<<'[';bool first=true;for(const auto& a:sukut::SourceApps()){if(!first)o<<',';first=false;o<<"{\"pid\":"<<a.pid<<",\"name\":"<<Quote(a.name)<<'}';}o<<']';return Copy(o.str(),output,capacity);}
   catch(const std::exception& e){last_error=e.what();return -1;}
 }
+EXPORT int __cdecl Sukut_SetCpuSavings(void* handle,int level){
+  if(!handle || level<0 || level>3)return 0;
+  static_cast<Context*>(handle)->buffering->cpu->store(level,std::memory_order_relaxed);
+  return 1;
+}
 EXPORT int __cdecl Sukut_SetBuffering(void* handle,int level){
-  try{AudioBuffering::ForLevel(level);static_cast<Context*>(handle)->buffering->requested.store(level);return 1;}
+  try{if(level!=3)AudioBuffering::ForLevel(level);static_cast<Context*>(handle)->buffering->requested.store(level);return 1;}
   catch(const std::exception& e){last_error=e.what();return 0;}
 }
 EXPORT int __cdecl Sukut_SetAmplification(void* handle,int db){
-  try{if(db<0 || db>12)throw std::runtime_error("invalid amplification gain");static_cast<Context*>(handle)->buffering->amplification_db->store(db,std::memory_order_relaxed);return 1;}
+  try{if(db<0 || db>20)throw std::runtime_error("invalid amplification gain");static_cast<Context*>(handle)->buffering->amplification_db->store(db,std::memory_order_relaxed);return 1;}
   catch(const std::exception& e){last_error=e.what();return 0;}
 }
 EXPORT int __cdecl Sukut_SelectPreset(void* handle,int mode,const wchar_t* source,const wchar_t* capture,const wchar_t* output,unsigned pid,

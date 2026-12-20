@@ -11,6 +11,8 @@ struct AudioBuffering {
     switch (level) {
       case 0: return {100, 80, 60, 40};
       case 1: return {160, 140, 100, 80};
+      // Keep the persisted IDs of Maximum (2) and Smart (3).
+      case 4: return {200, 180, 140, 120};
       case 2: return {240, 220, 180, 160};
       default: throw std::invalid_argument("invalid audio buffering level");
     }

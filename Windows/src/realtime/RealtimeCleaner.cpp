@@ -1,6 +1,7 @@
-﻿#include "realtime/RealtimeCleaner.h"
+#include "realtime/RealtimeCleaner.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "dsp/OfflineCleaner.h"
@@ -76,6 +77,32 @@ void RealtimeCleaner::ApplyConfiguration(const Configuration& config) {
   }
   applied_ = config;
   configuration_applied_ = true;
+}
+
+// Called before capture starts. Reuse the session interpreter and reset its
+// synthetic history before the normal pipeline warm-up.
+int RealtimeCleaner::CalibrateWindows() {
+  std::array<double,40> times{};
+  for(size_t i=0;i<decoded_.size()/2;++i) {
+    decoded_[2*i]=float((2700*std::sin(i*.034)+1400*std::sin(i*.091))/32768.);
+    decoded_[2*i+1]=decoded_[2*i]*.75f;
+  }
+  dsp_.ResetAll();
+  for(size_t i=0;i<44;++i) {
+    const auto start=Clock::now();
+    dsp_.Process(std::span(decoded_).first((i==0?StreamingDsp::kFirstInputFrames:StreamingDsp::kHopFrames)*2),
+                  i==0,true,4096,0,4096,dry_,wet_);
+    if(i>=4)times[i-4]=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+  }
+  dsp_.ResetAll();
+  std::sort(times.begin(),times.end());
+  smart_profile_=times[35]<15.?1:times[35]<20.?4:2;
+  smart_max_=smart_profile_==1?80:smart_profile_==4?120:160;
+  smart_credit_=smart_max_/2;
+  smart_cpu_=0;
+  recovery_=RecoveryController(std::chrono::milliseconds(smart_credit_));
+  recovery_.SetSmartLimit(std::chrono::milliseconds(smart_credit_));
+  return smart_profile_;
 }
 
 bool RealtimeCleaner::Warmup(std::stop_token stop) {
@@ -156,6 +183,8 @@ ProcessInfo RealtimeCleaner::Process(
   const auto cpu_start = collect_diagnostics_ ? ReadThreadCpuTime() : ThreadCpuSample{};
   auto decoded = std::span(decoded_).first(expected);
   DecodeStereoPcm16(input, decoded);
+  const int cpu = smart_max_ ? smart_cpu_ : manual_cpu_ ? manual_cpu_->load(std::memory_order_relaxed) : 0;
+  dsp_.SetCpuSavings(!silent && !first && !mode_transition && work==CleanerWork::Run ? cpu : 0);
   dsp_.Process(decoded, first, work != CleanerWork::Bypass,
                config.voice_q12, config.music_q12, config.other_q12, dry_, wet_);
   const auto engine_time = Clock::now() - engine_start;
@@ -163,6 +192,29 @@ ProcessInfo RealtimeCleaner::Process(
   const bool cpu_valid = cpu_start.valid && cpu_end.valid && cpu_end.nanoseconds >= cpu_start.nanoseconds;
   const auto cpu_time = cpu_valid ? std::chrono::nanoseconds(cpu_end.nanoseconds - cpu_start.nanoseconds) : std::chrono::nanoseconds{};
   const bool reset = !off && recovery_.Complete(work, engine_time);
+  if (smart_max_) {
+    if (off || silent || first) { pressure_=stable_=0; }
+    else if (cooldown_) --cooldown_;
+    else if (reset || engine_time>std::chrono::milliseconds(20)) {
+      stable_=0;
+      if (++pressure_>=3) {
+        if (smart_credit_<smart_max_) {
+          smart_credit_=smart_max_;
+          recovery_.SetSmartLimit(std::chrono::milliseconds(smart_credit_));
+        } else if (smart_cpu_<3) ++smart_cpu_;
+        pressure_=0; cooldown_=250;
+      }
+    } else {
+      if (++stable_>=400) pressure_=0;
+      if (smart_cpu_ && stable_>=1000) {
+        --smart_cpu_; stable_=0; cooldown_=150;
+      } else if (stable_>=2250) {
+        smart_credit_=smart_max_/2;
+        recovery_.SetSmartLimit(std::chrono::milliseconds(smart_credit_));
+        stable_=0; cooldown_=150;
+      }
+    }
+  }
   if (off) {
     // Aligned first 960 frames. PCM16 -> float -> PCM16 is exact.
     for (std::size_t i = 0; i < output.size(); ++i)
@@ -191,7 +243,10 @@ ProcessInfo RealtimeCleaner::Process(
     stats_.standby = standby_;
     stats_.high_band_gain = dsp_.HighBandGain();
     if (work == CleanerWork::Bypass) ++stats_.bypasses;
+    else if (dsp_.ReusedMask()) ++stats_.mask_reuses;
     else ++stats_.ai_runs;
+    stats_.cpu_savings=cpu;
+    stats_.smart_profile=smart_profile_;
     if (work == CleanerWork::RecoveryProbe) ++stats_.probes;
     if (off) ++stats_.off_packets;
     stats_.paused = recovery_.Paused();

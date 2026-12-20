@@ -9,6 +9,7 @@ public sealed partial class ShellView
     private void OptimizedBackground_Changed(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (_applying || _quitting) return;
+        PreviewMixWave();
         int value = Math.Clamp((int)Math.Round(args.NewValue), -20, 10);
         if (OptimizedBackgroundValue != null) OptimizedBackgroundValue.Text = (value > 0 ? "+" : "") + value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " dB";
     }

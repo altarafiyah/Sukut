@@ -9,9 +9,11 @@ namespace cleanwave {
 LiveSession::LiveSession(const std::filesystem::path& model,
     const std::filesystem::path& rise, const std::filesystem::path& hop, AudioRoute route, bool schedule_processing_audio,
     int buffering_level, bool collect_diagnostics, std::shared_ptr<std::atomic<int>> amplification_db, bool direct_playback)
-    : route_(std::move(route)), buffering_(AudioBuffering::ForLevel(buffering_level)), amplification_db_(std::move(amplification_db)),
+    : route_(std::move(route)), buffering_(AudioBuffering::ForLevel(buffering_level==3?1:buffering_level)), amplification_db_(std::move(amplification_db)),
       cleaner_(std::make_shared<RealtimeCleaner>(model, rise, hop, true, std::chrono::milliseconds(buffering_.burst_ms),collect_diagnostics)),
-      schedule_processing_audio_(schedule_processing_audio), collect_diagnostics_(collect_diagnostics), direct_playback_(direct_playback) {}
+      schedule_processing_audio_(schedule_processing_audio), collect_diagnostics_(collect_diagnostics), direct_playback_(direct_playback) {
+  if(buffering_level==3)buffering_=AudioBuffering::ForLevel(cleaner_->CalibrateWindows());
+}
 LiveSession::~LiveSession() { Stop(); }
 
 void LiveSession::Start() {

@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
@@ -8,7 +8,7 @@ namespace Sukut;
 
 public sealed partial class ShellView
 {
-    private const int PhoneStepCount = 5;
+    private const int PhoneStepCount = 4;
     private const double PhoneIconSize = 24, PhoneSmallIconSize = 16;
     private enum PhoneTask { Choices, FullSetup, UsbHelp, ActivateWorker, SmartSukut }
     private PhoneTask _phoneTask;
@@ -16,7 +16,7 @@ public sealed partial class ShellView
     // package LocalState directory so its native DLL loader sees the same files.
     private readonly PhoneTools _phoneTools = new(AppLocations.IsPackaged ? AppLocations.DataRoot : null);
     private List<PhoneDevice> _phoneKnown = [];
-    private ComboBox? _phoneDevices;
+    private Button? _phoneDevices;
     private InfoBar? _phoneMessage;
     private StackPanel? _phoneActions;
     private StackPanel? _phonePageHost;
@@ -52,11 +52,12 @@ public sealed partial class ShellView
     {
         if (PhonePanel != null && !ReferenceEquals(sender, PhonePanel)) return;
         // x:Load releases the page; these managed fields must not retain its pictures/controls.
+        ClearPhoneArt();
         _phonePageHost?.Children.Clear();
         _phonePageHost = null; _phoneActions = null; _phoneDevices = null; _phoneMessage = null;
         _phoneProgress = null; _phoneProgressLabel = null;
         _phoneStepLabel = null; _phoneBack = null; _phoneNext = null;
-        _phoneNameText=_phoneConnectionText=_phoneVersionText=null;_phoneConnectionIcon=null;_phoneRefreshButton=null;
+
     }
 
     private void RenderPhone()
@@ -65,8 +66,6 @@ public sealed partial class ShellView
         PhonePanel.FontFamily = (FontFamily)Application.Current.Resources[Arabic ? "SukutArabicFontFamily" : "ContentControlThemeFontFamily"];
         PhoneContent.Children.Clear();
         // The shell provides the title; step navigation lives only in the footer.
-        // Keep device status out of the guide; it has a compact, fixed strip below.
-        PhoneConnectionHost.Child = BuildPhoneConnectionCard();
         _phonePageHost = new StackPanel { Spacing = 10 };
         PhoneContent.Children.Add(_phonePageHost);
 
@@ -74,12 +73,12 @@ public sealed partial class ShellView
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _phoneBack = new Button { MinWidth = 110, MinHeight = 44, CornerRadius = new CornerRadius(4) };
+        _phoneBack = new Button { MinWidth = 110, MinHeight = 44, CornerRadius = new CornerRadius(11) };
         SetPhoneButtonLabel(_phoneBack, L("\uE72B", "\uE72A"), L("Back", "السابق"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_phoneBack, "PhonePrevious");
         _phoneBack.Click += (_, _) => PhoneGoBack();
         _phoneStepLabel = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Style = PhoneText("CaptionTextBlockStyle") };
-        _phoneNext = new Button { MinWidth = 130, MinHeight = 44, CornerRadius = new CornerRadius(4), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        _phoneNext = new Button { MinWidth = 130, MinHeight = 44, CornerRadius = new CornerRadius(11), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_phoneNext, "PhoneNext");
         _phoneNext.Click += (_, _) => { if (_phoneBusy) return; if (_phoneStep < PhoneStepCount - 1) { _phoneStep++; RenderPhonePage(animate: true); } else SelectPhoneTask(PhoneTask.Choices); };
         Grid.SetColumn(_phoneStepLabel, 1); Grid.SetColumn(_phoneNext, 2);
@@ -107,36 +106,60 @@ public sealed partial class ShellView
     {
         _phoneActions = new StackPanel { Spacing = 14 };
         _phonePageHost!.Children.Add(_phoneActions);
-        PhoneChoice(PhoneTask.FullSetup,"\uE713","ModeOptimizedText",L("Full setup","الإعداد الكامل"),
-            L("Connect, install from Google Play and activate. We’ll guide you through each step.","توصيل، وتثبيت من جوجل بلاي، وتفعيل. نرشدك في كل خطوة."),"PhoneFullSetupOption");
-        var tools=new StackPanel { Spacing=6 };
-        tools.Children.Add(new TextBlock { Text=L("Tools","الأدوات"), Style=PhoneText("BodyStrongTextBlockStyle"), Margin=new Thickness(4,0,4,2) });
+        PhoneSection(L("Get started","ابدأ هنا"));
+        PhoneChoice(PhoneTask.FullSetup,"\uE713","ModeHalalText",L("Set up a phone","إعداد هاتف"),
+            L("Follow the steps to connect your phone, install Sukut and activate it.","اتبع الخطوات لتوصيل هاتفك وتثبيت سُكوت وتفعيله."),"PhoneFullSetupOption");
+        PhoneSection(L("Quick actions","إجراءات سريعة"));
+        var tools=new Grid { ColumnSpacing=14,RowSpacing=12 };
+        tools.ColumnDefinitions.Add(new ColumnDefinition());
+        tools.ColumnDefinitions.Add(new ColumnDefinition());
+        tools.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        tools.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+        tools.SizeChanged+=(_,args)=>{
+            bool stack=args.NewSize.Width<640;
+            tools.ColumnDefinitions[1].Width=new GridLength(stack?0:1,GridUnitType.Star);
+            if(tools.Children.Count==2)
+            {
+                Grid.SetColumn((FrameworkElement)tools.Children[1],stack?0:1);
+                Grid.SetRow((FrameworkElement)tools.Children[1],stack?1:0);
+            }
+        };
         PhoneChoice(PhoneTask.ActivateWorker,"\uE90F","GainRaised",L("Activate Sukut","تفعيل سُكوت"),
             L("Activate the audio worker over USB.","تفعيل عامل الصوت عبر USB."),"PhoneActivateWorkerOption",tools);
-        PhoneChoice(PhoneTask.SmartSukut,"\uE895","ModeOptimizedText",L("Install or update Sukut","تثبيت سُكوت أو تحديثه"),
-            L("From Google Play on your phone. Your settings are kept.","من جوجل بلاي على هاتفك، مع الاحتفاظ بإعداداتك."),"PhoneSmartSukutOption",tools);
-        _phoneActions.Children.Add(new Border { Style=(Style)Application.Current.Resources["SetupGuideCard"], Padding=new Thickness(8), Child=tools });
+        PhoneChoice(PhoneTask.SmartSukut,"\uE895","ModeStrictText",L("Install or update Sukut","تثبيت سُكوت أو تحديثه"),
+            L("Open Google Play on your phone.","افتح جوجل بلاي على هاتفك."),"PhoneSmartSukutOption",tools);
+        _phoneActions.Children.Add(tools);
         var connection=new HyperlinkButton { Content=L("USB connection help","المساعدة في اتصال USB"), HorizontalAlignment=HorizontalAlignment.Left, Padding=new Thickness(4,6,4,6) };
         connection.Click+=(_,_)=>SelectPhoneTask(PhoneTask.UsbHelp);
         _phoneActions.Children.Add(connection);
     }
 
     private void PhoneSection(string title) => _phoneActions!.Children.Add(new TextBlock {
-        Text = title, Style = PhoneText("BodyStrongTextBlockStyle"), Margin = new Thickness(4, 12, 0, 0), TextWrapping = TextWrapping.Wrap });
+        Text = title, FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap });
 
     private void PhoneChoice(PhoneTask task, string glyph, string color, string title, string detail, string id, Panel? host = null)
     {
-        var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12,10,12,10), MinHeight = task == PhoneTask.FullSetup ? 88 : 72, VerticalAlignment=VerticalAlignment.Stretch, VerticalContentAlignment=VerticalAlignment.Center, CornerRadius = new CornerRadius(8) };
+        var button = new Button { Style=PhoneText("SoftCard"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(18,10,18,10), MinHeight = task == PhoneTask.FullSetup ? 96 : 105, VerticalAlignment=VerticalAlignment.Stretch, VerticalContentAlignment=VerticalAlignment.Center, CornerRadius = new CornerRadius(14) };
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var icon = new FontIcon { Glyph = glyph, FontSize = PhoneIconSize, Width = PhoneIconSize, Height = PhoneIconSize, VerticalAlignment = VerticalAlignment.Center, Foreground = PhoneBrush(color) };
-        var words = new StackPanel { Spacing = 2 };
-        words.Children.Add(new TextBlock { Text = title, Style = PhoneText(color), FontSize = task == PhoneTask.FullSetup ? 20 : 16, TextWrapping = TextWrapping.Wrap });
-        words.Children.Add(new TextBlock { Text = detail, Style = PhoneText("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap });
+        var words = new StackPanel { Spacing = 5 };
+        words.Children.Add(new TextBlock { Text = title, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, FontSize = task == PhoneTask.FullSetup ? 18 : 16, TextWrapping = TextWrapping.Wrap });
+        words.Children.Add(new TextBlock { Text = detail, FontWeight=Microsoft.UI.Text.FontWeights.Normal, FontSize=14, Opacity=.74, TextWrapping = TextWrapping.Wrap });
         var arrow = new FontIcon { Glyph = L("\uE76C", "\uE76B"), FontSize = PhoneSmallIconSize, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(words, 1); Grid.SetColumn(arrow, 2);
+        words.VerticalAlignment=VerticalAlignment.Center;
+        if(task==PhoneTask.FullSetup)
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width=GridLength.Auto });
+            var art=PhoneHero();
+            Grid.SetColumn(art,2);Grid.SetColumn(arrow,3);row.Children.Add(art);
+            row.SizeChanged+=(_,e)=>art.Visibility=e.NewSize.Width>=540?Visibility.Visible:Visibility.Collapsed;
+            button.Background=_accessibility.HighContrast?null:Ink(Dark?0x152731u:0xe7f4ffu);
+            button.MinHeight=150;
+        }
         row.Children.Add(icon); row.Children.Add(words); row.Children.Add(arrow); button.Content = row;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, id);
@@ -149,6 +172,7 @@ public sealed partial class ShellView
     {
         if (_phonePageHost == null) return;
         _phoneStep = Math.Clamp(_phoneStep, 0, PhoneStepCount - 1);
+        ClearPhoneArt();
         _phonePageHost.Children.Clear();
         _phoneMessage = null; _phoneActions = null;
         _phoneProgress = null; _phoneProgressLabel = null;
@@ -163,11 +187,12 @@ public sealed partial class ShellView
             case 0: PhoneDeveloperPage(); break;
             case 1: PhoneDebuggingPage(); break;
             case 2: PhoneSukutPage(); break;
-            case 3: PhoneInstallPage(); break;
-            default: PhoneAllowPage(); break;
+            default: PhoneInstallPage(); break;
         }
         if (_phoneStepLabel != null) _phoneStepLabel.Text = _phoneTask == PhoneTask.FullSetup ? L($"Step {_phoneStep + 1} of {PhoneStepCount}", $"الخطوة {_phoneStep + 1} من {PhoneStepCount}") : "";
-        if (_phoneNext != null) { _phoneNext.Visibility = _phoneTask == PhoneTask.FullSetup ? Visibility.Visible : Visibility.Collapsed; _phoneNext.Content = _phoneStep == PhoneStepCount - 1 ? L("Done", "تمّ") : L("Next", "التالي"); }
+        if (_phoneDevices!=null && animate) _=RefreshPhoneQuietly();
+        if(_phoneStepLabel!=null)_phoneStepLabel.Visibility=_phoneTask==PhoneTask.FullSetup?Visibility.Visible:Visibility.Collapsed;
+        if (_phoneNext != null) { _phoneNext.Visibility = _phoneTask == PhoneTask.FullSetup ? Visibility.Visible : Visibility.Collapsed; _phoneNext.Content = _phoneStep == PhoneStepCount - 1 ? L("Close guide", "إغلاق الدليل") : L("Next", "التالي"); }
         SetPhoneActionsEnabled(!_phoneBusy);
         ArabicTypography.Apply(PhonePanel, Arabic);
         QueueTypography();
@@ -202,7 +227,7 @@ public sealed partial class ShellView
 
     private StackPanel PhoneBullets(params (string Glyph, string Color, string Title, string Detail)[] items)
     {
-        var list = new StackPanel { Spacing = 10 };
+        var list = new StackPanel { Spacing = 12 };
         foreach (var item in items)
         {
             var row = new Grid { ColumnSpacing = 10 };
@@ -210,12 +235,12 @@ public sealed partial class ShellView
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var icon = new FontIcon { Glyph = item.Glyph, FontSize = PhoneIconSize, Width = PhoneIconSize, Height = PhoneIconSize, VerticalAlignment = VerticalAlignment.Center };
             if (PhoneBrush(item.Color) is { } mark) icon.Foreground = mark;
-            var text = new StackPanel { Spacing = 2 };
+            var text = new StackPanel { Spacing = 5 };
             text.Children.Add(new TextBlock { Text = item.Title, FontSize = 16, Style = PhoneText(item.Color), TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock { Text = item.Detail, FontSize = 14, Style = PhoneText("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(text, 1);
             row.Children.Add(icon); row.Children.Add(text);
-            list.Children.Add(row);
+            list.Children.Add(new Border { Style=PhoneText("SetupGuideCard"), Padding=new Thickness(18), Child=row });
         }
         return list;
     }
@@ -236,39 +261,14 @@ public sealed partial class ShellView
         return border;
     }
 
-    private Expander PhonePicture(string picture)
-    {
-        var expander = new Expander { Header = picture.Contains("developer") ? L("Show developer options", "عرض صورة خيارات المطوّر") : L("Show USB debugging", "عرض صورة تصحيح USB"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        expander.Expanding += (_, _) => expander.Content = new Image {
-            Source = new BitmapImage(new Uri("ms-appx:///Assets/Setup/" + picture)) { DecodePixelWidth = 520 },
-            MaxHeight = 330, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
-        expander.Collapsed += (_, _) => expander.Content = null;
-        return expander;
-    }
-
     private void PhoneUsbHelpPage()
     {
-        var page = PhonePage(L("Connect your phone", "توصيل هاتفك"));
-        page.Children.Add(PhoneBullets(("\uE713", "ModeOptimizedText", L("1 · Enable developer options", "١ · تفعيل خيارات المطوّر"),
-            L("Settings → About phone → tap Build number seven times. On Xiaomi, tap OS version.", "الإعدادات ← حول الهاتف ← اضغط رقم الإصدار سبع مرات. في شاومي اضغط إصدار النظام."))));
-        page.Children.Add(PhonePicture("phone-developer-options.png"));
-        page.Children.Add(PhoneBullets(("\uE72E", "ModeOptimizedText", L("2 · Enable USB debugging", "٢ · تفعيل تصحيح USB"),
-            L("Open Developer options and turn on USB debugging.", "افتح خيارات المطوّر وشغّل تصحيح USB."))));
-        page.Children.Add(PhonePicture("phone-usb-debugging.png"));
-        page.Children.Add(PhoneBullets(("\uE73E", "ModeHalalText", L("3 · Connect and approve", "٣ · التوصيل والموافقة"),
-            L("Use a USB data cable, unlock the phone and approve this PC on the phone.", "استخدم كابل USB للبيانات، وافتح قفل الهاتف ووافق على اتصال هذا الحاسوب."))));
-        PhoneToolActions(page, "Check connection", "التحقّق من الاتصال", _ => Task.FromResult(L("Phone connected. Install Sukut or activate its audio worker.", "الهاتف متصل. ثبّت سُكوت أو فعّل عامل الصوت.")), "\uE721");
-    }
-
-    private void PhoneOverviewPage()
-    {
-        var page = PhonePage(L("What you need", "ما تحتاجه"));
-        page.Children.Add(PhoneBody(L("Sukut uses its own audio worker on your phone. Install the app, then activate it over USB. No root or separate Android app is needed.", "يستخدم سُكوت عامل صوت خاصًا به في هاتفك. ثبّت التطبيق، ثم فعّله عبر USB؛ لا تحتاج إلى روت أو تطبيق أندرويد آخر.")));
+        var page = PhonePage(L("USB connection help","المساعدة في اتصال USB"));
         page.Children.Add(PhoneBullets(
-            ("\uE945", "ModeOptimizedText", L("A USB data cable", "كابل USB للبيانات"), L("Unlock your phone and approve this PC.", "افتح قفل الهاتف ووافق على اتصال هذا الحاسوب.")),
-            ("\uE774", "ModeHalalText", L("Internet, once", "إنترنت لمرة واحدة"), L("Only the official Google USB tools need downloading.", "يلزم تنزيل أدوات USB الرسمية من Google فقط."))));
-        page.Children.Add(PhoneNote("ModeHalalText", L("After activation you can unplug USB. Activate again after a phone restart, an app update or if Android ends the worker.", "بعد التفعيل يمكنك فصل USB. أعد التفعيل بعد إعادة تشغيل الهاتف أو تحديث التطبيق أو إنهاء أندرويد لعامل الصوت.")));
+            ("\uE713","ModeHalalText",L("Enable developer options","فعّل خيارات المطوّر"),L("In About phone, tap Build number seven times. On Xiaomi, tap OS version.","في «حول الهاتف»، اضغط رقم الإصدار سبع مرات. في شاومي اضغط إصدار النظام.")),
+            ("\uE88E","ModeOptimizedText",L("Turn on USB debugging","شغّل تصحيح USB"),L("Find it in Developer options and connect a USB data cable.","افتح خيارات المطوّر ثم وصّل كابل USB يدعم نقل البيانات.")),
+            ("\uE72E","ModeStrictText",L("Unlock and approve","افتح القفل ووافق"),L("Allow this computer on your phone. Select the phone shown here to refresh or switch devices.","اسمح لهذا الكمبيوتر بالاتصال. اضغط على الهاتف المعروض هنا للتحديث أو لتغيير الجهاز."))));
+        GuidePanel(page,1);
     }
 
     private void PhoneDeveloperPage()
@@ -277,8 +277,7 @@ public sealed partial class ShellView
         page.Children.Add(PhoneBullets(
             ("\uE713", "AccentText", L("Open Settings → About phone", "افتح الإعدادات ← حول الهاتف"), L("Find Build number. On Xiaomi, use OS version.", "ابحث عن رقم الإصدار. في شاومي استخدم إصدار النظام.")),
             ("\uE73E", "GainRaised", L("Tap seven times", "اضغط سبع مرات"), L("Enter your phone PIN if asked. Then open Developer options.", "أدخل رمز قفل هاتفك إذا طُلب، ثم افتح خيارات المطوّر."))));
-        page.Children.Add(PhonePicture("phone-developer-options.png"));
-        page.Children.Add(PhoneNote("ModeOptimizedText", L("You will see a warning that these options are for developers. That is normal.", "ستظهر رسالة تحذير بأن هذه الخيارات للمطوّرين. هذا طبيعي.")));
+        GuidePanel(page,0);
     }
 
     private void PhoneDebuggingPage()
@@ -287,40 +286,49 @@ public sealed partial class ShellView
         page.Children.Add(PhoneBullets(
             ("\uE713", "AccentText", L("Turn on USB debugging", "شغّل تصحيح USB"), L("You’ll find it in Developer options.", "تجده في خيارات المطوّر.")),
             ("\uE88E", "GainRaised", L("Connect and allow this PC", "وصّل الهاتف واسمح لهذا الحاسوب"), L("Use a USB data cable. Keep the phone unlocked and tap Allow.", "استخدم كابل USB للبيانات، وأبقِ الهاتف مفتوحًا ثم اضغط السماح."))));
-        page.Children.Add(PhonePicture("phone-usb-debugging.png"));
-        page.Children.Add(PhoneNote("ModeOptimizedText", L("If installation is blocked, also allow Install via USB on the phone.", "إذا حُظر التثبيت، اسمح أيضًا بـ«التثبيت عبر USB» في الهاتف.")));
+        GuidePanel(page,1);
     }
 
     private void PhoneInstallPage()
     {
         var page = PhonePage(L("Activate Sukut", "تفعيل سُكوت"));
-        page.Children.Add(PhoneBody(L("Keep your phone unlocked and activate Sukut. Wait for Audio worker ready, then choose a mode and press Start on the phone.", "أبقِ الهاتف مفتوحًا وفعّل سُكوت. انتظر ظهور «عامل الصوت جاهز»، ثم اختر وضعًا واضغط التشغيل في الهاتف.")));
-        PhoneToolActions(page, "Activate Sukut", "تفعيل سُكوت", device => _phoneTools.ActivateSukut(device), "\uE768");
-        page.Children.Add(PhoneNote("AccentText", L("Activation does not start audio. Press Start in Sukut on your phone. Activate again after a phone restart or update.", "التفعيل لا يشغّل الصوت. اضغط زر التشغيل في سُكوت على هاتفك. أعد التفعيل بعد إعادة تشغيل الهاتف أو تحديث التطبيق.")));
-        var stop = PhoneActionButton("Deactivate worker", "إلغاء تفعيل عامل الصوت", async () => await _phoneTools.DeactivateSukut(await GetPhone()), "\uE71A");
+        page.Children.Add(PhoneBody(L("Keep your phone unlocked. Once the worker is ready, press Start in Sukut on your phone.","أبقِ هاتفك مفتوحًا. عندما يصبح عامل الصوت جاهزًا، اضغط زر التشغيل في سُكوت على الهاتف.")));
+        _activateWorkerButton=PhoneToolActions(page,"Activate Sukut","تفعيل سُكوت",async device=>{
+            _activating=true;UpdatePhoneArt();
+            try { return await _phoneTools.ActivateSukut(device,ConfirmPhoneInstall); }
+            finally { _activating=false;UpdatePhoneArt(); }
+        },"\uE768");
+        var stop = PhoneActionButton("Deactivate worker", "إلغاء تفعيل عامل الصوت", async () => await _phoneTools.DeactivateSukut(await GetPhone()), "\uE71A", confirmStop:true);
+        stop.HorizontalAlignment=HorizontalAlignment.Left;
+        stop.Style=PhoneText("SoftCard");
+        _stopWorkerButton=stop;
         _phoneActions!.Children.Add(stop);
+        GuidePanel(page,3);
+        page.Children.Add(PhoneNote("AccentText", L("Turning off Developer options stops the worker. You’ll need the computer to activate it again.", "إيقاف خيارات المطوّر يوقف عامل الصوت. ستحتاج إلى الكمبيوتر لتفعيله من جديد.")));
     }
 
-    private void PhoneAllowPage()
+
+    private async Task<bool> ConfirmPhoneInstall()
     {
-        var page = PhonePage(L("Ready — and easy next time", "جاهز، وبخطوات أسهل لاحقًا"));
-        page.Children.Add(PhoneBody(L("On the phone, choose a mode and press Start on Home.", "في الهاتف، اختر وضعًا واضغط زر التشغيل في الرئيسية.")));
-        page.Children.Add(PhoneBullets(
-            ("\uE713", "AccentText", L("When activation is needed again", "عندما تحتاج إلى التفعيل مجددًا"), L("Enable USB debugging in Android Settings, then connect the USB cable.", "فعّل تصحيح USB من إعدادات أندرويد، ثم وصّل كابل USB.")),
-            ("\uE768", "GainRaised", L("Activate Sukut", "فعّل سُكوت"), L("Choose Phone → Activate Sukut here. Keep debugging enabled if turning it off stops the worker.", "اختر هنا الهاتف ← تفعيل سُكوت. أبقِ التصحيح مفعّلًا إذا كان إيقافه يوقف عامل الصوت."))));
-        page.Children.Add(PhoneNote("ModeOptimizedText", L("Repeat activation after a phone restart, an app update or if Android ends the worker. The shortcut does not enable debugging automatically.", "أعد التفعيل بعد إعادة تشغيل الهاتف أو تحديث التطبيق أو إنهاء أندرويد لعامل الصوت. لا يفعّل الاختصار تصحيح الأخطاء تلقائيًا.")));
+        if (_quitting || PhonePanel==null || Root.XamlRoot==null || _pickerOpen) return false;
+        var dialog=NewPicker(L("Install over USB?","تثبيت عبر USB؟"),
+            PhoneBody(L("Google Play couldn’t open. Install the copy of Sukut included with this PC app on the connected phone?",
+                "تعذّر فتح جوجل بلاي. هل تريد تثبيت نسخة سُكوت المرفقة بتطبيق الكمبيوتر على الهاتف المتصل؟")));
+        dialog.PrimaryButtonText=L("Install","تثبيت");
+        _pickerOpen=true;
+        try { return await dialog.ShowAsync()==ContentDialogResult.Primary; }
+        finally { _pickerOpen=false; }
     }
 
     private void PhoneSukutPage()
     {
-        var page=PhonePage(L("Install Sukut from Google Play","ثبّت سُكوت من جوجل بلاي"));
-        page.Children.Add(PhoneBody(L("Sukut opens its Google Play page on your phone. Google Play then keeps it up to date.","يفتح سُكوت صفحته في جوجل بلاي على هاتفك، وبعدها يحدّثه جوجل بلاي تلقائيًا.")));
+        var page=PhonePage(L("Sukut for Android","سُكوت لأندرويد"));
         page.Children.Add(PhoneBullets(
-            ("\uE895", "AccentText", L("1 · Open Google Play","١ · افتح جوجل بلاي"), L("Choose Install Sukut below. Keep the phone unlocked.","اختر «تثبيت سُكوت» في الأسفل، وأبقِ الهاتف مفتوحًا.")),
-            ("\uE8FB", "GainRaised", L("2 · Tap Install on the phone","٢ · اضغط «تثبيت» في الهاتف"), L("Wait until Google Play shows Open. Sign in to Google Play first if it asks.","انتظر حتى يظهر «فتح» في جوجل بلاي. سجّل الدخول إلى جوجل بلاي أولًا إذا طُلب منك.")),
-            ("\uE768", "ModeHalalText", L("3 · Come back and activate","٣ · عُد وفعّل"), L("Then choose Next and Activate Sukut here.","ثم اختر «التالي» و«تفعيل سُكوت» هنا."))));
-        page.Children.Add(PhoneNote("ModeOptimizedText", L("Already installed? This opens Sukut instead. Phones without Google Play get the version included with this app.","مثبّت بالفعل؟ سيفتح سُكوت بدلًا من ذلك. الهواتف التي لا تحتوي على جوجل بلاي تحصل على النسخة المرفقة بهذا التطبيق.")));
-        PhoneToolActions(page,"Install Sukut","تثبيت سُكوت",device=>_phoneTools.SetupSukut(device),"\uE895");
+            ("\uE8A7","ModeHalalText",L("Open the store on your phone","افتح المتجر على هاتفك"),L("Connect and unlock your phone. If Sukut is up to date, it opens directly.","وصّل هاتفك وافتح قفله. إذا كان سُكوت محدّثًا، فسيفتح مباشرةً.")),
+            ("\uE73E","ModeOptimizedText",L("Tap Install or Update","اضغط تثبيت أو تحديث"),L("Wait until Google Play shows Open, then return here for activation.","انتظر ظهور «فتح» في جوجل بلاي، ثم عُد إلى هنا للتفعيل."))));
+        _playButton=PhoneToolActions(page,"Open Google Play","افتح جوجل بلاي",device=>_phoneTools.SetupSukut(device,ConfirmPhoneInstall),"\uE8A7");
+        UpdatePhoneArt();
+        GuidePanel(page,2);
     }
 
     private Button PhoneToolActions(StackPanel page, string en, string ar, Func<PhoneDevice, Task<string>> action, string? glyph = null)
@@ -328,7 +336,7 @@ public sealed partial class ShellView
         _phoneActions = new StackPanel { Spacing = 12 };
         var primary = PhoneActionButton(en, ar, async () => await action(await GetPhone()), glyph);
         primary.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
-        primary.MinHeight = 52; primary.FontSize = 16; primary.Padding = new Thickness(16, 12, 16, 12);
+        primary.HorizontalAlignment=HorizontalAlignment.Left; primary.MinHeight = 44; primary.FontSize = 15; primary.Padding = new Thickness(18, 10, 18, 10);
         _phoneActions.Children.Add(primary);
         page.Children.Add(_phoneActions);
         _phoneProgress = new ProgressBar { Visibility = Visibility.Collapsed, IsIndeterminate = true };
@@ -359,8 +367,11 @@ public sealed partial class ShellView
     private async Task<PhoneDevice> GetPhone()
     {
         if (!_phoneTools.AdbReady) await _phoneTools.Prepare(PhoneDownloadProgress());
+        var expected = _phoneSelected?.Serial;
         await RefreshPhoneDevices();
         var device = PhoneSelected();
+        if (expected!=null && expected!=device.Serial)
+            throw new IOException(L("The connected phone changed. Check the selected phone and try again.","تغيّر الهاتف المتصل. تحقّق من الهاتف المختار ثم أعد المحاولة."));
         if (device.State != "device") throw new IOException(device.State == "unauthorized"
             ? L("Allow USB debugging on the phone, then try again.", "وافق على تصحيح USB في الهاتف، ثم أعد المحاولة.")
             : L("The phone is offline. Reconnect the USB cable.", "الهاتف غير متصل. أعد توصيل كابل USB."));
@@ -380,36 +391,83 @@ public sealed partial class ShellView
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, text);
     }
 
-    private Button PhoneActionButton(string en, string ar, Func<Task<string>> action, string? glyph = null)
+    private Button PhoneActionButton(string en, string ar, Func<Task<string>> action, string? glyph = null, bool confirmStop=false)
     {
-        var button = new Button { Content = L(en, ar), MinHeight = 44, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var button = new Button { Content = L(en, ar), MinHeight = 44, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(11), HorizontalAlignment = HorizontalAlignment.Stretch };
         if (glyph != null) SetPhoneButtonLabel(button, glyph, L(en, ar));
-        button.Click += async (_, _) => await PhoneAction(action);
+        button.Click += async (_, _) =>
+        {
+            if(confirmStop)
+            {
+                var question=NewPicker(L("Deactivate the audio worker?","هل تريد إيقاف عامل الصوت؟"),
+                    PhoneBody(L("Filtering will stop on your phone. You’ll need to activate again.",
+                        "سيتوقف الترشيح على هاتفك وستحتاج إلى التفعيل من جديد.")));
+                question.PrimaryButtonText=L("Deactivate","إيقاف");
+                if(await question.ShowAsync()!=ContentDialogResult.Primary)return;
+            }
+            await PhoneAction(action);
+        };
         return button;
     }
 
-    private ComboBox PhoneDevicePicker()
+    private async void ChoosePhone_Click(object sender,RoutedEventArgs args)
     {
-        _phoneDevices = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, DisplayMemberPath = "Label", PlaceholderText = L("Choose phone", "اختر الهاتف"), MaxDropDownHeight = 240, ItemsSource = _phoneKnown, SelectedItem = _phoneSelected };
-        _phoneDevices.SelectionChanged += async (_, _) => {
-            if (_applyingPhone || _phoneDevices?.SelectedItem is not PhoneDevice device) return;
-            _phoneSelected = device;UpdatePhoneConnectionCard();await ReadPhoneInfo(device);
-
+        if(_phoneBusy || _pickerOpen || _quitting || Root.XamlRoot==null)return;
+        var rows=new StackPanel { Spacing=10, Width=Math.Clamp(Viewport.ActualWidth-124,224,424) };
+        var dialog=NewPicker(L("Choose a phone","اختر هاتفًا"),rows);
+        PhoneDevice? selected=null;
+        var scan=new Button { Style=PhoneText("SoftCard"),HorizontalAlignment=HorizontalAlignment.Stretch,MinHeight=44 };
+        SetPhoneButtonLabel(scan,"\uE72C",L("Refresh devices","تحديث الأجهزة"));
+        void Populate()
+        {
+            rows.Children.Clear();
+            foreach(var phone in _phoneKnown)
+            {
+                string detail=phone.State switch {
+                    "device"=>L("Connected via USB","متصل عبر USB"),
+                    "unauthorized"=>L("Approve USB debugging on this phone","وافق على تصحيح USB في هذا الهاتف"),
+                    _=>L("Offline · check cable","غير متصل · تحقّق من الكابل") };
+                var button=PickerRow(phone.Label,"\uE8EA",_phoneSelected?.Serial==phone.Serial,null,detail);
+                button.Click+=(_,_)=>{selected=phone;dialog.Hide();};
+                rows.Children.Add(button);
+            }
+            if(_phoneKnown.Count==0)rows.Children.Add(PhoneBody(L("Connect an unlocked phone with USB debugging enabled.","وصّل هاتفًا مفتوح القفل مع تفعيل تصحيح USB.")));
+            rows.Children.Add(scan);
+        }
+        Populate();
+        scan.Click+=async (_,_)=>{
+            scan.IsEnabled=false;
+            SetPhoneButtonLabel(scan,"\uE895",L("Checking USB…","جارٍ التحقّق من USB…"));
+            try { await RefreshPhoneDevices(); Populate(); }
+            catch(Exception) {
+                Populate();
+                if (_phoneKnown.Count!=0 || !_phoneTools.AdbReady)
+                    rows.Children.Insert(0,PhoneBody(L("Couldn’t refresh. Check the USB cable and internet connection.","تعذّر التحديث. تحقّق من كابل USB واتصال الإنترنت.")));
+            }
+            finally { scan.IsEnabled=true; SetPhoneButtonLabel(scan,"\uE72C",L("Refresh devices","تحديث الأجهزة")); }
         };
-        return _phoneDevices;
+        _pickerOpen=true;
+        try {await dialog.ShowAsync();}
+        finally {_pickerOpen=false;}
+        if(selected==null || _quitting || _phoneBusy || PhonePanel==null)return;
+        var device=_phoneKnown.FirstOrDefault(d=>d.Serial==selected.Serial);
+        if(device==null)return;
+        _phoneSelected=device;
+        if(_phoneMessage!=null)_phoneMessage.IsOpen=false;
+        UpdatePhoneConnectionCard();
+        await ReadPhoneInfo(device);
     }
 
-    private PhoneDevice PhoneSelected() => _phoneDevices?.SelectedItem as PhoneDevice ?? _phoneSelected ?? throw new IOException(L("Select your phone first.", "اختر هاتفك أولًا."));
+    private PhoneDevice PhoneSelected() => _phoneSelected ?? throw new IOException(L("Select your phone first.", "اختر هاتفك أولًا."));
 
     private async Task<string> RefreshPhoneDevicesCore()
     {
         if (!_phoneTools.AdbReady) await _phoneTools.Prepare(PhoneDownloadProgress());
         var devices = await _phoneTools.Devices();
         _phoneKnown = devices;
-        _phoneSelected = PhoneTools.SelectDevice(devices, _phoneSelected?.Serial);
-        _applyingPhone=true;
-        if (_phoneDevices != null) { _phoneDevices.ItemsSource = null; _phoneDevices.ItemsSource = _phoneKnown; _phoneDevices.SelectedItem = _phoneSelected; }
-        _applyingPhone=false;UpdatePhoneConnectionCard();
+        _phoneSelected = devices.Find(d=>d.Serial==_phoneSelected?.Serial) ?? PhoneTools.SelectDevice(devices, null);
+        if(_phoneSelected?.Serial!=_phoneInfoSerial)_phoneInfo=null;
+        UpdatePhoneConnectionCard();
         if(_phoneSelected is {} selected)await ReadPhoneInfo(selected);
         if (devices.Count == 0) throw new IOException(L("Connect your phone by USB and allow debugging.", "وصّل الهاتف عبر USB واسمح بتصحيح USB."));
         return L("Phone connected.", "الهاتف متصل.");
@@ -418,7 +476,6 @@ public sealed partial class ShellView
     private void SetPhoneActionsEnabled(bool enabled)
     {
         if (_phoneActions != null) { _phoneActions.IsHitTestVisible = enabled; _phoneActions.Opacity = enabled ? 1 : .6; }
-        if(_phoneRefreshButton!=null)_phoneRefreshButton.IsEnabled=enabled;
         if(_phoneDevices!=null)_phoneDevices.IsEnabled=enabled;
         if (_phoneBack != null) _phoneBack.IsEnabled = enabled;
         if (_phoneNext != null) _phoneNext.IsEnabled = enabled;
@@ -430,7 +487,7 @@ public sealed partial class ShellView
         SetPhoneActionsEnabled(false);
         var message = _phoneMessage;
         if (message != null) { message.IsOpen = true; message.Severity = InfoBarSeverity.Informational; message.Message = L("Working… Check the phone for prompts.", "جارٍ التنفيذ… تحقّق من طلبات الهاتف."); }
-        try { string result = await action(); if (message != null) { message.Severity = result == PhoneTools.ComputerShortcutUnavailable ? InfoBarSeverity.Warning : InfoBarSeverity.Success; message.Message = Arabic ? result switch {
+        try { string result = await action(); if (message != null) { message.Severity = result == PhoneTools.InstallCancelled ? InfoBarSeverity.Informational : result == PhoneTools.ComputerShortcutUnavailable ? InfoBarSeverity.Warning : InfoBarSeverity.Success; message.Message = Arabic ? result switch {
             "Sukut is already installed. Your settings are kept." => "سُكوت مثبّت بالفعل. إعداداتك محفوظة.",
             "Sukut installed. Continue to open it on the phone." => "تم تثبيت سُكوت. تابع لفتحه في الهاتف.",
             "Sukut updated. Your settings are kept." => "تم تحديث سُكوت. إعداداتك محفوظة.",
@@ -438,6 +495,7 @@ public sealed partial class ShellView
             "Sukut opened. Activate its audio worker, then press Start on the phone." => "تم فتح سُكوت. فعّل عامل الصوت، ثم اضغط زر التشغيل في الهاتف.",
             "Tools ready. Refresh devices." => "الأدوات جاهزة. حدّث قائمة الأجهزة.",
             "Sukut is installed and ready for activation." => "سُكوت مثبّت وجاهز للتفعيل.",
+            PhoneTools.InstallCancelled => "أُلغي التثبيت.",
             PhoneTools.PlayInstallMessage => "جوجل بلاي مفتوح على هاتفك. اضغط «تثبيت» (أو «تحديث»)، وانتظر حتى ينتهي، ثم عُد واختر «تفعيل سُكوت».",
             PhoneTools.PlayActivationMessage => "سُكوت غير مثبّت بعد. جوجل بلاي مفتوح على هاتفك: اضغط «تثبيت»، وانتظر حتى ينتهي، ثم اضغط «تفعيل سُكوت» مجددًا.",
             "Sukut audio worker is already ready. Press Start on the phone." => "عامل الصوت جاهز بالفعل. اضغط زر التشغيل في الهاتف.",
@@ -461,7 +519,7 @@ public sealed partial class ShellView
                 _ when detail.Contains("Sukut APK", StringComparison.OrdinalIgnoreCase)
                     => L("The included Sukut APK is missing or damaged. Use the complete Sukut folder.", "ملف تثبيت سُكوت المرفق مفقود أو تالف. استخدم مجلد سُكوت كاملًا."),
                 _ when detail.Contains("Sukut is not installed", StringComparison.OrdinalIgnoreCase)
-                    => L("Sukut is not installed. Choose Install Sukut first.", "سُكوت غير مثبّت. اختر تثبيت سُكوت أولًا."),
+                    => L("Sukut is not installed. Open Google Play to install it first.", "سُكوت غير مثبّت. افتح جوجل بلاي لتثبيته أولًا."),
                 _ => detail
             };
         } }

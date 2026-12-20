@@ -1,5 +1,6 @@
-﻿#include "dsp/StreamingDsp.h"
+#include "dsp/StreamingDsp.h"
 
+#include "dsp/CpuMask.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -75,7 +76,9 @@ class StreamingDsp::Impl {
     std::copy_n(frame_.begin(), dry.size(), dry.begin());
     std::copy(frame_.begin() + dry.size(), frame_.end(), history_.begin());
 
+    reused_=false;
     if (!run_model) {
+      mask_.Next(0);
       wet = dry;
       if (trace != nullptr) {
         *trace = HopTrace{};
@@ -86,13 +89,23 @@ class StreamingDsp::Impl {
     }
 
     const Spectrum left_spectrum = AnalyzeChannel(0, left_time_, left_raw_);
-    const Spectrum right_spectrum = AnalyzeChannel(1, right_time_, right_raw_);
+    bool mono=true;
+    for (size_t i=0;i<frame_.size();i+=2) if (frame_[i]!=frame_[i+1]) { mono=false; break; }
+    const Spectrum right_spectrum = mono ? left_spectrum : AnalyzeChannel(1, right_time_, right_raw_);
     const auto model_left = PackModelInput(left_spectrum);
-    const auto model_right = PackModelInput(right_spectrum);
+    const auto model_right = mono ? model_left : PackModelInput(right_spectrum);
 
     SeparationModel::SourceHeads heads;
     if (trace != nullptr) trace->state_before = model_.StateSnapshot();
-    model_.Process(model_left, model_right, heads);
+    const auto step=mask_.Next(first?0:cpu_level_);
+    reused_=step==CpuMask::Step::Reuse;
+    if (reused_) {
+      mask_.Apply(model_left,heads.voice_left,heads.music_left);
+      mask_.Apply(model_right,heads.voice_right,heads.music_right);
+    } else {
+      model_.Process(model_left, model_right, heads);
+      if(step==CpuMask::Step::Learn) mask_.Learn(model_left,model_right,heads);
+    }
     if (trace != nullptr) trace->state_after = model_.StateSnapshot();
 
     Spectrum wet_left = RemixSpectrum(left_spectrum, heads.voice_left,
@@ -101,6 +114,22 @@ class StreamingDsp::Impl {
     Spectrum wet_right = RemixSpectrum(right_spectrum, heads.voice_right,
                                        heads.music_right, voice_q12,
                                        music_q12, other_q12);
+    // Match the Android stereo isolation rule in Sukut only. Preserve the
+    // user's mix when music is deliberately present.
+    if (guard_high_band_ && music_q12==0) {
+      for (std::size_t bin=0;bin<kModelBins;++bin) {
+        const auto power=[bin](const auto& a) {
+          const float re=a[2*bin], im=a[2*bin+1];
+          return re*re+im*im;
+        };
+        const float music=power(heads.music_left)+power(heads.music_right);
+        const float voice=power(heads.voice_left)+power(heads.voice_right);
+        if(music<=voice || music<1e-10f)continue;
+        const float gain=1.f-.5f*(music-voice)/(music+voice);
+        wet_left[bin].real*=gain; wet_left[bin].imag*=gain;
+        wet_right[bin].real*=gain; wet_right[bin].imag*=gain;
+      }
+    }
     if (guard_high_band_ && music_q12 == 0 && other_q12 > 0) {
       // One shared stereo gain keeps the image stable above 16 kHz. Those
       // bins hold only the residual (original * other gain) after the remix.
@@ -129,7 +158,10 @@ class StreamingDsp::Impl {
     }
   }
 
+  void SetCpuSavings(int level) { cpu_level_=level; }
+  bool ReusedMask() const { return reused_; }
   void ResetNeuralState() {
+    mask_.Next(0);
     model_.Reset();
     synthesis_tail_.fill(0.0F);
     high_band_gain_ = 1.0F;
@@ -210,6 +242,9 @@ class StreamingDsp::Impl {
 
   std::vector<float> rise_;
   std::vector<float> hop_window_;
+  CpuMask mask_;
+  int cpu_level_=0;
+  bool reused_=false;
   SeparationModel model_;
   kiss_fftr_cfg forward_ = nullptr;
   kiss_fftr_cfg inverse_ = nullptr;
@@ -249,6 +284,8 @@ void StreamingDsp::Process(std::span<const float> interleaved_stereo,
                  other_q12, dry_output, wet_output, trace);
 }
 
+void StreamingDsp::SetCpuSavings(int level) { impl_->SetCpuSavings(level); }
+bool StreamingDsp::ReusedMask() const { return impl_->ReusedMask(); }
 void StreamingDsp::ResetNeuralState() { impl_->ResetNeuralState(); }
 void StreamingDsp::ResetAll() { impl_->ResetAll(); }
 void StreamingDsp::SetHighBandGuard(bool enabled) { impl_->SetHighBandGuard(enabled); }

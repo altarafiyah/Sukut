@@ -30,7 +30,7 @@ class Engine {
     int mode = 0;
     std::wstring source, capture, output;
     std::uint32_t pid = 0;
-    int buffering = 0;
+    int buffering = 0, cpu_savings = 0;
     bool cable_confirmed = false;
     int optimized_background_db = 0;
     cleanwave::OptimizedMix optimized_mix;
@@ -83,7 +83,7 @@ class Engine {
   ErrorFn error_ = nullptr;
   SelectFn select_ = nullptr;
   HandleFn refresh_ = nullptr, destroy_ = nullptr;
-  SetIntFn buffering_ = nullptr, amplification_ = nullptr, cable_ = nullptr;
+  SetIntFn cpu_ = nullptr, buffering_ = nullptr, amplification_ = nullptr, cable_ = nullptr;
   std::vector<char> buffer_;
 
   std::mutex mutex_;

@@ -57,7 +57,7 @@ bool RecoveryController::Complete(CleanerWork work,
     return false;
   }
   missed_ = slow ? missed_ + 1 : 0;
-  if (missed_ < 2) return false;
+  if (missed_ < (adaptive_ && burst_allowance_ >= std::chrono::milliseconds(60) ? 4u : 2u)) return false;
   paused_ = true;
   missed_ = healthy_ = 0;
   probe_backoff_ = burst_allowance_.count() != 0 ? 2 : kCooldownHops;
@@ -66,6 +66,6 @@ bool RecoveryController::Complete(CleanerWork work,
   return true;
 }
 
-void RecoveryController::Reset() { *this = RecoveryController(burst_allowance_); }
+void RecoveryController::Reset() { const bool smart=adaptive_; *this = RecoveryController(burst_allowance_); adaptive_=smart; }
 
 }  // namespace cleanwave

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <array>
 #include <cstddef>
@@ -58,6 +58,8 @@ class StreamingDsp final {
                HopStereo& dry_output, HopStereo& wet_output,
                HopTrace* trace = nullptr);
 
+  void SetCpuSavings(int level);
+  bool ReusedMask() const;
   void ResetNeuralState();
   void ResetAll();
 

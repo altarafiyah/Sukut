@@ -22,7 +22,7 @@ public sealed partial class ShellView
 
     private void StartBrand()
     {
-        if (BrandName == null || !_visible || Minimized || _setupVisible || _page != 1 || !AboutInView()) return;
+        if (BrandName == null || !_visible || Minimized || _setupVisible || _page != 2 || !AboutInView()) return;
         if (!_uiSettings.AnimationsEnabled || _accessibilitySettings.HighContrast) { StopBrand(); return; }
         if (_brandRunning) return;
         try
@@ -89,10 +89,11 @@ public sealed partial class ShellView
     {
         if (_brandSprite != null) _brandSprite.Size = new Vector2((float)args.NewSize.Width, (float)args.NewSize.Height);
     }
-    private static WinColor BrandHue(double hue)
+    private WinColor BrandHue(double hue)
     {
-        double k = hue * 6, x = 1 - Math.Abs(k % 2 - 1);
-        (double r, double g, double b) = k < 1 ? (1d, x, 0d) : k < 2 ? (x, 1d, 0d) : k < 3 ? (0d, 1d, x) : k < 4 ? (0d, x, 1d) : k < 5 ? (x, 0d, 1d) : (1d, 0d, x);
-        return WinColor.FromArgb(255, (byte)(55 + r * 200), (byte)(55 + g * 200), (byte)(55 + b * 200));
+        ReadOnlySpan<uint> palette = Dark
+            ? [0xff9898,0xffc673,0x99e6a3,0x63ddff,0xadb4ff,0xf698ff]
+            : [0xba2446,0x9f5400,0x147143,0x007381,0x3545c0,0x9633af];
+        return Rgb(palette[(int)Math.Round(hue*6)%6]);
     }
 }

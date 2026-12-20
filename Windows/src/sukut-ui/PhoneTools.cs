@@ -194,7 +194,7 @@ internal sealed partial class PhoneTools
     public async Task<string> InstallSukut(PhoneDevice device, bool update = false)
     {
         var status = await SukutStatus(device);
-        if (update && status.InstalledCode == null) throw new IOException("Sukut is not installed. Choose Install Sukut first.");
+        if (update && status.InstalledCode == null) throw new IOException("Sukut is not installed. Open Google Play to install it first.");
         if (status.InstalledCode != null && !update) return "Sukut is already installed. Your settings are kept.";
         if (status.IsCurrent) return "Sukut is already up to date. Your settings are kept.";
         string apk = Path.Combine(AppContext.BaseDirectory, "Assets", "Phone", "Sukut.apk");
@@ -243,11 +243,13 @@ internal sealed partial class PhoneTools
     }
     // Install Sukut: from Google Play on the phone (the Play app keeps it updated). Phones
     // without Google Play get the APK bundled with this app, as before.
-    public async Task<string> SetupSukut(PhoneDevice device)
+    internal const string InstallCancelled = "Installation cancelled.";
+    public async Task<string> SetupSukut(PhoneDevice device, Func<Task<bool>> confirmUsb)
     {
         var status = await SukutStatus(device);
         if (status.InstalledCode != null && status.InstalledCode >= status.BundledCode) { await OpenSukut(device); return "Sukut is installed and ready for activation."; }
         if (await OpenGooglePlay(device)) return PlayInstallMessage;
+        if (!await confirmUsb()) return InstallCancelled;
         return await SetupSukutCore(()=>SukutStatus(device), update=>InstallSukut(device,update),()=>OpenSukut(device));
     }
 

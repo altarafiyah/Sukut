@@ -1,58 +1,33 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Windows.Foundation;
-using Windows.System;
 
 namespace Sukut;
 
 public sealed partial class ShellView
 {
-    private readonly DispatcherTimer _advancedHold = new() { Interval = TimeSpan.FromMilliseconds(AdvancedMixAccess.HoldMilliseconds) };
-    private Point _advancedPress;
+    private readonly AdvancedMixAccess _mixClicks=new();
     private ContentDialog? _advancedDialog;
-    /** The Optimized card the hold is attached to; Home loads lazily and can be recreated. */
-    private RadioButton? _advancedHoldCard;
-    /** Constructor: only what does not touch Home's controls (they may not exist yet, e.g. setup on first run). */
-    private void InitializeAdvancedMixHold()
-    {
-        _advancedHold.Tick += async (_, _) =>
-        {
-            _advancedHold.Stop();
-            if (_quitting || !_visible || Minimized || OptimizedCard is null || HomePanel is null || !OptimizedCard.IsEnabled || HomePanel.Visibility != Visibility.Visible) return;
-            OptimizedCard.ReleasePointerCaptures();
-            if(_preferences.AdvancedOptimized) await DisableAdvancedMix(); else await OpenAdvancedMix();
-        };
-        _window.Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated) _advancedHold.Stop(); };
-    }
-    /** From HomePanel_Loaded: attach the hold to the current Optimized card once per instance. */
-    private void AttachAdvancedMixHold()
-    {
-        if (OptimizedCard is null || ReferenceEquals(_advancedHoldCard, OptimizedCard)) return;
-        _advancedHoldCard = OptimizedCard;
-        if (AdvancedAccessNotice is not null) AdvancedAccessNotice.Closed += (_, _) => AdvancedAccessNotice.Visibility=Visibility.Collapsed;
-        OptimizedCard.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
-        {
-            var point = e.GetCurrentPoint(OptimizedCard);
-            if (!point.Properties.IsLeftButtonPressed && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse) return;
-            _advancedPress = point.Position; _advancedHold.Stop(); _advancedHold.Interval=TimeSpan.FromMilliseconds(AdvancedMixAccess.HoldDuration(_preferences.AdvancedOptimized)); _advancedHold.Start();
-        }), true);
-        OptimizedCard.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, e) =>
-        {
-            var point = e.GetCurrentPoint(OptimizedCard).Position;
-            if (Math.Abs(point.X - _advancedPress.X) > 10 || Math.Abs(point.Y - _advancedPress.Y) > 10) _advancedHold.Stop();
-        }), true);
-        foreach (var signal in new[] { UIElement.PointerReleasedEvent, UIElement.PointerCanceledEvent, UIElement.PointerCaptureLostEvent, UIElement.PointerExitedEvent })
-            OptimizedCard.AddHandler(signal, new PointerEventHandler((_, _) => _advancedHold.Stop()), true);
-        OptimizedCard.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, e) =>
-        {
-            if (e.Key is VirtualKey.Space or VirtualKey.Enter && !e.KeyStatus.WasKeyDown) { _advancedHold.Stop(); _advancedHold.Interval=TimeSpan.FromMilliseconds(AdvancedMixAccess.HoldDuration(_preferences.AdvancedOptimized)); _advancedHold.Start(); }
-        }), true);
-        OptimizedCard.AddHandler(UIElement.KeyUpEvent, new KeyEventHandler((_, _) => _advancedHold.Stop()), true);
-        OptimizedCard.Unloaded += (_, _) => _advancedHold.Stop();
-        HomePanel.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => _advancedHold.Stop());
+    private RadioButton? _mixClickCard;
 
+    private void AttachMixClicks()
+    {
+        if (OptimizedCard is null || ReferenceEquals(_mixClickCard, OptimizedCard)) return;
+        _mixClickCard=OptimizedCard;
+        if (AdvancedAccessNotice is not null) AdvancedAccessNotice.Closed += (_, _) => AdvancedAccessNotice.Visibility=Visibility.Collapsed;
+        OptimizedCard.Click += MixCardClicked;
+        // The mode group temporarily loses focus while the engine applies the first click.
+        HalalCard.Click += (_,_)=>_mixClicks.ResetClicks();
+        StrictCard.Click += (_,_)=>_mixClicks.ResetClicks();
+        HomePanel.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_,_)=>_mixClicks.ResetClicks());
+    }
+
+    private async void MixCardClicked(object sender,RoutedEventArgs args)
+    {
+        if (_quitting || _advancedDialog!=null || _pickerOpen || HomePanel?.Visibility!=Visibility.Visible) return;
+        if (!_mixClicks.Click(Environment.TickCount64)) return;
+        if (_preferences.AdvancedOptimized) await DisableAdvancedMix();
+        else await OpenAdvancedMix();
     }
     private async Task DisableAdvancedMix()
     {
@@ -64,6 +39,18 @@ public sealed partial class ShellView
     private readonly List<TextBlock> _advancedValues = [];
     private readonly List<TextBlock> _advancedNames = [];
     private readonly List<FontIcon> _advancedIcons = [];
+    private void ReleaseMixReferences()
+    {
+        _advancedSliders.Clear(); _advancedValues.Clear(); _advancedNames.Clear(); _advancedIcons.Clear();
+    }
+    private void Home_Unloaded(object sender, RoutedEventArgs args)
+    {
+        if(HomePanel!=null && !ReferenceEquals(sender,HomePanel)) return;
+        _mixClicks.ResetClicks();
+        _mixClickCard=null;
+        ReleaseMixReferences();
+        StopWave();
+    }
     private void BuildAdvancedMixSliders()
     {
         for (int stem = 0; stem < 3; stem++)
@@ -82,28 +69,31 @@ public sealed partial class ShellView
             Grid.SetColumn(name, 1); row.Children.Add(name); _advancedNames.Add(name);
             var value = new TextBlock { Foreground = brush, FlowDirection = FlowDirection.LeftToRight, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
             Grid.SetColumn(value, 2); row.Children.Add(value); _advancedValues.Add(value);
-            AdvancedMixPanel.Children.Add(row);
-            var slider = new ReleasedSlider { Minimum = -20, Maximum = 10, StepFrequency = 1, Foreground = brush };
+            var well=new StackPanel { Spacing=6 };
+            well.Children.Add(row);
+            var slider = new ReleasedSlider { Style=(Style)Application.Current.Resources["LevelSlider"], Minimum = -21, IsThumbToolTipEnabled=false, Maximum = 10, StepFrequency = 1, Foreground = brush };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(slider, label);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(slider, "AdvancedMix" + stem);
-            slider.ValueChanged += (_, e) => { if (!_applying) value.Text = AdvancedGainText((int)Math.Round(e.NewValue)); };
+            slider.ValueChanged += (_, e) => { if (!_applying) { value.Text = AdvancedGainText((int)Math.Round(e.NewValue)); Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(slider,value.Text); PreviewMixWave(); } };
             slider.ValueCommitted += async (_, _) =>
             {
                 if (_applying || _quitting) return;
-                int db = Math.Clamp((int)Math.Round(slider.Value), -20, 10);
+                int db = Math.Clamp((int)Math.Round(slider.Value), -21, 10);
                 int previous = index == 0 ? _preferences.AdvancedVoiceDb : index == 1 ? _preferences.AdvancedMusicDb : _preferences.AdvancedBackgroundDb;
                 if (db == previous) return;
                 if (index == 0) _preferences.AdvancedVoiceDb = db; else if (index == 1) _preferences.AdvancedMusicDb = db; else _preferences.AdvancedBackgroundDb = db;
                 Save(); _backgroundCommitPending = true; await ApplyCommittedBackground();
             };
-            _advancedSliders.Add(slider); AdvancedMixPanel.Children.Add(slider);
+            _advancedSliders.Add(slider); well.Children.Add(slider);
+            AdvancedMixPanel.Children.Add(well);
         }
     }
-    private string AdvancedGainText(int db) => (db > 0 ? "+" : "") + db + " dB";
+    private string AdvancedGainText(int db) => db<=-21 ? L("Mute","كتم") : (db > 0 ? "+" : "") + db + " dB";
     private void RenderAdvancedMix(int mode)
     {
-        if(_preferences.AdvancedOptimized && _advancedSliders.Count==0) BuildAdvancedMixSliders();
-        AdvancedMixPanel.Visibility = mode == 2 && _preferences.AdvancedOptimized ? Visibility.Visible : Visibility.Collapsed;
+        if(AdvancedMixPanel.Children.Count==0 && _advancedSliders.Count!=0) ReleaseMixReferences();
+        if(_preferences.AdvancedOptimized && _advancedSliders.Count==0) { AdvancedMixPanel.Children.Clear(); BuildAdvancedMixSliders(); }
+        AdvancedMixWell.Visibility = mode == 2 && _preferences.AdvancedOptimized ? Visibility.Visible : Visibility.Collapsed;
         int[] values = [_preferences.AdvancedVoiceDb, _preferences.AdvancedMusicDb, _preferences.AdvancedBackgroundDb];
         for (int i = 0; i < _advancedSliders.Count; i++)
         {
@@ -130,15 +120,15 @@ public sealed partial class ShellView
         if (remaining > 0) { ShowAdvancedLock(remaining); return; }
         var content = new StackPanel { Spacing = 12, MinWidth = 260 };
         content.Children.Add(new FontIcon { Glyph = "\uE9E9", FontSize = 30, HorizontalAlignment = HorizontalAlignment.Left, Foreground = PhoneBrush("AccentText") });
-        content.Children.Add(new TextBlock { Text = L("Control Voice, Music and Background in 1 dB steps, from −20 to +10 dB. The lowest step reduces sound; it does not mute it.", "تحكّم في الصوت البشري والموسيقى والخلفية بخطوات قدرها 1 dB، من ‎−20 إلى ‎+10 dB. أقل قيمة تخفّض الصوت ولا تكتمه."), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text = L("Adjust Voice, Music and Background separately. Move a slider one step below −20 dB to mute that channel.", "اضبط الصوت البشري والموسيقى والخلفية كلًّا على حدة. حرّك المؤشر خطوة واحدة دون ‎−20 dB لكتم القناة."), TextWrapping = TextWrapping.Wrap });
         var input = new PasswordBox { PlaceholderText = L("Enter the access code", "أدخل رمز الوصول"), FlowDirection = FlowDirection.LeftToRight };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
         if (!_preferences.AdvancedOptimized) { content.Children.Add(input); content.Children.Add(error); }
         bool disabling = _preferences.AdvancedOptimized;
         var dialog = new ContentDialog {
             XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme, FlowDirection = Root.FlowDirection,
-            Title = L("Advanced Optimized mix", "المزج المتقدم للوضع المحسّن"), Content = content,
-            PrimaryButtonText = disabling ? L("Use standard Optimized", "استخدام الوضع المحسّن العادي") : L("Enable advanced mode", "تفعيل الوضع المتقدم"),
+            Title = L("Advanced Custom Mix", "المزج المخصّص المتقدّم"), Content = content,
+            PrimaryButtonText = disabling ? L("Use standard Custom Mix", "استخدام المزج المخصّص العادي") : L("Enable advanced mode", "تفعيل الوضع المتقدم"),
             CloseButtonText = L("Cancel", "إلغاء"), DefaultButton = ContentDialogButton.Primary
         };
         dialog.PrimaryButtonClick += async (_, e) =>
@@ -163,6 +153,6 @@ public sealed partial class ShellView
             finally { deferral.Complete(); }
         };
         _advancedDialog = dialog;
-        try { await dialog.ShowAsync(); } finally { _advancedDialog = null; }
+        try { StyleDialog(dialog); await dialog.ShowAsync(); } finally { _advancedDialog = null; }
     }
 }

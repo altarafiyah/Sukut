@@ -1,5 +1,6 @@
 #include "sukut-host/TrayPopup.h"
 #include "sukut-host/TrayCatalog.h"
+#include "sukut-host/ModeAppearance.h"
 
 #include <commctrl.h>
 #include <dwmapi.h>
@@ -14,7 +15,7 @@ namespace {
 constexpr wchar_t kClass[] = L"SukutTrayPopup";
 constexpr int kFirstId = 100, kListId = 201, kBackgroundId = 202;
 // Header with an On/Off switch, three mode tiles, three playback rows and Open Sukut.
-constexpr float kWidth = 336, kBaseHeight = 366, kTileHeight = 64, kRowHeight = 44;
+constexpr float kWidth = 356, kBaseHeight = 406, kTileHeight = 70, kRowHeight = 48;
 constexpr std::array<const wchar_t*, 4> kModeGlyph{L"", L"", L"", L""};
 template <typename T> void SafeRelease(T*& v) { if (v) { v->Release(); v = nullptr; } }
 
@@ -24,17 +25,19 @@ struct Palette {
       warning, warning_container, list, list_hover, list_selected;
 };
 Palette PaletteFor(bool dark) {
-  if (dark) return {0x2C2C2C, 0x383838, 0x414141, 0x464646, 0xFFFFFF, 0xC5C5C5, 0x80BFEA, 0x000000, 0x303D45,
-                    0xE3C184, 0x3B3324, 0x303030, 0x3C3C3C, 0x303D45};
-  return {0xF9F9F9, 0xFFFFFF, 0xF3F3F3, 0xE3E3E3, 0x1A1A1A, 0x5D5D5D, 0x17659B, 0xFFFFFF, 0xDEE6EB,
+  if (dark) return {0x101010, 0x1B1B1B, 0x25272A, 0x303235, 0xF7F8FA, 0xBCC3CF, 0x80DCFF, 0x061923, 0x20353E,
+                    0xE3C184, 0x3B3324, 0x171717, 0x242627, 0x22353E};
+  return {0xF5F6F8, 0xFFFFFF, 0xE9F1F8, 0xDCDFE4, 0x1A1A1A, 0x5D5D5D, 0x17659B, 0xFFFFFF, 0xDEE6EB,
           0x805B20, 0xF4ECD9, 0xFFFFFF, 0xF0F0F0, 0xE6EEF4};
 }
 std::wstring ModeLabel(int mode, bool ar) {
-  static const std::array<const wchar_t*, 4> en{L"Off", L"Music Filter", L"Optimized", L"Strict"};
-  static const std::array<const wchar_t*, 4> arabic{L"إيقاف", L"مرشّح الموسيقى", L"محسّن", L"صارم"};
+  static const std::array<const wchar_t*, 4> en{L"Off", L"Music Filter", L"Custom Mix", L"Strict"};
+  static const std::array<const wchar_t*, 4> arabic{L"إيقاف", L"مرشّح الموسيقى", L"مزج مخصّص", L"صارم"};
   return (ar ? arabic : en)[std::clamp(mode, 0, 3)];
 }
 std::wstring BufferLabel(int level, bool ar) {
+  if(level==4)return ar?L"مرتفع":L"High";
+  if(level==3)return ar?L"الوضع الذكي":L"Smart mode";
   static const std::array<const wchar_t*, 3> en{L"Lowest", L"Balanced", L"Maximum"};
   static const std::array<const wchar_t*, 3> arabic{L"الأقل", L"متوازن", L"الأكبر"};
   return (ar ? arabic : en)[std::clamp(level, 0, 2)];
@@ -62,12 +65,16 @@ UINT32 TrayPopup::Accent() const {
   return PaletteFor(model_.dark).accent;
 }
 const wchar_t* TrayPopup::BufferGlyph(int level) {
+  if(level==4)return L"\uE8F1";
+  if(level==3)return L"\uE945";
   static constexpr const wchar_t* glyphs[]{L"\uE945",L"\uE9E9",L"\uE823"};
   return glyphs[std::clamp(level,0,2)];
 }
 UINT32 TrayPopup::BufferColor(int level,bool dark) {
+  if(level==4)return dark?0xE7C48E:0x795315;
+  if(level==3)return dark?0x70D8FF:0x176598;
   // Same semantic palette as the desktop's buffering tiles.
-  static constexpr UINT32 night[]{0xB9AEFF,0xE3C184,0xF2A7AB}, day[]{0x6550A5,0x805B20,0xA02C3B};
+  static constexpr UINT32 night[]{0x80DCFF,0x96E8C1,0xC5ACFF}, day[]{0x155F89,0x116747,0x64439A};
   return (dark?night:day)[std::clamp(level,0,2)];
 }
 
@@ -129,7 +136,7 @@ void TrayPopup::Position(bool animate) {
 void TrayPopup::Update(Model model) {
   if (model == model_) return;
   const bool appearance=model.mode!=model_.mode || model.dark!=model_.dark;
-  const bool resize=(SelectedTile(model)==2)!=((SelectedTile(model_)==2 && !model_.advanced_optimized));
+  const bool resize=(SelectedTile(model)==2 && !model.advanced_optimized)!=((SelectedTile(model_)==2 && !model_.advanced_optimized));
   const bool changed = model.outputs != model_.outputs || model.apps != model_.apps || model.buffering != model_.buffering || model.output != model_.output || model.source_pid != model_.source_pid;
   model_ = std::move(model);
   accent_=Accent(); accent_text_=PaletteFor(model_.dark).on_accent;
@@ -166,7 +173,7 @@ void TrayPopup::ApplyTexts() {
   SetWindowTextW(buttons_[5], ((ar ? L"جهاز الصوت: " : L"Audio output: ") + SelectedName(model_.outputs, model_.output, ar)).c_str());
   SetWindowTextW(buttons_[6], ((ar ? L"التطبيق المصدر: " : L"Source app: ") + SelectedName(model_.apps, model_.source_pid, ar)).c_str());
   SetWindowTextW(buttons_[7], ((ar ? L"التخزين المؤقت للصوت: " : L"Audio buffering: ") + BufferLabel(model_.buffering,ar)).c_str());
-  buffering_choices_ = {{"0",BufferLabel(0,ar)},{"1",BufferLabel(1,ar)},{"2",BufferLabel(2,ar)}};
+  buffering_choices_ = {{"3",BufferLabel(3,ar)},{"0",BufferLabel(0,ar)},{"1",BufferLabel(1,ar)},{"4",BufferLabel(4,ar)},{"2",BufferLabel(2,ar)}};
   SetWindowTextW(list_,expanded_==5?(ar?L"جهاز الصوت":L"Audio output"):expanded_==6?(ar?L"التطبيق المصدر":L"Source app"):(ar?L"التخزين المؤقت للصوت":L"Audio buffering"));
   SetWindowTextW(hwnd_, ((ar ? std::wstring(L"سُكوت · ") : std::wstring(L"Sukut · ")) + model_.status).c_str());
 }
@@ -186,11 +193,11 @@ void TrayPopup::Layout() {
   const auto place=[&](HWND control,float x,float y,float width,float height){
     SetWindowPos(control,nullptr,Px(model_.arabic?kWidth-x-width:x),Px(y),Px(width),Px(height),SWP_NOZORDER|SWP_NOACTIVATE);
   };
-  place(buttons_[0],kWidth-14-56,14,56,34);                // On/Off switch, opposite the title
-  modes_top_=82;                                           // "Audio mode" label sits above
+  place(buttons_[0],kWidth-14-56,7,56,56);                // On/Off switch, opposite the title
+  modes_top_=92;                                           // "Audio mode" label sits above
   const float tile=(kWidth-28-12)/3;
   for(int i=1;i<4;++i)place(buttons_[i],14+(i-1)*(tile+6),modes_top_,tile,kTileHeight);
-  playback_top_=modes_top_+kTileHeight+8;                  // "Playback" label sits here
+  playback_top_=modes_top_+kTileHeight+12;                  // "Playback" label sits here
   if((SelectedTile(model_)==2 && !model_.advanced_optimized)) {
     if(!background_slider_) {
       background_slider_=CreateWindowExW(model_.arabic?WS_EX_LAYOUTRTL:0,TRACKBAR_CLASSW,
@@ -218,10 +225,10 @@ void TrayPopup::Layout() {
   for(int section:{7,5,6}) {
     place(buttons_[section],14,y,kWidth-28,kRowHeight); y+=kRowHeight;
     if(expanded_==section){place(list_,14,y+2,kWidth-28,expansion_height_);y+=expansion_height_+4;}
-    y+=4;
+    y+=5;
   }
-  place(buttons_[4],14,y+4,kWidth-28,36);
-  height_=y+4+36+12;
+  place(buttons_[4],14,y+5,kWidth-28,36);
+  height_=y+5+36+12;
   ShowWindow(list_,expanded_>=0?SW_SHOWNA:SW_HIDE);
 }
 
@@ -324,10 +331,25 @@ void TrayPopup::PaintToDc(HDC dc) {
     const float s = Scale(), width = kWidth * s;
     const auto align = model_.arabic ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING;
     // The title and status take the side opposite the power button.
-    const float start = model_.arabic ? 68*s : 18*s, end = model_.arabic ? width-18*s : width-68*s;
+    const float start = model_.arabic ? 78*s : 18*s, end = model_.arabic ? width-18*s : width-78*s;
     target_->BeginDraw(); target_->Clear(Color(p.background));
-    Text(model_.arabic ? L"سُكوت" : L"Sukut", 18, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(start, 10*s, end, 34*s), p.ink, align);
-    brush_->SetColor(Color(model_.attention ? p.warning : model_.mode != 0 ? p.accent : p.secondary));
+    const UINT32 accent=ModeColor(SelectedTile(model_),model_.dark);
+    // Paint the short waveform only during WM_PAINT. No timer or bitmap cache.
+    const float x0=model_.arabic ? 72*s : width-204*s;
+    for(int n=0;n<5;++n) {
+      auto last=D2D1::Point2F(x0,34*s);
+      for(int j=1;j<=72;++j) {
+        float t=j/72.f,env=std::sin(t*3.14159265f);
+        float amp=model_.mode==0?0.f:(SelectedTile(model_)==3?8.f:14.f);
+        float y=34.f+amp*env*std::sin(t*14.f+n*.41f);
+        auto point=D2D1::Point2F(x0+128*t*s,y*s);
+        brush_->SetColor(Color(accent,(.10f+.44f*env)*(n==0?1.f:.43f)));
+        target_->DrawLine(last,point,brush_,s);last=point;
+      }
+      if(model_.mode==0)break;
+    }
+    Text(model_.arabic ? L"سُكوت" : L"Sukut", 20, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(start, 10*s, end, 34*s), p.ink, align);
+    brush_->SetColor(Color(model_.attention ? p.warning : model_.mode != 0 ? accent : p.secondary));
     const float dot = model_.arabic ? width-23*s : 23*s, inset = (model_.standby && !model_.attention ? 41 : 31)*s;
     if (model_.standby && !model_.attention) {
       // Standby (5 s with nothing playing): a small sleeping face, like the phone's.
@@ -363,37 +385,42 @@ void TrayPopup::DrawButton(const DRAWITEMSTRUCT& item) {
   const float s = Scale(), w = static_cast<float>(item.rcItem.right-item.rcItem.left), h = static_cast<float>(item.rcItem.bottom-item.rcItem.top);
   const float alpha = (item.itemState & ODS_DISABLED) ? .45F : 1;
   target_->BeginDraw(); target_->Clear(Color(p.background));
-  D2D1_ROUNDED_RECT shape = D2D1::RoundedRect(D2D1::RectF(s, s, w-s, h-s), 8*s, 8*s);
+  D2D1_ROUNDED_RECT shape = D2D1::RoundedRect(D2D1::RectF(s, s, w-s, h-s), 12*s, 12*s);
   if (index == 0) {
-    // Fluent toggle switch. Off: outlined track, small thumb at the start.
-    // On: accent track, larger thumb at the end. Attention uses the warning colour.
-    const bool on = model_.mode != 0, attention = model_.attention;
-    const float tw = 40*s, th = 20*s, tx = (w-tw)/2, ty = (h-th)/2;
-    shape = D2D1::RoundedRect(D2D1::RectF(tx, ty, tx+tw, ty+th), th/2, th/2);
-    const UINT32 tone = attention ? p.warning : p.accent;
-    if (on) { brush_->SetColor(Color(tone, alpha)); target_->FillRoundedRectangle(shape, brush_); }
-    else {
-      brush_->SetColor(Color(p.ink, (hovered ? .09F : .04F) * alpha)); target_->FillRoundedRectangle(shape, brush_);
-      brush_->SetColor(Color(attention ? p.warning : p.secondary, alpha)); target_->DrawRoundedRectangle(shape, brush_, s);
+    const bool on=model_.mode!=0;
+    const UINT32 tone=model_.attention?p.warning:ModeColor(SelectedTile(model_),model_.dark);
+    const float r=(pressed?19.f:hovered?22.f:21.f)*s;
+    const auto center=D2D1::Point2F(w/2,h/2);
+    brush_->SetColor(Color(tone,.13f*alpha));
+    target_->FillEllipse(D2D1::Ellipse(center,r+4*s,r+4*s),brush_);
+    brush_->SetColor(Color(tone,alpha));
+    if(on) {
+      target_->FillEllipse(D2D1::Ellipse(center,r,r),brush_);
+      brush_->SetColor(Color(p.on_accent,alpha));
+      for(int j=-2;j<=2;j++) {
+        const float x=w/2+j*4.3f*s,dy=(10-std::abs(j)*3)*s;
+        target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x-1.35f*s,h/2-dy,x+1.35f*s,h/2+dy),1.35f*s,1.35f*s),brush_);
+      }
+    } else {
+      target_->DrawEllipse(D2D1::Ellipse(center,r,r),brush_,1.3f*s);
+      Text(kModeGlyph[0],19,DWRITE_FONT_WEIGHT_NORMAL,D2D1::RectF(0,0,w,h),tone,DWRITE_TEXT_ALIGNMENT_CENTER,L"Segoe MDL2 Assets",alpha);
     }
-    if (on && hovered) { brush_->SetColor(Color(p.on_accent, pressed ? .16F : .08F)); target_->FillRoundedRectangle(shape, brush_); }
-    // The thumb's end mirrors in Arabic, like Windows' own switches.
-    const bool at_end = on != model_.arabic;
-    const float radius = (on ? 7.0F : (hovered ? 6.0F : 5.0F)) * s;
-    const float cx = at_end ? tx+tw-th/2 : tx+th/2;
-    brush_->SetColor(Color(on ? p.on_accent : attention ? p.warning : p.secondary, alpha));
-    target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, h/2), radius, radius), brush_);
   } else if (index < 4) {
     // Neutral tiles like the phone; the selected one gets the accent container and edge.
     const bool selected = index == SelectedTile(model_);
     shape = D2D1::RoundedRect(D2D1::RectF(s, s, w-s, h-s), 10*s, 10*s);
-    brush_->SetColor(Color(selected ? p.accent_container : hovered ? p.card_hover : p.card, alpha)); target_->FillRoundedRectangle(shape, brush_);
-    brush_->SetColor(Color(selected ? p.accent : p.stroke, alpha)); target_->DrawRoundedRectangle(shape, brush_, (selected ? 2.0F : 1.0F)*s);
-    const UINT32 ink = selected ? p.accent : p.ink;
-    Text(kModeGlyph[index], 17, DWRITE_FONT_WEIGHT_NORMAL, D2D1::RectF(0, 8*s, w, 31*s), ink, DWRITE_TEXT_ALIGNMENT_CENTER, L"Segoe MDL2 Assets", alpha);
-    if(index==1){brush_->SetColor(Color(ink,alpha));target_->DrawLine(D2D1::Point2F(w/2-9*s,10*s),D2D1::Point2F(w/2+9*s,29*s),brush_,1.6F*s);}
-    Text(ModeLabel(index, model_.arabic), 12.5F, selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-         D2D1::RectF(4*s, 33*s, w-4*s, 56*s), ink, DWRITE_TEXT_ALIGNMENT_CENTER, nullptr, alpha);
+    brush_->SetColor(Color(selected ? ModeWash(p.card,ModeColor(index,model_.dark)) : hovered ? p.card_hover : p.card, alpha)); target_->FillRoundedRectangle(shape, brush_);
+    brush_->SetColor(Color(selected ? ModeColor(index,model_.dark) : p.stroke, alpha)); target_->DrawRoundedRectangle(shape, brush_, (selected ? 2.0F : 1.0F)*s);
+    const UINT32 ink = ModeColor(index,model_.dark);
+    if(index==1) {
+      brush_->SetColor(Color(ink,alpha));
+      for(int i=-2;i<=2;i++) {
+        const float x=w/2+i*4*s,a=(10-std::abs(i)*3.6f)*s;
+        target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x-s,22*s-a,x+s,22*s+a),s,s),brush_);
+      }
+    } else Text(kModeGlyph[index],19,DWRITE_FONT_WEIGHT_NORMAL,D2D1::RectF(0,9*s,w,35*s),ink,DWRITE_TEXT_ALIGNMENT_CENTER,L"Segoe MDL2 Assets",alpha);
+    Text(ModeLabel(index, model_.arabic), 13.F, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+         D2D1::RectF(4*s, 36*s, w-4*s, 61*s), selected?ink:p.ink, DWRITE_TEXT_ALIGNMENT_CENTER, nullptr, alpha);
   } else if (index >= 5) {
     // Playback rows: rounded cards with an icon, caption, value and chevron.
     brush_->SetColor(Color(hovered ? p.card_hover : p.card, alpha)); target_->FillRoundedRectangle(shape, brush_);
@@ -401,12 +428,12 @@ void TrayPopup::DrawButton(const DRAWITEMSTRUCT& item) {
     const auto align = model_.arabic ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING;
     const float left = (model_.arabic ? 30 : 40)*s, right = w-(model_.arabic ? 40 : 30)*s;
     const float icon_left=model_.arabic?w-32*s:12*s;
-    const UINT32 icon = index==7 ? BufferColor(model_.buffering,model_.dark) : p.accent;
+    const UINT32 icon = index==7 ? BufferColor(model_.buffering,model_.dark) : index==5 ? ModeColor(1,model_.dark):ModeColor(2,model_.dark);
     Text(index==5?OutputGlyph(SelectedName(model_.outputs,model_.output,model_.arabic)):index==6?L"":BufferGlyph(model_.buffering),16,DWRITE_FONT_WEIGHT_NORMAL,D2D1::RectF(icon_left,0,icon_left+20*s,h),icon,DWRITE_TEXT_ALIGNMENT_CENTER,L"Segoe MDL2 Assets",alpha);
     Text(index==7?BufferLabel(model_.buffering,model_.arabic):SelectedName(index==5?model_.outputs:model_.apps,index==5?model_.output:model_.source_pid,model_.arabic),
-         12.5F, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(left, 4*s, right, 24*s), index==7 ? icon : p.ink, align, nullptr, alpha);
+         12.5F, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(left, 6*s, right, 25*s), index==7 ? icon : p.ink, align, nullptr, alpha);
     Text(index == 5 ? (model_.arabic ? L"جهاز الصوت" : L"Audio output") : index==6 ? (model_.arabic ? L"التطبيق المصدر" : L"Source app") : (model_.arabic ? L"التخزين المؤقت للصوت" : L"Audio buffering"),
-         10.5F, DWRITE_FONT_WEIGHT_NORMAL, D2D1::RectF(left, 23*s, right, 40*s), p.secondary, align, nullptr, alpha);
+         11.5F, DWRITE_FONT_WEIGHT_NORMAL, D2D1::RectF(left, 24*s, right, 43*s), p.secondary, align, nullptr, alpha);
     Text(index == expanded_ ? L"" : L"", 10, DWRITE_FONT_WEIGHT_NORMAL,
          D2D1::RectF(model_.arabic ? 8*s : w-26*s, 0, model_.arabic ? 26*s : w-8*s, h), p.secondary, DWRITE_TEXT_ALIGNMENT_CENTER, L"Segoe MDL2 Assets", alpha);
   } else {
@@ -431,8 +458,9 @@ void TrayPopup::DrawListItem(const DRAWITEMSTRUCT& item) {
   const bool hover=static_cast<int>(item.itemID)==list_hover_;
   target_->BeginDraw(); target_->Clear(Color(selected ? p.list_selected : hover ? p.list_hover : p.list));
   const float icon_x=origin+(model_.arabic?width-30*s:10*s);
-  const auto choice_color=expanded_==7?BufferColor(static_cast<int>(item.itemID),model_.dark):selected?accent_:p.secondary;
-  Text(expanded_==7?BufferGlyph(static_cast<int>(item.itemID)):expanded_==5?OutputGlyph(choices[item.itemID].name):choices[item.itemID].id=="0"?L"":L"",15,DWRITE_FONT_WEIGHT_NORMAL,D2D1::RectF(icon_x,0,icon_x+20*s,height),choice_color,DWRITE_TEXT_ALIGNMENT_CENTER,L"Segoe MDL2 Assets");
+  const auto level=expanded_==7?std::atoi(choices[item.itemID].id.c_str()):0;
+  const auto choice_color=expanded_==7?BufferColor(level,model_.dark):selected?accent_:p.secondary;
+  Text(expanded_==7?BufferGlyph(level):expanded_==5?OutputGlyph(choices[item.itemID].name):choices[item.itemID].id=="0"?L"":L"",15,DWRITE_FONT_WEIGHT_NORMAL,D2D1::RectF(icon_x,0,icon_x+20*s,height),choice_color,DWRITE_TEXT_ALIGNMENT_CENTER,L"Segoe MDL2 Assets");
   Text(choices[item.itemID].name, 12.5F, selected ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
        D2D1::RectF(origin+(model_.arabic?12:38)*s, 0, origin+width-(model_.arabic?38:12)*s, height), selected ? accent_ : p.ink,
        model_.arabic ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -465,7 +493,7 @@ void TrayPopup::PaintScrollBar(HDC supplied) {
   if(model_.arabic)rail.right=Px(12);else rail.left=rail.right-Px(12);
   HDC dc=supplied?supplied:GetDC(list_);
   if(dc && SUCCEEDED(target_->BindDC(dc,&rail))) {
-    const float width=static_cast<float>(rail.right-rail.left),thumb_width=static_cast<float>(Px(scroll_hover_||scroll_dragging_?6:4));
+    const float width=static_cast<float>(rail.right-rail.left),thumb_width=static_cast<float>(Px(scroll_hover_||scroll_dragging_?6.f:4.f));
     const float top=static_cast<float>(Px(4)+geometry.offset);
     target_->BeginDraw();target_->Clear(Color(PaletteFor(model_.dark).list));
     brush_->SetColor(Color(model_.dark?(scroll_hover_||scroll_dragging_?0xB0B0B0:0x858585):(scroll_hover_||scroll_dragging_?0x666666:0x999999)));
@@ -487,9 +515,9 @@ void TrayPopup::PaintSlider(HDC dc) {
   const float start=left;
   target_->BeginDraw();target_->Clear(Color(p.background));
   brush_->SetColor(Color(p.secondary,.30F*alpha));
-  target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left,y-2*s,right,y+2*s),2*s,2*s),brush_);
+  target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(left,y-4*s,right,y+4*s),4*s,4*s),brush_);
   brush_->SetColor(Color(p.accent,alpha));
-  target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(std::min(start,x),y-2*s,std::max(start,x),y+2*s),2*s,2*s),brush_);
+  target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(std::min(start,x),y-4*s,std::max(start,x),y+4*s),4*s,4*s),brush_);
   if(background_hover_ || background_tracking_ || GetFocus()==background_slider_) {
     brush_->SetColor(Color(p.accent,.14F*alpha));target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x,y),13*s,13*s),brush_);
   }

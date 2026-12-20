@@ -81,7 +81,7 @@ bool NeedsUserAction(const std::string& e) {
 std::wstring ModeName(int mode, bool arabic) {
   switch (mode) {
     case 1: return arabic ? L"مرشّح الموسيقى" : L"Music Filter";
-    case 2: return arabic ? L"محسّن" : L"Optimized";
+    case 2: return arabic ? L"مزج مخصّص" : L"Custom Mix";
     case 3: return arabic ? L"صارم" : L"Strict";
     default: return arabic ? L"متوقف" : L"Off";
   }
@@ -189,7 +189,7 @@ class Host {
     // must not undo a tray or Windows-default change before its next poll.
     if (fresh.settings_version < settings_revision_) {
       fresh.output = preferences_.output; fresh.source = preferences_.source; fresh.capture = preferences_.capture;
-      fresh.buffering = preferences_.buffering; fresh.source_pid = preferences_.source_pid;
+      fresh.buffering = preferences_.buffering; fresh.cpu_savings=preferences_.cpu_savings; fresh.source_pid = preferences_.source_pid;
       fresh.preferred_mode = preferences_.preferred_mode;
       fresh.optimized_background_db = preferences_.optimized_background_db;
       fresh.optimized_mix = preferences_.optimized_mix;
@@ -202,7 +202,7 @@ class Host {
     preferences_.settings_version = settings_revision_;
     std::lock_guard lock(settings_mutex_);
     settings_snapshot_ = ",\"hostSettingsVersion\":" + std::to_string(settings_revision_) + ",\"hostOutput\":\"" + json::Escape(preferences_.output)
-      + "\",\"hostBuffering\":" + std::to_string(preferences_.buffering) + ",\"hostSourcePid\":" + std::to_string(preferences_.source_pid)
+      + "\",\"hostBuffering\":" + std::to_string(preferences_.buffering) + ",\"hostCpuSavings\":" + std::to_string(preferences_.cpu_savings) + ",\"hostSourcePid\":" + std::to_string(preferences_.source_pid)
       + ",\"hostOptimizedBackgroundDb\":" + std::to_string(preferences_.optimized_background_db)
       + ",\"hostAdvancedOptimized\":" + (preferences_.optimized_mix.advanced ? "true" : "false")
       + ",\"hostAdvancedVoiceDb\":" + std::to_string(preferences_.optimized_mix.voice_db)
@@ -262,7 +262,7 @@ class Host {
     if (command_ || exiting_ || !engine_ready_) return;
     ReloadPreferences();
     auto s = Selection(mode_, false);
-    if (field == 0) s.buffering = std::clamp(std::atoi(value.c_str()), 0, 2);
+    if (field == 0) s.buffering = std::clamp(std::atoi(value.c_str()), 0, 4);
     else if (field == 1) {
       if (std::none_of(status_.endpoints.begin(), status_.endpoints.end(), [&](const auto& e) { return e.id == value && e.flow == 1 && !e.is_virtual; })) return;
       s.output = Widen(value);
@@ -270,7 +270,7 @@ class Host {
     else s.optimized_background_db=std::clamp(std::atoi(value.c_str()),-20,10);
     if (mode_ != 0 && !SetupReady()) { popup_.Close(); OpenWindow(); return; }
     if (mode_ == 0 && field != 1) {
-      preferences_.buffering = s.buffering; preferences_.source_pid = s.pid;
+      preferences_.buffering = s.buffering; preferences_.cpu_savings=s.cpu_savings; preferences_.source_pid = s.pid;
       preferences_.optimized_background_db=s.optimized_background_db;
       preferences_.optimized_mix=s.optimized_mix;
       preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences()); UpdateTray(); return;
@@ -474,7 +474,7 @@ class Host {
     Engine::Selection s;
     s.mode = mode; s.restart = restart;
     s.source = Widen(preferences_.source); s.capture = Widen(preferences_.capture); s.output = Widen(preferences_.output);
-    s.pid = preferences_.source_pid; s.buffering = preferences_.buffering;
+    s.pid = preferences_.source_pid; s.buffering = preferences_.buffering; s.cpu_savings=preferences_.cpu_savings;
     s.cable_confirmed = preferences_.cable_confirmed; s.optimized_background_db = preferences_.optimized_background_db; s.optimized_mix=preferences_.optimized_mix;
     return s;
   }
@@ -504,7 +504,7 @@ class Host {
       ReloadPreferences();
       if(s.mode!=0)preferences_.preferred_mode=s.mode;
       preferences_.source = Narrow(s.source); preferences_.capture = Narrow(s.capture); preferences_.output = Narrow(s.output);
-      preferences_.buffering = s.buffering; preferences_.source_pid = s.pid;
+      preferences_.buffering = s.buffering; preferences_.cpu_savings=s.cpu_savings; preferences_.source_pid = s.pid;
       preferences_.optimized_background_db=s.optimized_background_db;
       preferences_.optimized_mix=s.optimized_mix;
       preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences()); attention_.clear();
@@ -644,10 +644,11 @@ class Host {
       Engine::Selection s;
       s.mode = std::clamp(static_cast<int>(number(1)), 0, 3);
       s.source = Widen(arg(2)); s.capture = Widen(arg(3)); s.output = Widen(arg(4));
-      s.pid = static_cast<std::uint32_t>(number(5)); s.buffering = static_cast<int>(number(6));
+      s.pid = static_cast<std::uint32_t>(number(5)); s.buffering = std::clamp(static_cast<int>(number(6)),0,4);
+      if(f.size()>=15)s.cpu_savings=std::clamp(static_cast<int>(number(14)),0,3);
       s.cable_confirmed = number(7) != 0; s.optimized_background_db = static_cast<int>(number(8)); s.restart = number(9) != 0;
-      if(f.size()>=14) { s.optimized_mix.advanced=number(10)!=0; s.optimized_mix.voice_db=std::clamp(static_cast<int>(number(11)),-20,10);
-        s.optimized_mix.music_db=std::clamp(static_cast<int>(number(12)),-20,10); s.optimized_mix.background_db=std::clamp(static_cast<int>(number(13)),-20,10); }
+      if(f.size()>=14) { s.optimized_mix.advanced=number(10)!=0; s.optimized_mix.voice_db=std::clamp(static_cast<int>(number(11)),-21,10);
+        s.optimized_mix.music_db=std::clamp(static_cast<int>(number(12)),-21,10); s.optimized_mix.background_db=std::clamp(static_cast<int>(number(13)),-21,10); }
       std::string error;
       const bool success = engine_.Run<bool>([&] { return engine_.Select(s, error); });
       auto result = std::make_unique<CommandResult>();

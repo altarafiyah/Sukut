@@ -67,7 +67,8 @@ public sealed partial class ShellView : UserControl
         _settings = new SettingsStore(_settingsFile);
         _settings.Failed += error => DispatcherQueue.TryEnqueue(() => Error(error.Message));
         InitializeComponent();
-        InitializeAdvancedMixHold();
+        _tintTimer.Tick+=(_,_)=>SaveAppearance();
+        _window.Activated += (_,e)=> { if(e.WindowActivationState==WindowActivationState.Deactivated)_mixClicks.ResetClicks(); };
         _restartTimer.Tick += async (_, _) => await RunAutomaticRestart();
         if (previousBackground != _preferences.OptimizedBackgroundDb) Save();
     }
@@ -77,7 +78,7 @@ public sealed partial class ShellView : UserControl
         App.DiagnosticStage = "window sizing and tray";
         _window.ExtendsContentIntoTitleBar = true;
         _window.SetTitleBar(AppTitleBar);
-        // The root is transparent so the Fluent Mica backdrop shows; high contrast has no backdrop.
+        // Give high contrast a system backdrop before the first page loads.
         if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
             Root.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
         WindowSizing.Initialize(_window);
@@ -98,7 +99,7 @@ public sealed partial class ShellView : UserControl
         };
         AppWindow.Changed += (_, _) => UpdateLifecycle();
         _window.Activated += (_, args) => { if (args.WindowActivationState != WindowActivationState.Deactivated && HomePanel != null) _ = RefreshRoutingChoices(includeApps: true); };
-        Root.ActualThemeChanged += (_, _) => {UpdateLifecycle();RefreshHomeAppearance(refreshIcons:true);};
+        Root.ActualThemeChanged += (_, _) => {LocalizeNavigation();UpdateLifecycle();ApplySurfaceColors();RefreshHomeAppearance(refreshIcons:true);if(SettingsPanel!=null)RenderPreferencePages();};
         _poll.Tick += async (_, _) => await Poll();
         ApplyLanguageAndTheme();
         App.DiagnosticStage = "shell constructed";
@@ -114,16 +115,17 @@ public sealed partial class ShellView : UserControl
             try
             {
                 await _engine.Initialize(_root, AppLocations.ResourceRoot, _host.Handle);
-                await _engine.SetAmplification(Math.Clamp(_preferences.AmplificationDb, 0, 12));
+                await _engine.SetAmplification(Math.Clamp(_preferences.AmplificationDb, 0, 20));
                 // The host may already be filtering (started from the tray).
                 var first = await _engine.Read();
                 if (first.Mode is >= 0 and <= 3) { _mode = first.Mode; SyncModeSelection(); }
                 _setupEngineReady = true;
                 UpdatePoll();
                 await Poll();
-                // Home's Source app list is visible: fill it once the engine answers.
+                // Populate the current route once the engine answers.
                 if (HomePanel != null) _ = RefreshRoutingChoices(includeApps: true);
                 App.DiagnosticStage = "ready";
+                if (_preferences.SetupCompleted) await WelcomeToUpdate();
             }
             catch (Exception error) { Error(error.Message); }
         };
@@ -154,7 +156,7 @@ public sealed partial class ShellView : UserControl
     private void ApplyAppIcon(string mark, string color)
     {
         string path = AppIcons.IconPath(mark, color);
-        AppTitleBar.IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri(path)) };
+        TitleMark.Child=AppIcons.Preview(mark,color,28);
         AppWindow.SetIcon(path);
         _windowModeIcons?.Refresh();
     }
@@ -166,24 +168,20 @@ public sealed partial class ShellView : UserControl
             ? L("Changes the window icon. Windows uses the Store icon for pinned and grouped taskbar buttons.",
                 "تتغيّر أيقونة النافذة. يستخدم ويندوز أيقونة المتجر للأزرار المثبّتة والمجمّعة في شريط المهام.")
             : L("Changes the window icon. The tray keeps the س icon.", "تتغيّر أيقونة النافذة. تبقى أيقونة س في منطقة الإشعارات.");
-        AppIconColorLabel.Text = L("Background colour", "لون الخلفية");
-        AppIcons.Render(AppIconMarks, AppIconColors, Arabic, (mark, color) =>
-        {
-            try { AppIcons.Save(mark, color); }
-            catch (IOException) { return; }
-            catch (UnauthorizedAccessException) { return; }
-            ApplyAppIcon(mark, color);
-            RenderAppIcons();
-        });
+        var (mark,color)=AppIcons.Load();
+        CurrentIcon.Child=AppIcons.Preview(mark,color,58);
+        ChangeIcon.Content=L("Customize","تخصيص");
     }
 
     private void ApplyLanguageAndTheme()
     {
+        FitDensity();
         Root.Language = Arabic ? "ar" : "en";
         Root.FlowDirection = Arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources[Arabic ? "SukutArabicFontFamily" : "ContentControlThemeFontFamily"];
         RequestedTheme = _preferences.Theme == "dark" ? ElementTheme.Dark : _preferences.Theme == "light" ? ElementTheme.Light : ElementTheme.Default;
         AppWindow.TitleBar.PreferredTheme = RequestedTheme == ElementTheme.Dark ? TitleBarTheme.Dark : RequestedTheme == ElementTheme.Light ? TitleBarTheme.Light : TitleBarTheme.UseDefaultAppMode;
+        ApplySurfaceColors();
         LocalizeNavigation();
         if (HomePanel != null) { ApplyHomeTypography(); RenderHome(); }
         if (SettingsPanel != null) RenderSettings();
@@ -195,16 +193,14 @@ public sealed partial class ShellView : UserControl
 
     private void HomePanel_Loaded(object sender, RoutedEventArgs args)
     {
-        FitPageViewport(); ApplyHomeTypography(); AttachAdvancedMixHold();
+        FitPageViewport(); ApplySurfaceColors(); ApplyHomeTypography(); AttachMixClicks();
         if (_apps.Count == 0) _apps.Add(new SourceApp { Name = L("All system audio", "صوت النظام بالكامل") });
         RenderHome(); RenderStatus(); RenderError(); QueueTypography();
         _ = RefreshRoutingChoices(includeApps: true);
     }
-    private async void SettingsPanel_Loaded(object sender, RoutedEventArgs args)
+    private void SettingsPanel_Loaded(object sender, RoutedEventArgs args)
     {
         FitPageViewport(); RenderSettings();
-        try { await LoadApps(); } catch (Exception error) { Error(error.Message); }
-        FocusRequestedSourceApp();
         QueueTypography();
     }
     private void AboutPanel_Loaded(object sender, RoutedEventArgs args) { RenderAbout(); StartBrand(); QueueTypography(); }
@@ -217,22 +213,18 @@ public sealed partial class ShellView : UserControl
         
         RenderOverloadTip();
         HomeTitle.Text = L("Audio","الصوت");
-        HeaderSubtitle.Text = L("Output, source and filtering", "مخرج الصوت والمصدر والترشيح");
-        AutomationProperties.SetName(HomeSettingsButton,L("Settings","الإعدادات"));
-        OutputLabel.Text = L("Audio output", "مخرج الصوت");
-        BufferingLabel.Text = L("Audio buffering", "التخزين المؤقت للصوت");
-        OutputSourceAppTitle.Text = L("Source app", "التطبيق المصدر");
-        AutomationProperties.SetName(SourceAppList, OutputSourceAppTitle.Text); AutomationProperties.SetName(OutputList, OutputLabel.Text);
-        string refreshApps = L("Refresh audio outputs and source apps", "تحديث مخارج الصوت والتطبيقات المصدر"), modeHelp = L("Audio modes and buffering help", "شرح أوضاع الصوت والتخزين المؤقت");
-        AutomationProperties.SetName(RefreshAppsButton, refreshApps); ToolTipService.SetToolTip(RefreshAppsButton, refreshApps);
+        OutputLabel.Text = L("Output device", "جهاز الإخراج");
+        PlaybackHeading.Text = L("Playback", "التشغيل");
+        OutputSourceAppTitle.Text = L("Audio source", "مصدر الصوت");
+        string modeHelp = L("Audio modes and buffering help", "شرح أوضاع الصوت والتخزين المؤقت");
         AutomationProperties.SetName(ModeHelpButton, modeHelp); ToolTipService.SetToolTip(ModeHelpButton, modeHelp);
         ModeHeading.Text = L("Audio mode", "وضع الصوت");
         HalalLabel.Text = L("Music Filter", "مرشّح الموسيقى");
-        OptimizedLabel.Text = L("Optimized", "محسّن");
+        OptimizedLabel.Text = L("Custom Mix", "مزج مخصّص");
         StrictLabel.Text = L("Strict", "صارم");
-        HalalDescription.Text=L("Keep speech and other sounds","الإبقاء على الكلام والأصوات الأخرى");
-        OptimizedDescription.Text=L("Adjust the background level","ضبط مستوى أصوات الخلفية");
-        StrictDescription.Text=L("Focus on speech","التركيز على الكلام");
+        HalalDescription.Text=L("Remove music, keep speech","إزالة الموسيقى وإبقاء الكلام");
+        OptimizedDescription.Text=L("Adjust background sounds","ضبط مستوى أصوات الخلفية");
+        StrictDescription.Text=L("Isolate speech only","عزل الكلام فقط");
         AutomationProperties.SetName(HalalCard, HalalLabel.Text); AutomationProperties.SetName(OptimizedCard, OptimizedLabel.Text);
         AutomationProperties.SetName(StrictCard, StrictLabel.Text);
         bool previous = _applying; _applying = true;
@@ -265,33 +257,37 @@ public sealed partial class ShellView : UserControl
     {
         if (SettingsPanel == null) return;
         bool previous = _applying; _applying = true;
+        RenderPreferencePages();
         SettingsHeading.Text = L("Settings", "الإعدادات");
-        GeneralSettingsHeading.Text = L("General", "عام"); AudioSettingsHeading.Text = L("Audio", "الصوت"); HelpSettingsHeading.Text = L("Shortcuts", "اختصارات");
+        AppSectionTitle.Text=L("Application","التطبيق");
+        GeneralSettingsHeading.Text = L("Language and theme", "اللغة والسمات"); AudioSettingsHeading.Text = L("Audio", "الصوت"); HelpSettingsHeading.Text = L("Shortcuts", "اختصارات");
         RenderAmplification();
         RenderVolumeTools();
         LanguageCard.Header = L("Language", "اللغة"); ThemeCard.Header = L("App theme", "المظهر");
+        CompactCard.Header = L("Compact mode","الوضع المضغوط");
+        CompactSwitch.OnContent=L("On","مفعّل");
+        CompactSwitch.OffContent=L("Off","متوقف");
+        CompactSwitch.IsOn=_preferences.Compact;
+        AutomationProperties.SetName(CompactSwitch,(string)CompactCard.Header);
         TrayCard.Header = L("Close to tray", "الإغلاق إلى منطقة الإشعارات");
-        TrayCard.Description = L("Closing the window keeps Sukut in the tray, using under 20 MB.", "إغلاق النافذة يُبقي سُكوت في منطقة الإشعارات بأقل من 20 ميغابايت.");
-        RenderAppIcons();
+        TrayCard.Description = L("Keep filtering when the window closes.", "استمر في الترشيح بعد إغلاق النافذة.");
+        if (_page == 4) RenderAppIcons();
         SetupCard.Header = L("Setup guide", "دليل الإعداد"); RunSetupLabel.Text = L("Open guide", "فتح الدليل");
         AutomationProperties.SetName(RunSetupButton, RunSetupLabel.Text);
         LanguageChoice.SelectedIndex = Arabic ? 1 : 0;
         SystemTheme.Content = L("System", "النظام"); LightTheme.Content = L("Light", "فاتح"); DarkTheme.Content = L("Dark", "داكن");
-        // Populate captions before selecting, otherwise the initial selection
-        // box can keep the item's earlier empty content.
-        ThemeChoice.SelectedIndex = -1;
+
         ThemeChoice.SelectedIndex = _preferences.Theme == "light" ? 1 : _preferences.Theme == "dark" ? 2 : 0;
         TraySwitch.IsOn = _preferences.CloseToTray; TraySwitch.OnContent = L("On", "تشغيل"); TraySwitch.OffContent = L("Off", "إيقاف");
-        AdvancedHeader.Text = L("Advanced", "متقدم");
+        AdvancedHeader.Text = L("Advanced audio routing", "توجيه الصوت المتقدم");
         AutomationProperties.SetName(AdvancedSection, AdvancedHeader.Text);
-        AppCard.Text = L("Source app", "التطبيق المصدر"); InputCard.Text = L("Virtual input", "الإدخال الافتراضي"); CaptureCard.Text = L("Audio capture", "التقاط الصوت");
+        InputCard.Text = L("Virtual input", "الإدخال الافتراضي"); CaptureCard.Text = L("Audio capture", "التقاط الصوت");
         RefreshLabel.Text = L("Refresh devices", "تحديث الأجهزة");
         RenderBufferingSettings();
-        RenderSourceAppChoices();
         InputChoice.ItemsSource = _sources; InputChoice.SelectedItem = _sources.Find(x => x.Id == _preferences.Source);
         CaptureChoice.ItemsSource = _captures; CaptureChoice.SelectedItem = _captures.Find(x => x.Id == _preferences.Capture);
         AutomationProperties.SetName(LanguageChoice, (string)LanguageCard.Header); AutomationProperties.SetName(ThemeChoice, (string)ThemeCard.Header);
-        AutomationProperties.SetName(TraySwitch, (string)TrayCard.Header); AutomationProperties.SetName(AppChoice, AppCard.Text);
+        AutomationProperties.SetName(TraySwitch, (string)TrayCard.Header);
         AutomationProperties.SetName(InputChoice, InputCard.Text); AutomationProperties.SetName(CaptureChoice, CaptureCard.Text);
         _applying = previous;
         SetEnabled(true);
@@ -300,45 +296,75 @@ public sealed partial class ShellView : UserControl
     private void RenderAbout()
     {
         if (AboutPanel == null) return;
-        AboutHeading.Text = PageName(2);
+        AboutHeading.Text = L("About", "حول");
         AboutVersion.Text = ReleaseVersion;
         DevelopedLabel.Text = L("Developed by", "تطوير"); FontCredit.Text = L("IBM Plex Sans Arabic · Readex Pro · Handjet · SIL OFL", "IBM Plex Sans Arabic · Readex Pro · Handjet · رخصة SIL OFL");
         RenderChangelog();
     }
 
     // Native desktop navigation; setup temporarily owns the full window.
-    private string PageName(int page) => page switch { 1 => L("Settings", "الإعدادات"), 2 => L("About", "حول"), 3 => L("Phone", "الهاتف"), _ => L("Home", "الرئيسية") };
+    private string PageName(int page) => page switch
+    {
+        1 => L("Settings", "الإعدادات"), 2 => L("What’s new", "ما الجديد؟"),
+        3 => L("Phone", "الهاتف"), 4 => L("Appearance", "المظهر"),
+        5 => L("Help", "المساعدة"), _ => L("Audio", "الصوت")
+    };
 
     private void LocalizeNavigation()
     {
         void Name(FrameworkElement button, string text) { AutomationProperties.SetName(button, text); ToolTipService.SetToolTip(button, text); }
         Name(PageBackButton, L("Back", "رجوع"));
-        DesktopHomeItem.Content=L("Audio","الصوت"); HomePhoneButton.Content=PageName(3); HomeSettingsButton.Content=PageName(1);
-        Name(DesktopHomeItem,L("Audio","الصوت")); Name(HomePhoneButton,PageName(3)); Name(HomeSettingsButton,PageName(1));
+        ProductName.Text=L("Sukut","سُكوت");
+        var links=NavigationLinks;
+        for(int i=0;i<links.Length;i++)
+        {
+            var link=links[i];
+            var caption=PageName(i);
+            ((TextBlock)((Grid)link.Content).Children[1]).Text=caption;
+            Name(link,caption);
+            bool active=i==_page;
+            var accent=Ink(ModeRgb(1,Dark));
+            if (_accessibility.HighContrast)
+            {
+                link.ClearValue(Control.ForegroundProperty);
+                link.ClearValue(Control.BackgroundProperty);
+            }
+            else
+            {
+                link.Foreground=active ? accent : Ink(Dark?0xb5bac4u:0x505660u);
+                link.Background=Ink(ModeRgb(1,Dark),active ? (byte)25 : (byte)0);
+            }
+            link.BorderThickness=new Thickness(active ? 3 : 0,0,0,0);
+            AutomationProperties.SetItemStatus(link,active ? L("Selected","محدّد") : "");
+        }
         PageTitle.Text = PageName(_page);
-        if (HomePanel == null) return;
-        Name(HomeSettingsButton, PageName(1)); Name(HomePhoneButton, PageName(3));
     }
 
     private void Navigate(int page, bool remember = true)
     {
         bool animate=_loaded && page!=_page;
         if (remember && _loaded && page != _page) _pageHistory.Push(_page);
-        if (page != 1) StopBrand();
+        if (page != 2) StopBrand();
         bool previous = _applying; _applying = true;
+        if (page != 0) StopWave();
         _page = page;
-        DesktopNavigation.SelectedItem=page==1?HomeSettingsButton:page==3?HomePhoneButton:DesktopHomeItem;
-        View.HomeLoaded = page == 0; View.SettingsLoaded = page == 1; View.PhoneLoaded = page == 3;
+        View.HomeLoaded = page == 0; View.SettingsLoaded = page is 1 or 2 or 4 or 5; View.PhoneLoaded = page == 3;
         SubPageHeader.Visibility = page == 0 ? Visibility.Collapsed : Visibility.Visible;
         // Phone has one Back command in its fixed footer, with setup-step semantics.
         PageBackButton.Visibility = page == 3 ? Visibility.Collapsed : Visibility.Visible;
         SubPageHeader.ColumnSpacing = page == 3 ? 0 : 10;
         FitPageViewport();
         LocalizeNavigation();
+        if (SettingsPanel != null)
+        {
+            RenderSettings();
+            SettingsPanel.ChangeView(null,0,null,true);
+            if(page==2) DispatcherQueue.TryEnqueue(StartBrand);
+        }
         _applying = previous;
         if(animate) AnimatePageContent(PageHost);
         // Keep keyboard focus useful after a page swap: Back on sub-pages.
-        if (page == 1 && _loaded) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => PageBackButton.Focus(FocusState.Programmatic));
+        if (View.SettingsLoaded && _loaded) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => PageBackButton.Focus(FocusState.Programmatic));
     }
 
     private void GoBack()
@@ -354,9 +380,6 @@ public sealed partial class ShellView : UserControl
     {
         if (_setupVisible || _quitting || _page == 0 || _modeHelpOpen) return;
         if (Root.XamlRoot != null && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(popup => popup.Child is not ToolTip)) return;
-        // Escape first closes an overlay navigation pane; an expanded desktop
-        // sidebar stays in place when returning to Audio.
-        if (sender.Key == VirtualKey.Escape && DesktopNavigation.IsPaneOpen && DesktopNavigation.DisplayMode != NavigationViewDisplayMode.Expanded) return;
         args.Handled = true;
         GoBack();
     }
@@ -367,17 +390,16 @@ public sealed partial class ShellView : UserControl
         if (force || _controlsEnabled != enabled)
         {
             _controlsEnabled = enabled;
-            if (OutputList != null) OutputList.IsEnabled = enabled;
+            if (OutputPicker != null) OutputPicker.IsEnabled = enabled;
             if(PowerButton!=null)PowerButton.IsEnabled=enabled;
-            if (SourceAppList != null) SourceAppList.IsEnabled = enabled;
-            if (RefreshAppsButton != null) RefreshAppsButton.IsEnabled = enabled;
+            if (SourcePicker != null) SourcePicker.IsEnabled = enabled;
             if (InputChoice != null) InputChoice.IsEnabled = enabled;
             if (CaptureChoice != null) CaptureChoice.IsEnabled = enabled;
-            if (AppChoice != null) AppChoice.IsEnabled = enabled;
             if (RefreshButton != null) RefreshButton.IsEnabled = enabled;
-            if (HomeBuffering != null) HomeBuffering.IsEnabled = enabled;
+            if (PerformanceButton != null) PerformanceButton.IsEnabled = enabled;
             if (SetupBuffering != null) SetupBuffering.IsEnabled = enabled;
             if (AmplificationSlider != null) AmplificationSlider.IsEnabled = enabled;
+            if (GainSwitch != null) GainSwitch.IsEnabled = enabled && !_gainBusy;
         }
         bool modesEnabled = enabled;
         if (RestartErrorButton != null) RestartErrorButton.IsEnabled = enabled && _mode != 0;
@@ -409,7 +431,7 @@ public sealed partial class ShellView : UserControl
     private void RenderStatus()
     {
         _statusText = StatusText();
-        if (StatusHost != null) StatusLabel.Text = _statusText;
+        if (StatusLabel != null) StatusLabel.Text = _statusText;
         RefreshHomeAppearance();
     }
 
@@ -465,7 +487,7 @@ public sealed partial class ShellView : UserControl
             {
                 // Closing the chosen source ends that session, not Sukut.
                 // Do not silently start filtering other apps. The next explicit
-                // mode click can use All system audio, or another app in Settings.
+                // mode click can use All system audio, or another app under Playback.
                 if (_preferences.SourcePid != 0 || _mode != 0)
                 {
                     CancelAutomaticRestart(); _preferences.SourcePid = 0;
@@ -475,7 +497,7 @@ public sealed partial class ShellView : UserControl
                     await ChangeMode(0, force: true);
                     if (SettingsPanel != null) RenderSettings();
                 }
-                Error(L("Source app closed. Select a mode for all system audio, or choose another Source app in Settings.", "أُغلق التطبيق المصدر. اختر وضعًا لصوت النظام بالكامل، أو اختر تطبيقًا آخر من الإعدادات."));
+                Error(L("Source app closed. Select a mode for all system audio, or choose a different audio source under Playback.", "أُغلق التطبيق المصدر. اختر وضعًا لصوت النظام بالكامل، أو اختر مصدرًا آخر ضمن التشغيل."));
             }
             else if (!string.IsNullOrWhiteSpace(_state.Error)) AudioFault(_state.Error);
             else if (_mode != 0 && _state.Busy == 0 && (_state.State != 1 || _state.PipelineActive == 0 || _state.ControllerAgeMs > 5000))
@@ -545,33 +567,21 @@ public sealed partial class ShellView : UserControl
         await _sourceAppIcons.Populate(apps);
         if (_quitting) return;
         _apps = apps; _apps.Insert(0, new SourceApp { Name = L("All system audio", "صوت النظام بالكامل") });
-        if (!_apps.Exists(x => x.Pid == _preferences.SourcePid))
-            _apps.Add(new SourceApp { Pid = _preferences.SourcePid, Name = L("Selected app (unavailable)", "التطبيق المحدد (غير متاح)") });
-        if (SettingsPanel != null) RenderSettings();
-        else RenderSourceAppChoices();
+        RenderSourceAppChoices();
         
     }
 
     private void RenderSourceAppChoices()
     {
-        bool previous = _applying; _applying = true;
-        try
-        {
-            string systemLabel = L("All system audio", "صوت النظام بالكامل");
-            bool renamed = _apps.Count > 0 && _apps[0].Name != systemLabel;
-            if (_apps.Count > 0) _apps[0].Name = systemLabel;
-            var selected = _apps.Find(x => x.Pid == _preferences.SourcePid);
-            foreach (var picker in new Microsoft.UI.Xaml.Controls.Primitives.Selector?[] { AppChoice, SourceAppList })
-                if (picker != null)
-                {
-                    // A selection should not rebuild the horizontal list and
-                    // jump away from the card the user just chose.
-                    if (renamed || !ReferenceEquals(picker.ItemsSource, _apps)) { picker.ItemsSource = null; picker.ItemsSource = _apps; }
-                    if (!ReferenceEquals(picker.SelectedItem, selected)) picker.SelectedItem = selected;
-                }
-            if (SourceAppHint != null) SourceAppHint.Text = L("Open an app, then refresh to add it here.", "افتح تطبيقًا ثم حدّث القائمة لإضافته هنا.");
-        }
-        finally { _applying = previous; }
+        if (_apps.Count > 0 && _apps[0].Pid == 0) _apps[0].Name = AllAudio;
+        var selected = _apps.Find(x => x.Pid == _preferences.SourcePid);
+        string value = _preferences.SourcePid == 0 ? AllAudio : selected?.Name ?? L("App unavailable","التطبيق غير متاح");
+        if (SourceValue == null) return;
+        SourceValue.Text = value;
+        SourceIcon.Source = selected?.Icon;
+        SourceSymbol.Visibility = selected?.Icon == null ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(SourcePicker, OutputSourceAppTitle.Text + ", " + value);
+        ToolTipService.SetToolTip(SourcePicker, value);
     }
 
     private async Task<bool> ChangeMode(int mode, bool force = false, bool restart = false, bool automatic = false)
@@ -596,7 +606,7 @@ public sealed partial class ShellView : UserControl
         try
         {
             if (!await SaveNow()) return false;
-            await _engine.Select(mode, _preferences.Source, _preferences.Capture, _preferences.Output, _preferences.SourcePid, Math.Clamp(_preferences.Buffering, 0, 2), _preferences.CableVolumeDisabledConfirmed, _preferences.OptimizedBackgroundDb, restart,_preferences.AdvancedOptimized,_preferences.AdvancedVoiceDb,_preferences.AdvancedMusicDb,_preferences.AdvancedBackgroundDb);
+            await _engine.Select(mode, _preferences.Source, _preferences.Capture, _preferences.Output, _preferences.SourcePid, Math.Clamp(_preferences.Buffering, 0, 4), _preferences.CableVolumeDisabledConfirmed, _preferences.OptimizedBackgroundDb, restart,_preferences.AdvancedOptimized,_preferences.AdvancedVoiceDb,_preferences.AdvancedMusicDb,_preferences.AdvancedBackgroundDb,_preferences.CpuSavings);
             _mode = mode; success = true;
         }
         catch (Exception error) { if (_quitting) RecordShutdownError(error.Message); else if (automatic) _automaticFailure = error.Message; else Error(error.Message); }
@@ -625,34 +635,43 @@ public sealed partial class ShellView : UserControl
     }
     private void Modes_SizeChanged(object sender,SizeChangedEventArgs args)
     {
-        if(ModeChoices==null)return;
-        double width=Math.Max(0,Math.Floor(args.NewSize.Width));
-        foreach(var card in new[]{HalalCard,OptimizedCard,StrictCard})card.Width=width;
+        if (ModeChoices == null || args.NewSize.Width < 1) return;
+        int columns = args.NewSize.Width >= 600 ? 3 : 1;
+        ModeChoices.MaxColumns = columns;
+        double width=Math.Max(0,Math.Floor((args.NewSize.Width - (columns-1)*8 - 2)/columns));
+        foreach(var card in new[]{HalalCard,OptimizedCard,StrictCard})
+        {
+            card.MinHeight=columns==1?68:Root.ActualHeight>=790?129:110;
+            card.Width=Math.Max(0,width-6);
+            card.Padding=columns==1?new Thickness(16,14,16,14):new Thickness(20,17,20,17);
+        }
+        foreach(var content in new[]{HalalContent,OptimizedContent,StrictContent})
+        {
+            content.Orientation = columns==1 ? Orientation.Horizontal : Orientation.Vertical;
+            if(content.Children[1] is StackPanel labels)
+                labels.MaxWidth=columns==1?Math.Max(0,width-81):double.PositiveInfinity;
+        }
     }
     private async void Modes_SelectionChanged(object sender,SelectionChangedEventArgs args)
     {
         if(_applying || ModeChoices==null)return;
         if(_command || !_initialized){SyncModeSelection();return;}
         int mode=ModeChoices.SelectedIndex+1;
-        if(mode<1 || mode>3)return;
+        // Deferred RadioButtons can raise SelectionChanged after RenderHome has returned.
+        if(mode<1 || mode>3 || mode==_selectedMode)return;
+        Emphasize(mode==2?OptimizedCard:mode==3?StrictCard:HalalCard,.958,1,.24);
+        Emphasize(PowerButton,.94,1,.28);
         _selectedMode=mode;_preferences.PreferredMode=mode;Save();RenderModeDetails(mode);RefreshHomeAppearance();
         if(_mode!=0)await ChangeMode(mode);
     }
     private void RenderEngineRow()
     {
-        if (OutputList == null) return;
-        bool previous = _applying; _applying = true;
-        if (!ReferenceEquals(OutputList.ItemsSource, _outputs)) OutputList.ItemsSource = _outputs;
-        OutputList.SelectedItem = SelectedOutput;
-        _applying = previous;
-    }
-    private async void OutputList_Changed(object sender, SelectionChangedEventArgs args)
-    {
-        if (_applying || OutputList?.SelectedItem is not Endpoint endpoint) return;
-        if (endpoint.Id == _preferences.Output) return;
-        _preferences.Output = endpoint.Id; Save();
-        RenderEngineRow();
-        if (_mode != 0) await ChangeMode(_mode, true);
+        if (OutputValue == null) return;
+        var selected = SelectedOutput;
+        OutputValue.Text = selected?.Name ?? L("Choose an output", "اختر مخرج الصوت");
+        OutputSymbol.Glyph = selected?.Glyph ?? "\uE767";
+        ToolTipService.SetToolTip(OutputPicker, OutputValue.Text);
+        AutomationProperties.SetName(OutputPicker, OutputLabel.Text+", "+OutputValue.Text);
     }
     private async void Route_Changed(object sender, SelectionChangedEventArgs args)
     {
@@ -662,14 +681,9 @@ public sealed partial class ShellView : UserControl
         if (CaptureChoice?.SelectedItem is Endpoint capture && capture.Id != _preferences.Capture) { _preferences.Capture = capture.Id; dirty = true; }
         if (!dirty) return; Save(); if (_mode != 0) await ChangeMode(_mode, true);
     }
-    private async void App_Changed(object sender, SelectionChangedEventArgs args)
-    {
-        if (_applying || _command || sender is not Microsoft.UI.Xaml.Controls.Primitives.Selector { SelectedItem: SourceApp source } || source.Pid == _preferences.SourcePid) return;
-        _preferences.SourcePid = source.Pid; Save(); RenderSourceAppChoices();  if (_mode != 0) await ChangeMode(_mode, true);
-    }
     private void Language_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (_applying || LanguageChoice == null) return;
+        if (_applying || LanguageChoice == null || LanguageChoice.SelectedIndex<0) return;
         SetLanguage(LanguageChoice.SelectedIndex == 1 ? "ar" : "en");
     }
     private void SetLanguage(string language)
@@ -679,7 +693,7 @@ public sealed partial class ShellView : UserControl
     }
     private void Theme_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (_applying || ThemeChoice == null) return;
+        if (_applying || ThemeChoice == null || ThemeChoice.SelectedIndex<0) return;
         string theme = ThemeChoice.SelectedIndex == 1 ? "light" : ThemeChoice.SelectedIndex == 2 ? "dark" : "system";
         if (_preferences.Theme == theme) return;
         _preferences.Theme = theme; QueueAppearance(); Save();
@@ -714,7 +728,7 @@ public sealed partial class ShellView : UserControl
         if (_poll.Interval != interval) _poll.Interval = interval;
         if (!_poll.IsEnabled) _poll.Start();
     }
-    private void UpdateLifecycle() { WindowSizing.UpdateMinimum(_window); UpdatePoll(); TrimWhenMinimized();if (_visible && !Minimized && _page == 1 && !_setupVisible && AboutPanel != null) StartBrand(); else StopBrand(); }
+    private void UpdateLifecycle() { WindowSizing.UpdateMinimum(_window); UpdateWave(); UpdatePoll(); TrimWhenMinimized();if (_visible && !Minimized && _page == 2 && !_setupVisible && AboutPanel != null) StartBrand(); else StopBrand(); }
     private void ShowWindow()
     {
         _visible = true;
@@ -730,7 +744,7 @@ public sealed partial class ShellView : UserControl
     private async Task Shutdown(bool exitSukut)
     {
         if (_quitting) return;
-        _quitting = true; _poll.Stop(); CancelAutomaticRestart(); StopBrand();
+        _quitting = true; _poll.Stop(); CancelAutomaticRestart(); StopBrand(); StopWave(); SaveAppearance();
         // Disappear at once; saving and disconnecting finish in the background.
         AppWindow.Hide();
         // Exit is a teardown command, not another filtering/route-selection

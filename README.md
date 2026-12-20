@@ -1,13 +1,15 @@
 <p align="center"><strong>English</strong> · <a href="README.ar.md">Arabic</a></p>
 
-<p align="center"><img src="Linux/data/icons/hicolor/256x256/apps/io.github.altarafiya.Sukut.png" width="80" height="80" alt="Sukut icon"></p>
+<p align="center"><img src="docs/artwork/sukut-060.png" width="80" height="80" alt="Sukut icon"></p>
 
 <h1 align="center">Sukut</h1>
 <p align="center"><strong>Enjoy the internet. Without the music.</strong></p>
 
-![Sukut: music filtering for Windows, Android and Linux.](docs/artwork/hero-dark-en.svg)
+![Sukut · Windows 0.6.0](docs/artwork/windows-060/en-1.png)
 
 Sukut mutes music from app audio while keeping speech. It works in real time, on your device.
+
+**Windows 0.6.0** is available as a portable ZIP below. The Microsoft Store may still offer an earlier version. Let Smart mode tune performance or choose your own settings.
 
 ## Download
 
@@ -20,7 +22,7 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 
 | Platform | Download | Needs |
 | --- | --- | --- |
-| Windows | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.5.12-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
+| Windows | [ZIP 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
 | Android | [APK 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-code103-Android-arm64.apk) | Android 10+, ARM64 |
 | Linux | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.5.14-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
@@ -31,13 +33,22 @@ On Ubuntu, use Snap. The stable Snap Store version is 0.5.14.
 [Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid)
 [Latest release and checksums](https://github.com/altarafiyah/Sukut/releases/latest) · [Release history](https://github.com/altarafiyah/Sukut/releases).
 
+
+## Explore Sukut for Windows
+
+| Custom Mix | Engine performance |
+| --- | --- |
+| ![Custom Mix](docs/artwork/windows-060/en-2.png) | ![Engine performance](docs/artwork/windows-060/en-3.png) |
+| **Phone activation** | **Appearance** |
+| ![Phone activation](docs/artwork/windows-060/en-4.png) | ![Appearance](docs/artwork/windows-060/en-5.png) |
+
 ## Audio modes
 
 | Mode | What you hear |
 | --- | --- |
 | Off | Original audio. |
 | Music Filter | Speech and other sounds, with music muted. |
-| Optimized (Custom Mix on Android) | Music muted, with adjustable background sound. |
+| Custom Mix (Optimized on Linux) | Music muted, with adjustable background sound. |
 | Strict | Speech, with music and background muted. |
 
 Results vary when sounds overlap. Strict may also remove sound effects.

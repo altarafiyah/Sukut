@@ -68,21 +68,4 @@ public sealed partial class ShellView
         try { await Launcher.LaunchUriAsync(new Uri("ms-settings:sound")); }
         catch (Exception error) { Error(error.Message); }
     }
-    private void ChooseSourceApp_Click(object sender, RoutedEventArgs args)
-    {
-        _showSourceApp = true;
-        if (_page == 1 && SettingsPanel != null) FocusRequestedSourceApp();
-        else Navigate(1);
-    }
-    private bool _showSourceApp;
-    private void FocusRequestedSourceApp()
-    {
-        if (!_showSourceApp || AdvancedSection == null) return;
-        _showSourceApp = false;
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            if (_quitting || AppChoice?.IsLoaded != true) return;
-            AppChoice.StartBringIntoView(); AppChoice.Focus(FocusState.Programmatic);
-        });
-    }
 }

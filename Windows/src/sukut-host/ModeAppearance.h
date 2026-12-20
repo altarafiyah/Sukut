@@ -5,9 +5,9 @@
 namespace sukut::host {
 inline UINT32 ModeColor(int mode,bool dark) {
   switch(mode) {
-    case 1:return dark?0xAAA5FF:0x5B52C7;
-    case 2:return dark?0xE7C48E:0x795315;
-    case 3:return dark?0xF2A7AB:0xA02C3B;
+    case 1:return dark?0x80DCFF:0x155F89;
+    case 2:return dark?0x96E8C1:0x116747;
+    case 3:return dark?0xC5ACFF:0x64439A;
     default:return dark?0xACBBD5:0x4F607D;
   }
 }

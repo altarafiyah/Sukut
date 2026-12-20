@@ -2,16 +2,18 @@
 
 <div lang="ar" dir="rtl">
 
-<p align="center"><img src="Linux/data/icons/hicolor/256x256/apps/io.github.altarafiya.Sukut.png" width="80" height="80" alt="أيقونة سُكوت"></p>
+<p align="center"><img src="docs/artwork/sukut-060.png" width="80" height="80" alt="أيقونة سُكوت"></p>
 
 <h1 align="center">سُكوت</h1>
 <p align="center"><strong>استمتع بالإنترنت، بلا موسيقى.</strong></p>
 
-![سُكوت: ترشيح الموسيقى على ويندوز وأندرويد ولينكس.](docs/artwork/hero-dark-ar.svg)
+![Sukut · Windows 0.6.0](docs/artwork/windows-060/ar-1.png)
 
 يكتم سُكوت الموسيقى من صوت التطبيقات مع إبقاء الكلام. يعمل في الوقت الفعلي، على جهازك.
 
 <a id="download"></a>
+
+**ويندوز 0.6.0** متاح الآن كنسخة محمولة عبر الرابط أدناه. قد يعرض متجر مايكروسوفت إصدارًا أقدم. يضبط الوضع الذكي الأداء تلقائيًا، ويمكنك اختيار الإعدادات يدويًا.
 
 ## التنزيل
 
@@ -24,7 +26,7 @@
 
 | المنصة | التنزيل | المتطلبات |
 | --- | --- | --- |
-| ويندوز | [ZIP 0.5.12](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.5.12-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
+| ويندوز | [ZIP 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
 | أندرويد | [APK 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-code103-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
 | لينكس | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.5.14-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
@@ -35,13 +37,22 @@
 [Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid)
 [أحدث إصدار وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases/latest) · [الإصدارات السابقة](https://github.com/altarafiyah/Sukut/releases).
 
+
+## جولة في سُكوت لويندوز
+
+| مزج مخصّص | أداء المحرك |
+| --- | --- |
+| ![مزج مخصّص](docs/artwork/windows-060/ar-2.png) | ![أداء المحرك](docs/artwork/windows-060/ar-3.png) |
+| **تفعيل الهاتف** | **المظهر** |
+| ![تفعيل الهاتف](docs/artwork/windows-060/ar-4.png) | ![المظهر](docs/artwork/windows-060/ar-5.png) |
+
 ## أوضاع الصوت
 
 | الوضع | ما تسمعه |
 | --- | --- |
 | إيقاف | الصوت الأصلي. |
 | مرشّح الموسيقى | الكلام والأصوات الأخرى، مع كتم الموسيقى. |
-| المحسّن | الموسيقى مكتومة، مع إمكانية ضبط صوت الخلفية. |
+| مزج مخصّص (المحسّن على لينكس) | الموسيقى مكتومة، مع إمكانية ضبط صوت الخلفية. |
 | الصارم | الكلام، مع كتم الموسيقى والخلفية. |
 
 تختلف النتائج عند تداخل الأصوات. وقد يزيل الوضع الصارم المؤثرات الصوتية أيضًا.

@@ -5,26 +5,78 @@ namespace Sukut;
 
 public sealed partial class ShellView
 {
+    private static string WelcomeMarker => Path.Combine(AppLocations.RuntimeDirectory,"welcome-060");
+    private static void MarkUpdateSeen()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppLocations.RuntimeDirectory);
+            File.WriteAllText(WelcomeMarker,"0.6.0");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+    private async Task WelcomeToUpdate()
+    {
+        if (_quitting || _pickerOpen || Root.XamlRoot==null || File.Exists(WelcomeMarker)) return;
+        var body=new StackPanel { Spacing=16,Width=Math.Clamp(Viewport.ActualWidth-116,230,454) };
+        var banner=new Border { Height=118,CornerRadius=new CornerRadius(16) };
+        AddIllustration(banner);
+        body.Children.Add(banner);
+        body.Children.Add(new TextBlock { Text=L("A new look, smoother controls and a smarter audio engine.",
+            "تصميم جديد وتحكّم أسهل ومحرّك صوت أذكى."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text=L("Your settings are saved. Try Smart mode in Engine performance to adapt to slowdowns, or fine-tune four buffering levels yourself.",
+            "احتفظنا بإعداداتك. جرّب الوضع الذكي في أداء المحرّك للتكيّف مع ضغط المعالجة، أو اختر أحد مستويات التخزين المؤقت الأربعة."),TextWrapping=TextWrapping.Wrap });
+        var dialog=NewPicker(L("Welcome to Sukut 0.6.0","أهلًا بك في سُكوت ‎0.6.0"),body);
+        dialog.PrimaryButtonText=L("Continue","متابعة");
+        dialog.SecondaryButtonText=L("Rate on Microsoft Store","قيّمنا في متجر مايكروسوفت");
+        dialog.SecondaryButtonStyle=dialog.CloseButtonStyle;
+        dialog.CloseButtonText="";
+        _pickerOpen=true;
+        try
+        {
+            var result=await dialog.ShowAsync();
+            MarkUpdateSeen();
+            if(result==ContentDialogResult.Secondary) await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-windows-store://review/?ProductId=9NL67C3CS7QR"));
+        }
+        finally { _pickerOpen=false; }
+    }
     private void RenderChangelog()
     {
         // The version is its own LTR, English run: inside Arabic text it would
         // otherwise be reordered and shaped with Arabic-Indic digits.
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        header.Children.Add(new TextBlock { Text = L("What’s new ·", "الجديد ·") });
-        header.Children.Add(new TextBlock { Text = ReleaseVersion, Language = "en-US", FlowDirection = FlowDirection.LeftToRight });
-        ChangelogExpander.Header = header;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ChangelogExpander, L($"What’s new {ReleaseVersion}", $"الجديد {ReleaseVersion}"));
-        ChangelogIntro.Visibility=Visibility.Collapsed;
+        ChangelogHeader.Children.Clear();
+        ChangelogHeader.Children.Add(new TextBlock { Text=L("What’s new ·","الجديد ·"), FontSize=19, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold });
+        ChangelogHeader.Children.Add(new TextBlock { Text=ReleaseVersion, Language="en-US", FlowDirection=FlowDirection.LeftToRight,
+            FontSize=19, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, Foreground=PhoneBrush("AccentText") });
         string[] changes = [
-            L("Bluetooth playback support and automatic switching when a physical audio device connects, with a notification.", "دعم تشغيل الصوت عبر البلوتوث والتبديل التلقائي عند توصيل جهاز صوت فعلي، مع إشعار."),
-            L("Stopping returns Windows playback to the selected device; disconnected old devices no longer block restoration.", "يعيد الإيقاف تشغيل صوت ويندوز إلى الجهاز المحدد، ولا تمنع الأجهزة القديمة المفصولة استعادة الصوت."),
-            L("Optimized mode has a background-level slider in the tray. Audio buffering uses the matching icon and colour.", "يتضمّن الوضع المحسّن شريطًا لمستوى الخلفية في منطقة الإشعارات، ويتغيّر رمز التخزين المؤقت ولونه بحسب الخيار."),
-            L("Native Windows navigation, compact Start/Stop and a taller, responsive desktop layout.", "تنقّل ويندوز الأصلي وتشغيل وإيقاف مضغوط وتخطيط مكتبي أطول ومتجاوب."),
-            L("Horizontal source-app cards with icons. Open desktop apps appear even before they play sound.", "بطاقات أفقية بأيقونات التطبيقات المصدر، وتظهر التطبيقات المفتوحة قبل تشغيل الصوت."),
-            L("Illustrated phone setup in five clear steps, with larger buttons and Back to the previous step.", "إعداد هاتف مصوّر في خمس خطوات واضحة، مع أزرار أكبر ورجوع إلى الخطوة السابقة."),
-            L("Output devices stay visible, with compact buffering choices and clear mode help.", "تظل أجهزة الإخراج ظاهرة، مع خيارات تخزين مؤقت مضغوطة وشرح واضح للأوضاع."),
-            L("Low-memory native tray, a sleeping face for Standby, and a speaker icon for audio output.", "منطقة إشعارات أصلية خفيفة على الذاكرة، ووجه نائم للاستعداد وأيقونة مكبّر للصوت."),
-            L("Includes Android 0.4 and USB activation for Sukut’s own audio worker, without Shizuku.", "يتضمّن أندرويد 0.4 وتفعيل عامل صوت سُكوت عبر USB دون Shizuku.")
+            L("Smart mode measures engine speed, adapts to slowdowns and restores quality when load drops.",
+              "يقيس الوضع الذكي سرعة المحرّك ويتكيّف مع الضغط ويستعيد الجودة عند انخفاضه."),
+            L("Choose Lowest, Balanced, High or Maximum buffering. CPU saving is available for persistent dropouts.",
+              "اختر التخزين المؤقت الأقل أو المتوازن أو المرتفع أو الأقصى. يتوفر توفير المعالج عند استمرار التقطّع."),
+            L("The engine rests during digital silence, avoids duplicate work on mono audio and limits high-frequency music bleed.",
+              "يستريح المحرّك أثناء الصمت الرقمي، ويتجنّب تكرار معالجة الصوت الأحادي ويحدّ من تسرّب الموسيقى في الترددات العالية."),
+            L("Choose Compact mode in Settings to fit more on screen.",
+              "اختر الوضع المضغوط في الإعدادات لعرض المزيد على الشاشة."),
+            L("Boost quiet audio by up to 20 dB with automatic peak protection.",
+              "ارفع الصوت الهادئ حتى 20 ديسيبل مع حماية تلقائية من القمم العالية."),
+            L("Advanced Custom Mix groups three wider sliders. Move any channel below −20 dB to mute it.",
+              "يجمع المزج المخصّص المتقدّم ثلاثة مؤشرات أعرض. اخفض أي قناة دون ‎−20 dB لكتمها."),
+            L("Five bars move while Sukut starts, then settle into the selected mode. The waves behind them follow your mix.",
+              "تتحرّك خمسة أعمدة أثناء بدء التشغيل ثم تستقرّ حسب الوضع المختار، وتتغيّر الموجات خلفها حسب المزج."),
+            L("Follow illustrated phone setup steps, open Google Play on your phone and check the audio worker from one device card.",
+              "اتّبع خطوات الإعداد المصوّرة وافتح متجر Google Play على هاتفك وتحقّق من عامل الصوت من بطاقة الهاتف."),
+            L("Switch between connected phones and check activation from the Phone page.",
+              "بدّل بين الهواتف المتصلة وتحقّق من حالة التفعيل في صفحة الهاتف."),
+            L("Switch modes with one click. A colored outline shows the selected mode.",
+              "بدّل الوضع بنقرة واحدة. يحدّد الإطار الملوّن الوضع المختار."),
+            L("Search for an audio source or output in a dedicated window.",
+              "ابحث عن مصدر الصوت أو جهاز الإخراج في نافذة مخصّصة."),
+            L("Optimized is now Custom Mix. Your saved levels stay the same.",
+              "أصبح اسم الوضع المحسّن «مزج مخصّص». تبقى مستويات الصوت المحفوظة كما هي."),
+            L("Choose from six window icons, eight icon backgrounds and custom theme colors.",
+              "اختر من ستّ أيقونات للنافذة وثماني خلفيات للأيقونة وخصّص لون الواجهة."),
+            L("Phone setup, appearance and help each have their own page.",
+              "صفحات مستقلة لإعداد الهاتف والمظهر والمساعدة.")
         ];
         ChangelogCurrent.Children.Clear();
         foreach(string change in changes) {
@@ -33,6 +85,5 @@ public sealed partial class ShellView
             var text=new TextBlock {Text=change,TextWrapping=TextWrapping.Wrap};Grid.SetColumn(text,1);
             row.Children.Add(bullet);row.Children.Add(text);ChangelogCurrent.Children.Add(row);
         }
-        foreach (var item in new[] { ChangelogWinUI, ChangelogMemory, ChangelogLatency, ChangelogModes, ChangelogTray, ChangelogGuide, ChangelogRouting, ChangelogDesign, ChangelogMeasurementNote }) item.Visibility = Visibility.Collapsed;
     }
 }

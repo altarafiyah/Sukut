@@ -40,6 +40,9 @@ try{
             $apk=Join-Path $repository ('Android/releases/Sukut-'+$androidVersion+'-code'+$androidCode+'-android-arm64.apk')
         }
     }
+    if(-not $AndroidApk -and -not (Test-Path -LiteralPath $apk -PathType Leaf)){
+        $apk=Join-Path $repository ('Android/store/Google-Play-'+$androidVersion+'/Sukut-'+$androidVersion+'-code'+$androidCode+'-arm64.apk')
+    }
     if(-not (Test-Path -LiteralPath $apk -PathType Leaf)){throw ('Android companion APK not found: '+$apk)}
     $phoneAssets=Join-Path $projectRoot 'src/sukut-ui/Assets/Phone'
     New-Item -ItemType Directory -Path $phoneAssets -Force | Out-Null

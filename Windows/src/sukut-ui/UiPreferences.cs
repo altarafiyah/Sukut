@@ -9,7 +9,11 @@ public sealed class UiPreferences
     public string Capture { get; set; } = "";
     public uint SourcePid { get; set; }
     public long HostSettingsVersion { get; set; }
-    public int Buffering { get; set; }
+    public int Buffering { get; set; } = 3;
+    public int CpuSavings { get; set; }
+    public int ManualBuffer { get; set; }
+    public bool Compact { get; set; }
+    public int LastGain { get; set; } = 6;
     public int PreferredMode { get; set; } = 1;
     public int AmplificationDb { get; set; }
     public int OptimizedBackgroundDb { get; set; }
@@ -25,13 +29,14 @@ public sealed class UiPreferences
     public UiPreferences Copy() => new()
     {
         Language = Language, Theme = Theme, Output = Output, Source = Source,
-        Capture = Capture, SourcePid = SourcePid, Buffering = Math.Clamp(Buffering, 0, 2), AmplificationDb = Math.Clamp(AmplificationDb, 0, 12), SetupCompleted = SetupCompleted, CloseToTray = CloseToTray,
+        Compact=Compact, ManualBuffer=ManualBuffer is 1 or 2 or 4 ? ManualBuffer : 0, CpuSavings=Math.Clamp(CpuSavings,0,3), LastGain=Math.Clamp(LastGain,1,20),
+        Capture = Capture, SourcePid = SourcePid, Buffering = Math.Clamp(Buffering, 0, 4), AmplificationDb = Math.Clamp(AmplificationDb, 0, 20), SetupCompleted = SetupCompleted, CloseToTray = CloseToTray,
         CableVolumeDisabledConfirmed = CableVolumeDisabledConfirmed,
         HostSettingsVersion = HostSettingsVersion,
         PreferredMode = Math.Clamp(PreferredMode,1,3),
         VolumeGuideDismissed = VolumeGuideDismissed,
         OptimizedBackgroundDb = Math.Clamp(OptimizedBackgroundDb, -20, 10),
-        AdvancedOptimized = AdvancedOptimized, AdvancedVoiceDb = Math.Clamp(AdvancedVoiceDb,-20,10),
-        AdvancedMusicDb = Math.Clamp(AdvancedMusicDb,-20,10), AdvancedBackgroundDb = Math.Clamp(AdvancedBackgroundDb,-20,10)
+        AdvancedOptimized = AdvancedOptimized, AdvancedVoiceDb = Math.Clamp(AdvancedVoiceDb,-21,10),
+        AdvancedMusicDb = Math.Clamp(AdvancedMusicDb,-21,10), AdvancedBackgroundDb = Math.Clamp(AdvancedBackgroundDb,-21,10)
     };
 }

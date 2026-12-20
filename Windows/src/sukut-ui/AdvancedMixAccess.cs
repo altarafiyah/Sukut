@@ -6,9 +6,17 @@ namespace Sukut;
 // Invoked only by the hidden dialog; there is no countdown or background poll.
 internal sealed class AdvancedMixAccess
 {
-    internal const int HoldMilliseconds = 5000;
-    internal const int DisableHoldMilliseconds = 3000;
-    internal static int HoldDuration(bool enabled) => enabled ? DisableHoldMilliseconds : HoldMilliseconds;
+    private int clicks;
+    private long lastClick;
+    internal void ResetClicks() => clicks=0;
+    internal bool Click(long now)
+    {
+        if (now-lastClick>850) clicks=0;
+        lastClick=now;
+        if (++clicks<5) return false;
+        clicks=0;
+        return true;
+    }
     internal const long LockMilliseconds = 600000;
     internal int Failures { get; private set; }
     internal long LockedUntil { get; private set; }

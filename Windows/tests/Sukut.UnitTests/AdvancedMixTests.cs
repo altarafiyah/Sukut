@@ -39,7 +39,7 @@ public sealed class AdvancedMixTests
     {
         Assert.Equal(AudioModePreset.ForMode(mode,5),AudioModePreset.ForMode(mode,5,true,10,10,10));
     }
-    [Fact] public void StandardPresetsKeepTheirMuteWhileAdvancedMinimumIsFinite()
+    [Fact] public void StandardPresetsKeepTheirMuteWhileMinusTwentyIsFinite()
     {
         var normal=AudioModePreset.ForMode(2,-10);
         Assert.True(normal.MuteMusic);
@@ -47,12 +47,32 @@ public sealed class AdvancedMixTests
         Assert.Equal(-20,advanced.MusicDb);Assert.False(advanced.MuteMusic);
         Assert.Equal(normal,AudioModePreset.ForMode(2,-10,false,10,10,10));
     }
-    [Fact] public void EveryAdvancedStemIsBoundedToMinusTwentyPlusTenWithoutMute()
+    [Fact] public void AdvancedMuteIsOneStepBelowMinusTwenty()
     {
-        var mix=AudioModePreset.ForMode(2,0,true,-100,0,100);
-        Assert.Equal(-20,mix.VoiceDb);Assert.Equal(1,mix.MusicLinear);Assert.Equal(10,mix.BackgroundDb);
-        var lowest=AudioModePreset.ForMode(2,0,true,0,-200,-200);
-        Assert.Equal(-20,lowest.MusicDb);Assert.Equal(-20,lowest.BackgroundDb);
-        Assert.False(lowest.MuteMusic);Assert.False(lowest.MuteBackground);
+        var mix=AudioModePreset.ForMode(2,0,true,-21,0,100);
+        Assert.Equal(0,mix.VoiceLinear);Assert.Equal(1,mix.MusicLinear);Assert.Equal(10,mix.BackgroundDb);
+        var lowest=AudioModePreset.ForMode(2,0,true,-20,-21,-21);
+        Assert.True(lowest.VoiceLinear>0);Assert.Equal(0,lowest.MusicLinear);Assert.Equal(0,lowest.BackgroundLinear);
+        Assert.True(lowest.MuteMusic);Assert.True(lowest.MuteBackground);
+    }
+    [Fact] public void FiveClicksAreRequiredAndStaleClicksExpire()
+    {
+        var access=new AdvancedMixAccess();
+        for(int i=0;i<4;i++) Assert.False(access.Click(100*i));
+        for(int i=0;i<4;i++) Assert.False(access.Click(1800+100*i));
+        Assert.True(access.Click(2200));
+        Assert.False(access.Click(2300));
+    }
+    [Fact] public void HostAcceptsHighAndRetainsMute()
+    {
+        var preferences=new UiPreferences();
+        var state=new EngineState { HostSettingsVersion=1, HostBuffering=4, HostCpuSavings=2, HostAdvancedOptimized=true,
+            HostAdvancedVoiceDb=-21, HostAdvancedMusicDb=-21, HostAdvancedBackgroundDb=-21 };
+        Assert.True(new HostSettingsRevision().TryAdopt(state,preferences));
+        Assert.Equal(4,preferences.Buffering);
+        Assert.Equal(2,preferences.CpuSavings);
+        Assert.Equal(-21,preferences.AdvancedVoiceDb);
+        Assert.Equal(-21,preferences.AdvancedMusicDb);
+        Assert.Equal(-21,preferences.AdvancedBackgroundDb);
     }
 }

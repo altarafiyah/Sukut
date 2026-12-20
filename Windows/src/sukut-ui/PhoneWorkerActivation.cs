@@ -24,7 +24,7 @@ internal sealed partial class PhoneTools
     // Activation preserves an existing supported app, including Play-signed installs.
     // Updating it is a separate, explicit Install or update action.
     internal static bool NeedsActivationInstall(long? installedCode) => installedCode is null or < 49;
-    public async Task<string> ActivateSukut(PhoneDevice device)
+    public async Task<string> ActivateSukut(PhoneDevice device, Func<Task<bool>> confirmUsb)
     {
         await EnsureAuthorized(device);
         var installation = await SukutStatus(device);
@@ -32,6 +32,7 @@ internal sealed partial class PhoneTools
         if (NeedsActivationInstall(installation.InstalledCode))
         {
             if (await OpenGooglePlay(device)) return PlayActivationMessage;
+            if (!await confirmUsb()) return InstallCancelled;
             await InstallSukut(device, installation.InstalledCode != null);
         }
         long version = (await SukutStatus(device)).InstalledCode ?? 0;

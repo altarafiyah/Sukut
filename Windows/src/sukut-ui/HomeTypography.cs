@@ -12,9 +12,8 @@ public sealed partial class ShellView
         if (HomePanel == null) return;
         var face = (FontFamily)Application.Current.Resources[Arabic ? "SukutArabicFontFamily" : "ContentControlThemeFontFamily"];
         HomePanel.FontFamily = face;
-        OutputList.FontFamily = SourceAppList.FontFamily = face;
         HalalCard.FontFamily = OptimizedCard.FontFamily = StrictCard.FontFamily = face;
-        TextBlock[] labels = [HeaderSubtitle, OutputLabel, BufferingLabel, OutputSourceAppTitle, ModeHeading, StatusLabel, HalalLabel, OptimizedLabel, StrictLabel, HalalDescription, OptimizedDescription, StrictDescription, PowerActionLabel];
+        TextBlock[] labels = [PerformanceLabel, OutputLabel, PlaybackHeading, OutputSourceAppTitle, ModeHeading, StatusLabel, HalalLabel, OptimizedLabel, StrictLabel, HalalDescription, OptimizedDescription, StrictDescription];
         foreach (var label in labels) label.FontFamily = face;
     }
 

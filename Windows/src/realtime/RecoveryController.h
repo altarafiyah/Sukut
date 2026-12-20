@@ -22,6 +22,14 @@ class RecoveryController final {
   // Healthy run hops refill it; sustained overruns exhaust it.
   explicit RecoveryController(std::chrono::nanoseconds burst_allowance = {});
 
+  // Called only from the processing worker. Increasing the ceiling never
+  // invents available credit. Healthy hops have to earn the extra time.
+  void SetSmartLimit(std::chrono::milliseconds limit) {
+    if (limit < std::chrono::milliseconds(40) || limit > kMaxLiveBurstAllowance) return;
+    burst_allowance_=limit;
+    if (burst_credit_>burst_allowance_) burst_credit_=burst_allowance_;
+    adaptive_=true;
+  }
   CleanerWork NextWork();
   // True means neural state and synthesis tail must be reset after rendering.
   bool Complete(CleanerWork work, std::chrono::nanoseconds engine_time);
@@ -42,6 +50,7 @@ class RecoveryController final {
   unsigned healthy_ = 0;
   std::uint64_t fallbacks_ = 0, recoveries_ = 0, probe_failures_ = 0;
   std::chrono::nanoseconds burst_allowance_{}, burst_credit_{};
+  bool adaptive_=false;
   std::uint64_t covered_overruns_ = 0;
 };
 

@@ -13,7 +13,7 @@ public sealed partial class ShellView
 
     private void ShowSetup()
     {
-        _pageHistory.Clear();
+        _pageHistory.Clear();StopWave();
         _setupVisible = true; _setupStep = 0; _skipCableStep = CableReady; StopBrand();
         bool previous = _applying; _applying = true;
         DesktopNavigation.Visibility = Visibility.Collapsed;
@@ -55,7 +55,7 @@ public sealed partial class ShellView
         SetupRoutingHint.Text = L("Choose a mode on Home. Sukut routes audio automatically.", "اختر وضعًا من الرئيسية. يحوّل سُكوت الصوت إلى VB-CABLE تلقائيًا.");
         SetupHalalHint.Text = L("Music Filter — removes music and improves speech clarity.", "مرشّح الموسيقى — يزيل الموسيقى ويحسّن وضوح الكلام.");
         SetupStrictHint.Text = L("Strict — the strongest music removal, muting music and background. Some sound effects may be removed too.", "صارم — أقوى إزالة للموسيقى مع كتم الموسيقى والخلفية. قد تختفي بعض المؤثرات الصوتية أيضًا.");
-        SetupOptimizedHint.Text = L("Optimized — mutes music. Adjust background sounds with its Home slider.", "محسّن — يكتم الموسيقى. اضبط أصوات الخلفية من شريطه في الرئيسية.");
+        SetupOptimizedHint.Text = L("Custom Mix — mutes music. Adjust background sounds with its Home slider.", "مزج مخصّص — يكتم الموسيقى. اضبط أصوات الخلفية من شريطه في الرئيسية.");
         SetupOffHint.Text = L("OFF — stops processing and uses your selected playback device.", "إيقاف — يوقف المعالجة ويستخدم جهاز التشغيل المختار.");
         SetupTrayHint.Text = _preferences.CloseToTray ? L("Closing keeps Sukut in the tray. Use its menu to open, stop, or exit.", "يبقى سُكوت في منطقة الإشعارات عند الإغلاق. من قائمته يمكنك الفتح أو الإيقاف أو الخروج.") : L("Closing exits Sukut and restores normal audio.", "يخرج إغلاق النافذة من سُكوت ويعيد الصوت العادي.");
         SetupReadyVolumeHint.Text = L("Use Windows Sound to switch speakers or headphones.", "\u0627\u0633\u062a\u062e\u062f\u0645 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0635\u0648\u062a \u0648\u064a\u0646\u062f\u0648\u0632 \u0644\u062a\u0628\u062f\u064a\u0644 \u0627\u0644\u0633\u0645\u0627\u0639\u0627\u062a \u0623\u0648 \u0645\u0643\u0628\u0651\u0631 \u0627\u0644\u0635\u0648\u062a.");
@@ -69,8 +69,7 @@ public sealed partial class ShellView
     {
         if (SetupPanel == null) return;
         bool previous = _applying; _applying = true;
-        SetupOutputChoice.ItemTemplate = (DataTemplate)Root.Resources["EndpointTemplate"];
-        SetupOutputChoice.ItemsSource = _outputs; SetupOutputChoice.SelectedItem = SelectedOutput;
+        SetupOutputText.Text = SelectedOutput?.Name ?? L("Choose an output", "اختر مخرج الصوت");
         _applying = previous; UpdateSetupState();
     }
     private void UpdateSetupPage()
@@ -119,16 +118,12 @@ public sealed partial class ShellView
         if (_setupStep < 4) { if (_setupStep == 0 && CableReady) { _skipCableStep = true; _setupStep = 2; } else _setupStep = _setupStep == 2 ? 4 : _setupStep + 1; UpdateSetupPage(); return; }
         _preferences.SetupCompleted = true;
         if (!await SaveNow()) { _preferences.SetupCompleted = false; return; }
+        MarkUpdateSeen();
         HideSetup();
     }
     private void SetupLanguage_Changed(object sender, SelectionChangedEventArgs args)
     {
-        if (!_applying && SetupLanguageChoice != null) SetLanguage(SetupLanguageChoice.SelectedIndex == 1 ? "ar" : "en");
-    }
-    private void SetupOutput_Changed(object sender, SelectionChangedEventArgs args)
-    {
-        if (_applying || SetupOutputChoice?.SelectedItem is not Endpoint output || output.Id == _preferences.Output) return;
-        _preferences.Output = output.Id; Save(); UpdateSetupState();
+        if (!_applying && SetupLanguageChoice != null && SetupLanguageChoice.SelectedIndex>=0) SetLanguage(SetupLanguageChoice.SelectedIndex == 1 ? "ar" : "en");
     }
     private async void SetupCableInstall_Click(object sender, RoutedEventArgs args)
     {

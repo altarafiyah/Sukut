@@ -1,3 +1,15 @@
+## Windows 0.6.0
+
+- Smart mode measures processing speed and adapts buffering and CPU saving as the workload changes. Manual mode offers four buffering levels.
+- Custom Mix replaces Optimized. Adjust background sound or mute individual channels in advanced mixing. Strict uses shorter waves across the full panel.
+- A redesigned tray, compact layout and new app icon bring playback controls closer. The USB setup guide includes Android 0.6.0 build 103 as an optional fallback.
+
+## ويندوز 0.6.0
+
+- يقيس الوضع الذكي سرعة المعالجة ويضبط التخزين المؤقت وتوفير المعالج حسب الحمل. ويمكنك الاختيار يدويًا من أربعة مستويات للتخزين المؤقت.
+- حلّ «مزج مخصّص» محل «المحسّن». اضبط أصوات الخلفية أو اكتم كل مسار على حدة في المزج المتقدم.
+- واجهة مدمجة وأيقونة جديدة وتحكّم أسرع من منطقة الإعلام. يتضمن دليل التفعيل عبر USB نسخة أندرويد 0.6.0 للبناء 103 عند تعذر فتح متجر Google Play.
+
 ## Windows 0.4.2 — Bluetooth routing and tray controls, 2026-11-01
 
 - Bluetooth outputs (BTHENUM, BTHHFENUM, BTHLEDEVICE) pass route validation. Endpoint errors name the device that failed.

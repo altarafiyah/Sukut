@@ -39,7 +39,7 @@ public sealed partial class ShellView
                 }
             };
             dialog.Opened += (_, _) => ArabicTypography.Apply(dialog, Arabic);
-            await dialog.ShowAsync();
+            StyleDialog(dialog); await dialog.ShowAsync();
         }
         catch (Exception error) { Error(L("Could not open screenshot: ", "تعذّر فتح الصورة: ") + error.Message); }
         finally { _guideScreenshotOpen = false; }

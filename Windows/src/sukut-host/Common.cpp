@@ -72,14 +72,19 @@ Preferences Preferences::Load(const fs::path& path) {
   p.output = v.Str("Output"); p.source = v.Str("Source"); p.capture = v.Str("Capture");
   p.source_pid = static_cast<std::uint32_t>(v.Num("SourcePid"));
   p.settings_version = static_cast<std::uint64_t>(v.Num("HostSettingsVersion"));
-  p.buffering = std::clamp(static_cast<int>(v.Num("Buffering")), 0, 2);
+  p.buffering = std::clamp(static_cast<int>(v.Num("Buffering",3)), 0, 4);
+  p.cpu_savings=std::clamp(int(v.Num("CpuSavings")),0,3);
+  p.compact=v.Bool("Compact");
+  p.manual_buffer=std::clamp(int(v.Num("ManualBuffer")),0,4);
+  if(p.manual_buffer==3)p.manual_buffer=0;
+  p.last_gain=std::clamp(int(v.Num("LastGain",6)),1,20);
   p.preferred_mode = std::clamp(static_cast<int>(v.Num("PreferredMode",1)),1,3);
-  p.amplification_db = std::clamp(static_cast<int>(v.Num("AmplificationDb")), 0, 12);
+  p.amplification_db = std::clamp(static_cast<int>(v.Num("AmplificationDb")), 0, 20);
   p.optimized_background_db = std::clamp(static_cast<int>(v.Num("OptimizedBackgroundDb")), -20, 10);
   p.optimized_mix.advanced = v.Bool("AdvancedOptimized");
-  p.optimized_mix.voice_db=std::clamp(static_cast<int>(v.Num("AdvancedVoiceDb")),-20,10);
-  p.optimized_mix.music_db=std::clamp(static_cast<int>(v.Num("AdvancedMusicDb",-20)),-20,10);
-  p.optimized_mix.background_db=std::clamp(static_cast<int>(v.Num("AdvancedBackgroundDb",p.optimized_background_db)),-20,10);
+  p.optimized_mix.voice_db=std::clamp(static_cast<int>(v.Num("AdvancedVoiceDb")),-21,10);
+  p.optimized_mix.music_db=std::clamp(static_cast<int>(v.Num("AdvancedMusicDb",-20)),-21,10);
+  p.optimized_mix.background_db=std::clamp(static_cast<int>(v.Num("AdvancedBackgroundDb",p.optimized_background_db)),-21,10);
   p.setup_completed = v.Bool("SetupCompleted");
   p.close_to_tray = v.Bool("CloseToTray", true);
   p.cable_confirmed = v.Bool("CableVolumeDisabledConfirmed");
@@ -96,6 +101,7 @@ bool Preferences::Save(const fs::path& path) const {
   o << "{\n  \"Language\": " << s(language) << ",\n  \"Theme\": " << s(theme) << ",\n  \"Output\": " << s(output)
     << ",\n  \"Source\": " << s(source) << ",\n  \"Capture\": " << s(capture) << ",\n  \"SourcePid\": " << source_pid
     << ",\n  \"PreferredMode\": " << preferred_mode << ",\n  \"HostSettingsVersion\": " << settings_version << ",\n  \"Buffering\": " << buffering << ",\n  \"AmplificationDb\": " << amplification_db
+    << ",\n  \"Compact\": " << b(compact) << ",\n  \"ManualBuffer\": " << manual_buffer << ",\n  \"CpuSavings\": " << cpu_savings << ",\n  \"LastGain\": " << last_gain
     << ",\n  \"OptimizedBackgroundDb\": " << optimized_background_db << ",\n  \"SetupCompleted\": " << b(setup_completed)
     << ",\n  \"CloseToTray\": " << b(close_to_tray) << ",\n  \"CableVolumeDisabledConfirmed\": " << b(cable_confirmed)
     << ",\n  \"AdvancedOptimized\": " << b(optimized_mix.advanced)

@@ -19,7 +19,7 @@ public sealed partial class ShellView
             L("Removes music while keeping speech and other sounds.", "يزيل الموسيقى مع إبقاء الكلام والأصوات الأخرى."),
             L("A good starting point for everyday listening.", "خيار مناسب للاستماع اليومي."),
             L("Music Filter is not perfect. Some instruments may still be heard.", "مرشّح الموسيقى ليس مثاليًا. قد تبقى بعض الآلات مسموعة.")));
-        body.Children.Add(HelpCard(null, "", "ModeOptimizedBrush", L("Optimized", "محسّن"),
+        body.Children.Add(HelpCard(null, "", "ModeOptimizedBrush", L("Custom Mix", "مزج مخصّص"),
             L("Removes music and lets you choose how much background sound remains.", "يزيل الموسيقى ويتيح لك تحديد مقدار أصوات الخلفية."),
             L("Use the Background level slider: lower for a quieter background, higher for more ambience.", "استخدم شريط «مستوى الخلفية»: خفّضه لخلفية أهدأ، وارفعه لسماع أصوات أكثر.")));
         body.Children.Add(HelpCard(null, "", "ModeStrictBrush", L("Strict", "صارم"),
@@ -63,7 +63,7 @@ public sealed partial class ShellView
             FlowDirection = Arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Language = Arabic ? "ar" : "en", FontFamily = FontFamily,
         };
-        dialog.Resources["ContentDialogMaxWidth"] = 960d;
+        StyleDialog(dialog); dialog.Resources["ContentDialogMaxWidth"] = 960d;
         LayoutHelp(); Root.SizeChanged += resized;
         ArabicTypography.Apply(dialog, Arabic);
         try { await dialog.ShowAsync(); }
@@ -80,8 +80,8 @@ public sealed partial class ShellView
             ? $"<PathIcon Data=\"{path}\" Width=\"20\" Height=\"20\" FlowDirection=\"LeftToRight\" VerticalAlignment=\"Center\" Foreground=\"{tone}\"/>"
             : $"<FontIcon Glyph=\"{X(glyph!)}\" FontSize=\"20\" VerticalAlignment=\"Center\" Foreground=\"{tone}\"/>";
         var xaml = new System.Text.StringBuilder();
-        xaml.Append("<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Padding=\"14,12\" CornerRadius=\"8\" BorderThickness=\"1\"")
-            .Append(" Background=\"{ThemeResource CardBackgroundFillColorDefaultBrush}\" BorderBrush=\"{ThemeResource CardStrokeColorDefaultBrush}\"><StackPanel Spacing=\"6\">")
+        xaml.Append("<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Padding=\"14,12\" CornerRadius=\"13\" BorderThickness=\"1\"")
+            .Append(" Background=\"{ThemeResource PanelFill}\" BorderBrush=\"{ThemeResource PanelStroke}\"><StackPanel Spacing=\"6\">")
             .Append("<Grid ColumnSpacing=\"10\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/></Grid.ColumnDefinitions>").Append(icon)
             .Append($"<TextBlock Grid.Column=\"1\" TextWrapping=\"Wrap\" Text=\"{X(title)}\" FontSize=\"16\" FontWeight=\"SemiBold\" VerticalAlignment=\"Center\" Foreground=\"{tone}\" AutomationProperties.HeadingLevel=\"Level3\"/></Grid>");
         foreach (string point in points)

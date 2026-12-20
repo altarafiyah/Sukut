@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
  <ItemGroup>
   <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
@@ -7,6 +7,7 @@
   <Compile Include="../../src/sukut-ui/Engine.cs" Link="Engine.cs" />
   <Compile Include="../../src/sukut-ui/HostEngine.cs" Link="HostEngine.cs" />
   <Compile Include="../../src/sukut-ui/NativeReplyBuffer.cs" Link="NativeReplyBuffer.cs" />
+  <Compile Include="../../src/sukut-ui/DesktopAppearance.cs" Link="DesktopAppearance.cs" />
   <Compile Include="../../src/sukut-ui/UiPreferences.cs" Link="UiPreferences.cs" />
   <Compile Include="../../src/sukut-ui/SukutJsonContext.cs" Link="SukutJsonContext.cs" />
   <Compile Include="../../src/sukut-ui/SettingsStore.cs" Link="SettingsStore.cs" />

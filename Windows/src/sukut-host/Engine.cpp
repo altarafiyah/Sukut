@@ -118,10 +118,11 @@ bool Engine::Load(const std::filesystem::path& dll, std::string& error) {
   select_ = reinterpret_cast<SelectFn>(get("Sukut_SelectPreset"));
   refresh_ = reinterpret_cast<HandleFn>(get("Sukut_Refresh"));
   destroy_ = reinterpret_cast<HandleFn>(get("Sukut_Destroy"));
+  cpu_ = reinterpret_cast<SetIntFn>(get("Sukut_SetCpuSavings"));
   buffering_ = reinterpret_cast<SetIntFn>(get("Sukut_SetBuffering"));
   amplification_ = reinterpret_cast<SetIntFn>(get("Sukut_SetAmplification"));
   cable_ = reinterpret_cast<SetIntFn>(get("Sukut_SetCablePassthroughConfirmed"));
-  if (!create_ || !read_since_ || !apps_ || !error_ || !select_ || !refresh_ || !destroy_ || !buffering_ || !amplification_ || !cable_) {
+  if (!create_ || !read_since_ || !apps_ || !error_ || !select_ || !refresh_ || !destroy_ || !cpu_ || !buffering_ || !amplification_ || !cable_) {
     error = "Sukut audio engine is incomplete or from another version.";
     return false;
   }
@@ -175,7 +176,8 @@ bool Engine::Select(const Selection& s, std::string& error) {
   };
   if (!context_) { error = "audio engine is not running"; return false; }
   if (cable_(context_, s.cable_confirmed ? 1 : 0) == 0) return failed();
-  if (buffering_(context_, std::clamp(s.buffering, 0, 2)) == 0) return failed();
+  if (cpu_(context_, std::clamp(s.cpu_savings,0,3)) == 0) return failed();
+  if (buffering_(context_, std::clamp(s.buffering, 0, 4)) == 0) return failed();
   if (s.restart && s.mode != 0 &&
       select_(context_, 0, s.source.c_str(), s.capture.c_str(), s.output.c_str(), s.pid, 0, 0, 0) == 0) return failed();
   const auto gains=cleanwave::ModeGains(s.mode,s.optimized_background_db,s.optimized_mix);
@@ -188,7 +190,7 @@ void Engine::Refresh() { if (context_) refresh_(context_); }
 
 bool Engine::SetAmplification(int db, std::string& error) {
   if (!context_) { error = "audio engine is not running"; return false; }
-  if (amplification_(context_, std::clamp(db, 0, 12)) != 0) return true;
+  if (amplification_(context_, std::clamp(db, 0, 20)) != 0) return true;
   std::string ignored;
   error = Reply([this](char* b, int n) { return error_(b, n); }, ignored);
   return false;

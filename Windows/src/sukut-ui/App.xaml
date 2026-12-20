@@ -8,31 +8,46 @@
    </ResourceDictionary.MergedDictionaries>
    <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Default">
+     <LinearGradientBrush x:Key="Spectrum" StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#FF919C"/><GradientStop Offset="0.2" Color="#FFCF83"/><GradientStop Offset="0.4" Color="#8EE0B4"/><GradientStop Offset="0.6" Color="#80C9FA"/><GradientStop Offset="0.8" Color="#B9A4FF"/><GradientStop Offset="1" Color="#FF919C"/></LinearGradientBrush>
+     <SolidColorBrush x:Key="PanelFill" Color="#191919"/>
+     <SolidColorBrush x:Key="PanelStroke" Color="#303030"/>
+     <SolidColorBrush x:Key="SecondaryText" Color="#aeb5c2"/>
+     <SolidColorBrush x:Key="RailFill" Color="#41454b"/>
      <SolidColorBrush x:Key="GainRaisedBrush" Color="#8BE0B0"/>
      <SolidColorBrush x:Key="GainMutedBrush" Color="#F2A7AB"/>
      <SolidColorBrush x:Key="GainReducedBrush" Color="#E7C48E"/>
      <SolidColorBrush x:Key="ModeOffBrush" Color="#ACBBD5"/><SolidColorBrush x:Key="ModeOffWash" Color="#252B36"/>
-     <SolidColorBrush x:Key="ModeHalalBrush" Color="#AAA5FF"/><SolidColorBrush x:Key="ModeHalalWash" Color="#292640"/>
-     <SolidColorBrush x:Key="ModeOptimizedBrush" Color="#E7C48E"/><SolidColorBrush x:Key="ModeOptimizedWash" Color="#352E22"/>
-     <SolidColorBrush x:Key="ModeStrictBrush" Color="#F2A7AB"/><SolidColorBrush x:Key="ModeStrictWash" Color="#38272D"/>
+     <SolidColorBrush x:Key="ModeHalalBrush" Color="#80DCFF"/><SolidColorBrush x:Key="ModeHalalWash" Color="#292640"/>
+     <SolidColorBrush x:Key="ModeOptimizedBrush" Color="#96E8C1"/><SolidColorBrush x:Key="ModeOptimizedWash" Color="#352E22"/>
+     <SolidColorBrush x:Key="ModeStrictBrush" Color="#C5ACFF"/><SolidColorBrush x:Key="ModeStrictWash" Color="#38272D"/>
      <!-- Phone palette (Android UiPalette, dark): accent, its container and readable text on both. -->
      <SolidColorBrush x:Key="SukutAccentBrush" Color="#80BFEA"/><SolidColorBrush x:Key="SukutOnAccentBrush" Color="#000000"/>
      <SolidColorBrush x:Key="SukutAccentContainerBrush" Color="#303D45"/>
      <SolidColorBrush x:Key="SukutWarningBrush" Color="#E3C184"/><SolidColorBrush x:Key="SukutWarningContainerBrush" Color="#3B3324"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
+     <LinearGradientBrush x:Key="Spectrum" StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#A7253C"/><GradientStop Offset="0.2" Color="#8E4B07"/><GradientStop Offset="0.4" Color="#006845"/><GradientStop Offset="0.6" Color="#00559A"/><GradientStop Offset="0.8" Color="#6439AC"/><GradientStop Offset="1" Color="#A7253C"/></LinearGradientBrush>
+     <SolidColorBrush x:Key="PanelFill" Color="#f5f6f8"/>
+     <SolidColorBrush x:Key="PanelStroke" Color="#dedfe3"/>
+     <SolidColorBrush x:Key="SecondaryText" Color="#535966"/>
+     <SolidColorBrush x:Key="RailFill" Color="#cfd4db"/>
      <SolidColorBrush x:Key="GainRaisedBrush" Color="#17613C"/>
      <SolidColorBrush x:Key="GainMutedBrush" Color="#A02C3B"/>
      <SolidColorBrush x:Key="GainReducedBrush" Color="#795315"/>
      <SolidColorBrush x:Key="ModeOffBrush" Color="#4F607D"/><SolidColorBrush x:Key="ModeOffWash" Color="#F0F3F9"/>
-     <SolidColorBrush x:Key="ModeHalalBrush" Color="#5B52C7"/><SolidColorBrush x:Key="ModeHalalWash" Color="#F0EDFF"/>
-     <SolidColorBrush x:Key="ModeOptimizedBrush" Color="#795315"/><SolidColorBrush x:Key="ModeOptimizedWash" Color="#FFF4E0"/>
-     <SolidColorBrush x:Key="ModeStrictBrush" Color="#A02C3B"/><SolidColorBrush x:Key="ModeStrictWash" Color="#FFF0F1"/>
+     <SolidColorBrush x:Key="ModeHalalBrush" Color="#155F89"/><SolidColorBrush x:Key="ModeHalalWash" Color="#F0EDFF"/>
+     <SolidColorBrush x:Key="ModeOptimizedBrush" Color="#116747"/><SolidColorBrush x:Key="ModeOptimizedWash" Color="#FFF4E0"/>
+     <SolidColorBrush x:Key="ModeStrictBrush" Color="#64439A"/><SolidColorBrush x:Key="ModeStrictWash" Color="#FFF0F1"/>
      <SolidColorBrush x:Key="SukutAccentBrush" Color="#17659B"/><SolidColorBrush x:Key="SukutOnAccentBrush" Color="#FFFFFF"/>
      <SolidColorBrush x:Key="SukutAccentContainerBrush" Color="#DEE6EB"/>
      <SolidColorBrush x:Key="SukutWarningBrush" Color="#805B20"/><SolidColorBrush x:Key="SukutWarningContainerBrush" Color="#F4ECD9"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="HighContrast">
+     <SolidColorBrush x:Key="Spectrum" Color="{ThemeResource SystemColorWindowTextColor}"/>
+     <SolidColorBrush x:Key="PanelFill" Color="{ThemeResource SystemColorWindowColor}"/>
+     <SolidColorBrush x:Key="PanelStroke" Color="{ThemeResource SystemColorWindowTextColor}"/>
+     <SolidColorBrush x:Key="SecondaryText" Color="{ThemeResource SystemColorWindowTextColor}"/>
+     <SolidColorBrush x:Key="RailFill" Color="{ThemeResource SystemColorWindowTextColor}"/>
      <SolidColorBrush x:Key="GainRaisedBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
      <SolidColorBrush x:Key="GainMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
      <SolidColorBrush x:Key="GainReducedBrush" Color="{ThemeResource SystemColorWindowTextColor}"/>
@@ -45,9 +60,89 @@
      <SolidColorBrush x:Key="SukutWarningBrush" Color="{ThemeResource SystemColorWindowTextColor}"/><SolidColorBrush x:Key="SukutWarningContainerBrush" Color="{ThemeResource SystemColorWindowColor}"/>
     </ResourceDictionary>
    </ResourceDictionary.ThemeDictionaries>
-   <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/ReadexPro.ttf#Readex Pro</FontFamily>
-   <FontFamily x:Key="SukutArabicFontFamily">ms-appx:///Assets/IBMPlexSansArabic-Regular.ttf#IBM Plex Sans Arabic</FontFamily>
-   <FontFamily x:Key="SukutTitleFontFamily">ms-appx:///Assets/IBMPlexSansArabic-SemiBold.ttf#IBM Plex Sans Arabic</FontFamily>
+   <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
+   <FontFamily x:Key="SukutArabicFontFamily">ms-appx:///Assets/ReadexPro.ttf#Readex Pro</FontFamily>
+   <FontFamily x:Key="SukutTitleFontFamily">ms-appx:///Assets/ReadexPro.ttf#Readex Pro</FontFamily>
+   <CornerRadius x:Key="ControlCornerRadius">9</CornerRadius>
+   <CornerRadius x:Key="OverlayCornerRadius">15</CornerRadius>
+   <Style x:Key="DialogAction" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="MinHeight" Value="42"/><Setter Property="CornerRadius" Value="11"/>
+    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
+   </Style>
+   <Style x:Key="DialogPrimary" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+    <Setter Property="MinHeight" Value="42"/><Setter Property="CornerRadius" Value="11"/>
+    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="HorizontalAlignment" Value="Stretch"/>
+   </Style>
+   <Style x:Key="SoftCard" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource PanelFill}"/><Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}"/>
+    <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="16,10"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+     <Grid x:Name="Shell" Background="Transparent">
+      <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+       <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+       <VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Glow.Opacity" Value=".09"/><Setter Target="Edge.Opacity" Value=".75"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Glow.Opacity" Value=".17"/><Setter Target="Edge.Opacity" Value="1"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Disabled"/>
+      </VisualStateGroup></VisualStateManager.VisualStateGroups>
+      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"/>
+      <Border x:Name="Glow" Opacity="0" Background="{ThemeResource ModeHalalBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
+      <Border x:Name="Edge" Opacity="0" BorderBrush="{ThemeResource ModeHalalBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
+      <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="Center"/>
+     </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style x:Key="LevelSlider" TargetType="Slider">
+    <Setter Property="MinHeight" Value="36"/><Setter Property="Background" Value="{ThemeResource RailFill}"/>
+    <Setter Property="Foreground" Value="{ThemeResource ModeOptimizedBrush}"/>
+    <Setter Property="UseSystemFocusVisuals" Value="True"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+     <Grid x:Name="SliderContainer" Background="Transparent">
+      <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+       <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.12"/></VisualStateGroup.Transitions>
+       <VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Halo.Opacity" Value=".15"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Halo.Opacity" Value=".26"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="SliderContainer.Opacity" Value=".45"/></VisualState.Setters></VisualState>
+      </VisualStateGroup></VisualStateManager.VisualStateGroups>
+      <Grid x:Name="HorizontalTemplate" MinHeight="36">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+       <Rectangle x:Name="HorizontalTrackRect" Height="12" RadiusX="6" RadiusY="6" Grid.ColumnSpan="3" Grid.Row="1" Fill="{TemplateBinding Background}"/>
+       <Rectangle x:Name="HorizontalDecreaseRect" Grid.Row="1" RadiusX="6" RadiusY="6" Fill="{TemplateBinding Foreground}"/>
+       <Ellipse x:Name="Halo" Grid.RowSpan="3" Grid.Column="1" Margin="-6,0" Width="36" Height="36" Opacity="0" Fill="{TemplateBinding Foreground}"/>
+       <Thumb x:Name="HorizontalThumb" Grid.RowSpan="3" Grid.Column="1" Width="24" Height="24" Background="{TemplateBinding Foreground}" DataContext="{TemplateBinding Value}">
+        <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="{TemplateBinding Background}" StrokeThickness="2" Stroke="{ThemeResource PanelFill}"/></ControlTemplate></Thumb.Template>
+       </Thumb>
+      </Grid>
+     </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource PanelFill}"/><Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}"/>
+    <Setter Property="CornerRadius" Value="10"/><Setter Property="MinHeight" Value="38"/>
+    <Setter Property="Padding" Value="16,8"/><Setter Property="FontWeight" Value="SemiBold"/>
+   </Style>
+   <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
+    <Setter Property="CornerRadius" Value="10"/><Setter Property="MinHeight" Value="40"/>
+   </Style>
+   <Style x:Key="RailLink" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="Height" Value="46"/><Setter Property="Padding" Value="16,8,8,8"/>
+    <Setter Property="CornerRadius" Value="10"/><Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="BorderBrush" Value="{ThemeResource ModeHalalBrush}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+     <Grid Background="{TemplateBinding Background}" CornerRadius="10">
+      <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
+       <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.13"/></VisualStateGroup.Transitions>
+       <VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Hint.Opacity" Value=".06"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Hint.Opacity" Value=".11"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="NavText.Opacity" Value=".5"/></VisualState.Setters></VisualState>
+      </VisualStateGroup></VisualStateManager.VisualStateGroups>
+      <Border x:Name="Hint" Opacity="0" Background="{ThemeResource TextFillColorPrimaryBrush}"/>
+      <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Height="20" CornerRadius="2"/>
+      <ContentPresenter x:Name="NavText" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+     </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
    <Style x:Key="ModeOffText" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource ModeOffBrush}"/></Style>
    <Style x:Key="ModeHalalText" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource ModeHalalBrush}"/></Style>
    <Style x:Key="ModeOptimizedText" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource ModeOptimizedBrush}"/></Style>
@@ -58,8 +153,8 @@
    <Style x:Key="GainReduced" TargetType="TextBlock"><Setter Property="Foreground" Value="{ThemeResource GainReducedBrush}"/></Style>
    <Style x:Key="SetupGuideCard" TargetType="Border">
     <Setter Property="Padding" Value="16"/><Setter Property="CornerRadius" Value="12"/>
-    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
-    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/><Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Background" Value="{ThemeResource PanelFill}"/>
+    <Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}"/><Setter Property="BorderThickness" Value="1"/>
    </Style>
    <!-- Phone-style rows: full-width rounded cards with Fluent hover/press states. -->
    <Style x:Key="CompactRowButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
@@ -70,21 +165,21 @@
     <Setter Property="MinHeight" Value="58" />
     <Setter Property="Padding" Value="14,8" />
     <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="Background" Value="{ThemeResource PanelFill}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}" />
    </Style>
    <!-- Compact Fluent toolbar and back buttons. -->
    <Style x:Key="ToolbarIconButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
     <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="10" />
     <Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="Background" Value="{ThemeResource PanelFill}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}" />
    </Style>
    <Style x:Key="SurfaceCard" TargetType="Border">
-    <Setter Property="CornerRadius" Value="8"/>
-    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
-    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/><Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="Background" Value="{ThemeResource PanelFill}"/>
+    <Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}"/><Setter Property="BorderThickness" Value="1"/>
    </Style>
    <Style x:Key="SectionLabel" TargetType="TextBlock">
     <Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="4,2,4,0"/>
@@ -98,7 +193,7 @@
       <VisualStateManager.VisualStateGroups><VisualStateGroup x:Name="CommonStates">
        <VisualState x:Name="Normal"/><VisualState x:Name="PointerOver"/>
        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="PowerSurface.Opacity" Value="0.8"/></VisualState.Setters></VisualState>
-       <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="PowerSurface.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+       <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="PowerSurface.Opacity" Value="1"/></VisualState.Setters></VisualState>
       </VisualStateGroup></VisualStateManager.VisualStateGroups>
       <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
      </Border>
@@ -113,8 +208,8 @@
     <Setter Property="Padding" Value="10,14" />
     <Setter Property="MinHeight" Value="112" />
     <Setter Property="MinWidth" Value="96" />
-    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="Background" Value="{ThemeResource PanelFill}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource PanelStroke}" />
     <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
     <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
     <Setter Property="Template">
@@ -131,7 +226,7 @@
           <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="HoverTint.Opacity" Value="0.05" /><Setter Target="ModeContent.Opacity" Value="1" /></VisualState.Setters></VisualState>
           <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="HoverTint.Opacity" Value="0.09" /><Setter Target="ModeContent.Opacity" Value="0.85" /></VisualState.Setters></VisualState>
           <VisualState x:Name="Disabled"><VisualState.Setters>
-           <Setter Target="ModeRoot.Opacity" Value="0.4" />
+           <Setter Target="ModeRoot.Opacity" Value="1" />
           </VisualState.Setters></VisualState>
          </VisualStateGroup>
          <VisualStateGroup x:Name="CheckStates">
@@ -141,21 +236,27 @@
           <VisualState x:Name="Unchecked" />
           <VisualState x:Name="Indeterminate" />
           <VisualState x:Name="Checked"><VisualState.Setters>
-           <Setter Target="ColoredCard.Opacity" Value="1" />
+           <Setter Target="ColoredCard.Opacity" Value="1" /><Setter Target="SelectedTint.Opacity" Value=".085"/>
            <Setter Target="ModeContent.Opacity" Value="1" />
-           <Setter Target="ModeContent.Foreground" Value="{ThemeResource SukutAccentBrush}" />
           </VisualState.Setters></VisualState>
          </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <!-- A compact selected surface uses the accent container and a thin accent edge. -->
-        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
-        <Border x:Name="ColoredCard" Background="{ThemeResource SukutAccentContainerBrush}" BorderBrush="{ThemeResource SukutAccentBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
+        <Border Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
+        <Border x:Name="SelectedTint" Background="{TemplateBinding BorderBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
+        <Border x:Name="ColoredCard" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0"/>
         <Border x:Name="HoverTint" Background="{ThemeResource TextFillColorPrimaryBrush}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
-        <ContentPresenter x:Name="ModeContent" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{ThemeResource TextFillColorPrimaryBrush}" HorizontalAlignment="Stretch" Margin="{TemplateBinding Padding}" Opacity="0.92"/>
+        <ContentPresenter x:Name="ModeContent" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{ThemeResource TextFillColorPrimaryBrush}" HorizontalAlignment="Stretch" Margin="{TemplateBinding Padding}" Opacity="1"/>
        </Grid>
       </ControlTemplate>
      </Setter.Value>
     </Setter>
+   </Style>
+   <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource ModeCard}">
+    <Setter Property="MinHeight" Value="39"/><Setter Property="Padding" Value="10,6"/>
+    <Setter Property="MinWidth" Value="0"/><Setter Property="Width" Value="89"/>
+    <Setter Property="CornerRadius" Value="10"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="BorderBrush" Value="{ThemeResource ModeHalalBrush}"/>
    </Style>
   </ResourceDictionary>
  </Application.Resources>

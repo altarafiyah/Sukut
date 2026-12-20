@@ -1,6 +1,6 @@
 # Combined GitHub releases
 
-The [current combined release](https://github.com/altarafiyah/Sukut/releases/tag/release-2026-12-20) contains Windows **0.5.12**, Android **0.6.0 (code 103)** and Linux **0.5.14**. Its release cycle is open. Only Android has advanced so far.
+The [current combined release](https://github.com/altarafiyah/Sukut/releases/tag/release-2026-12-20) contains Windows **0.6.0**, Android **0.6.0 (code 103)** and Linux **0.5.14**. Its release cycle is open. Android and Windows have advanced. Linux is the remaining platform in this cycle.
 
 1. When any platform next ships an update, create a new combined release with a fresh tag. Carry forward the latest packages for the other platforms. Use a dated tag such as `release-2026-12-20`. If another release needs a tag that day, append a sequence number.
 2. When another platform ships during that cycle, update the same release. Upload and verify the new packages first, update the title, download links and SHA-256 file, then remove the packages they supersede from that release. Keep one current version per platform and the relevant installer formats and companion downloads.
@@ -13,7 +13,7 @@ For example, an Android-only update opens a release with the new Android APK and
 
 | Platform | Version in this release |
 | --- | --- |
-| Windows | 0.5.12 portable x64 |
+| Windows | 0.6.0 portable x64 |
 | Android | 0.6.0, code 103, ARM64 APK |
 | Linux | 0.5.14 for Debian, Snap and Flatpak |
 | KDE Plasma companion | Sukut Toggle 2.2.3 |

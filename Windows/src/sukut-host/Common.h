@@ -32,7 +32,9 @@ struct Preferences {
   std::string language = "en", theme = "system", output, source, capture;
   std::uint32_t source_pid = 0;
   std::uint64_t settings_version = 0;
-  int buffering = 0, amplification_db = 0, optimized_background_db = 0;
+  bool compact = false;
+  int manual_buffer = 0, last_gain = 6;
+  int buffering = 3, cpu_savings = 0, amplification_db = 0, optimized_background_db = 0;
   cleanwave::OptimizedMix optimized_mix;
   int preferred_mode = 1;
   bool setup_completed = false, close_to_tray = true, cable_confirmed = false, volume_guide_dismissed = false;
