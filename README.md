@@ -5,7 +5,7 @@
 <h1 align="center">Sukut</h1>
 <p align="center"><strong>Enjoy the internet. Without the music.</strong></p>
 
-![Sukut · Windows 0.6.0](docs/artwork/windows-060/en-1.png)
+![Sound waves flowing through the Sukut mark](docs/artwork/sukut-wave.png)
 
 Sukut mutes music from app audio while keeping speech. It works in real time, on your device.
 
@@ -34,13 +34,11 @@ On Ubuntu, use Snap. The stable Snap Store version is 0.5.14.
 [Latest release and checksums](https://github.com/altarafiyah/Sukut/releases/latest) · [Release history](https://github.com/altarafiyah/Sukut/releases).
 
 
-## Explore Sukut for Windows
+## Explore Sukut
 
-| Custom Mix | Engine performance |
-| --- | --- |
-| ![Custom Mix](docs/artwork/windows-060/en-2.png) | ![Engine performance](docs/artwork/windows-060/en-3.png) |
-| **Phone activation** | **Appearance** |
-| ![Phone activation](docs/artwork/windows-060/en-4.png) | ![Appearance](docs/artwork/windows-060/en-5.png) |
+| Windows | Android | Linux |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/windows-060.png" width="380" alt="Windows">](docs/screenshots/windows-060.png) | [<img src="docs/screenshots/android-060.png" width="132" alt="Android">](docs/screenshots/android-060.png) | [<img src="docs/screenshots/linux-audio-dark.png" width="380" alt="Linux">](docs/screenshots/linux-audio-dark.png) |
 
 ## Audio modes
 

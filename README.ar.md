@@ -7,7 +7,7 @@
 <h1 align="center">سُكوت</h1>
 <p align="center"><strong>استمتع بالإنترنت، بلا موسيقى.</strong></p>
 
-![Sukut · Windows 0.6.0](docs/artwork/windows-060/ar-1.png)
+![شعار سُكوت بين موجات الصوت](docs/artwork/sukut-wave.png)
 
 يكتم سُكوت الموسيقى من صوت التطبيقات مع إبقاء الكلام. يعمل في الوقت الفعلي، على جهازك.
 
@@ -38,13 +38,11 @@
 [أحدث إصدار وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases/latest) · [الإصدارات السابقة](https://github.com/altarafiyah/Sukut/releases).
 
 
-## جولة في سُكوت لويندوز
+## استكشف سُكوت
 
-| مزج مخصّص | أداء المحرك |
-| --- | --- |
-| ![مزج مخصّص](docs/artwork/windows-060/ar-2.png) | ![أداء المحرك](docs/artwork/windows-060/ar-3.png) |
-| **تفعيل الهاتف** | **المظهر** |
-| ![تفعيل الهاتف](docs/artwork/windows-060/ar-4.png) | ![المظهر](docs/artwork/windows-060/ar-5.png) |
+| ويندوز | أندرويد | لينكس |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/windows-060.png" width="380" alt="ويندوز">](docs/screenshots/windows-060.png) | [<img src="docs/screenshots/android-060.png" width="132" alt="أندرويد">](docs/screenshots/android-060.png) | [<img src="docs/screenshots/linux-audio-dark.png" width="380" alt="لينكس">](docs/screenshots/linux-audio-dark.png) |
 
 ## أوضاع الصوت
 
