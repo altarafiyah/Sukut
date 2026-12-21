@@ -7,9 +7,7 @@
 #   WINDOWS_BUILD  (default /mnt/d/Sukut-Dev/build-0.4)   TFLite's fetched sources
 #   SUKUT_DEPS_DIR (default ~/sukut-deps)                 output, on the Linux disk
 #
-# The only network access is NEON_2_SSE (header-only), which TFLite requires on
-# x86 Linux but not on Windows. It is fetched from TFLite's own pinned mirror URL
-# and checked against TFLite's own SHA-256 before use.
+# Missing NEON_2_SSE and GTK4 Layer Shell archives are fetched and SHA-256 checked.
 set -eu
 
 WINDOWS_DEPS=${WINDOWS_DEPS:-/mnt/d/Sukut-Dev/deps}
@@ -52,6 +50,15 @@ NEON_TAR="$OUT/downloads/neon2sse-a15b489e.tar.gz"
 check "$NEON_TAR" "$NEON_SHA"
 rm -rf "$OUT/prefetch/neon2sse" && mkdir -p "$OUT/prefetch/neon2sse"
 tar -xzf "$NEON_TAR" -C "$OUT/prefetch/neon2sse" --strip-components=1
+
+# 4. The GNOME SDK needs this library for the Wayland tray popup.
+LAYER_TAR="$OUT/downloads/gtk4-layer-shell-1.3.0.tar.gz"
+[ -f "$LAYER_TAR" ] || curl -fL --retry 3 -o "$LAYER_TAR" https://codeload.github.com/wmww/gtk4-layer-shell/tar.gz/refs/tags/v1.3.0
+check "$LAYER_TAR" 1ebb01ab14e98afd1727f68f64981c37bd23305b1f131f5667c02b94cf593192
+if [ ! -f "$OUT/src/gtk4-layer-shell-1.3.0/meson.build" ]; then
+    mkdir -p "$OUT/src/gtk4-layer-shell-1.3.0"
+    tar -xzf "$LAYER_TAR" -C "$OUT/src/gtk4-layer-shell-1.3.0" --strip-components=1
+fi
 
 echo
 echo "Dependencies ready in $OUT. Next: Linux/scripts/build-stage1.sh"

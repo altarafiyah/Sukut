@@ -13,7 +13,7 @@
 //   tray-catalog                             cached catalog; no discovery before showing the tray
 //   select MODE OUTPUT PID BUFFERING BG_DB   apply a mode (0 = Off) with that route and save it; from Off,
 //                                            the output follows a system choice made while Off (PrepareStart)
-//   amp DB                                   amplification, 0 to 12 dB
+//   amp DB                                   amplification, 0 to 20 dB
 //   background DB                            Optimized background, -20 to +10 dB
 //   settings KEY=VALUE...                    Language, Theme, CloseToTray, SetupCompleted, StartWithSystem,
 //                                            and while Off: PreferredMode, Output, SourcePid, Buffering,
@@ -109,7 +109,7 @@ const char* T(bool arabic, const char* english, const char* arabic_text) { retur
 std::string ModeName(int mode, bool ar) {
   switch (mode) {
     case 1: return T(ar, "Music Filter", "مرشّح الموسيقى");
-    case 2: return T(ar, "Optimized", "محسّن");
+    case 2: return T(ar, "Custom Mix", "مزيج مخصّص");
     case 3: return T(ar, "Strict", "صارم");
     default: return T(ar, "Off", "متوقف");
   }
@@ -525,6 +525,8 @@ std::string Host::ReadJson() {
     << ",\"raiseRequests\":" << raise_requests_.load() << ",\"settingsVersion\":" << s.host_settings_version << ",\"language\":\"" << JsonEscape(s.language)
     << "\",\"theme\":\"" << JsonEscape(s.theme) << "\",\"chosenOutput\":\"" << JsonEscape(s.output)
     << "\",\"sourcePid\":" << s.source_pid << ",\"preferredMode\":" << s.preferred_mode << ",\"buffering\":" << s.buffering
+    << ",\"cpuSaving\":" << s.cpu_saving << ",\"manualBuffering\":" << (s.buffering==3?s.manual_buffering:s.buffering)
+    << ",\"compact\":" << Flag(s.compact) << ",\"tint\":" << Flag(s.tint) << ",\"animations\":" << Flag(s.animations)
     << ",\"amplificationDb\":" << s.amplification_db << ",\"optimizedBackgroundDb\":" << s.optimized_background_db
     << ",\"liveBackground\":true,\"advancedOptimized\":" << Flag(s.optimized_mix.advanced)
     << ",\"advancedVoiceDb\":" << s.optimized_mix.voice_db << ",\"advancedMusicDb\":" << s.optimized_mix.music_db
@@ -554,6 +556,16 @@ std::string Host::Handle(const std::vector<std::string>& f) {
     Later([this] { Refresh(); });
     return ok(verb == "apps" ? CatalogJson(catalog) : "");
   }
+  if (verb == "performance" && f.size()==4) {
+    Change([&](HostSettings& s) {
+      s.buffering=std::clamp(static_cast<int>(number(1)),0,4);
+      s.cpu_saving=std::clamp(static_cast<int>(number(2)),0,3);
+      s.manual_buffering=std::clamp(static_cast<int>(number(3)),0,4);
+      if (s.manual_buffering==3) s.manual_buffering=1;
+    },true);
+    Later([this]{Reapply();Refresh();});
+    return ok("");
+  }
   if (verb == "select") {
     const int mode = std::clamp(static_cast<int>(number(1)), 0, 3);
     const bool starting = mode > 0 && engine_.State().mode == 0;
@@ -562,14 +574,14 @@ std::string Host::Handle(const std::vector<std::string>& f) {
       if (f.size() >= 6) {
         s.output = arg(2);
         s.source_pid = static_cast<std::uint32_t>(std::max(0LL, number(3)));
-        s.buffering = std::clamp(static_cast<int>(number(4)), 0, 2);
+        s.buffering = std::clamp(static_cast<int>(number(4)), 0, 4);
         s.optimized_background_db = std::clamp(static_cast<int>(number(5)), -20, 10);
       }
       if (f.size() >= 10) {
         s.optimized_mix.advanced = number(6) != 0;
-        s.optimized_mix.voice_db = std::clamp(static_cast<int>(number(7)), -20, 10);
-        s.optimized_mix.music_db = std::clamp(static_cast<int>(number(8)), -20, 10);
-        s.optimized_mix.background_db = std::clamp(static_cast<int>(number(9)), -20, 10);
+        s.optimized_mix.voice_db = std::clamp(static_cast<int>(number(7)), -21, 10);
+        s.optimized_mix.music_db = std::clamp(static_cast<int>(number(8)), -21, 10);
+        s.optimized_mix.background_db = std::clamp(static_cast<int>(number(9)), -21, 10);
       }
       if (mode > 0) s.preferred_mode = mode;
     }, true);
@@ -583,7 +595,7 @@ std::string Host::Handle(const std::vector<std::string>& f) {
     return success ? ok("") : fail(error);
   }
   if (verb == "amp") {
-    const int db = std::clamp(static_cast<int>(number(1)), 0, 12);
+    const int db = std::clamp(static_cast<int>(number(1)), 0, 20);
     Change([db](HostSettings& s) { s.amplification_db = db; }, false);
     engine_.SetAmplification(db);
     return ok("");
@@ -592,7 +604,7 @@ std::string Host::Handle(const std::vector<std::string>& f) {
     const EngineState current = engine_.State();
     if (current.busy) return fail("Sukut is switching");
     const int mode = current.mode > 0 ? current.mode : Settings().preferred_mode;
-    if (mode != 2) return fail("Background level is available in Optimized mode");
+    if (mode != 2) return fail("Background level is available in Custom Mix");
     const int db = static_cast<int>(std::clamp(number(1), -20LL, 10LL));
     Change([&](HostSettings& s) {
       const bool advanced = s.optimized_mix.advanced;
@@ -616,13 +628,16 @@ std::string Host::Handle(const std::vector<std::string>& f) {
       else if (key == "PreferredMode") Change([&](HostSettings& s) { s.preferred_mode = std::clamp(std::atoi(value.c_str()), 1, 3); }, true);
       else if (key == "Output") { Change([&](HostSettings& s) { s.output = value; }, true); RecordSystemChoice(); }
       else if (key == "SourcePid") Change([&](HostSettings& s) { s.source_pid = static_cast<std::uint32_t>(std::strtoul(value.c_str(), nullptr, 10)); }, true);
-      else if (key == "Buffering") Change([&](HostSettings& s) { s.buffering = std::clamp(std::atoi(value.c_str()), 0, 2); }, true);
+      else if (key == "Buffering") Change([&](HostSettings& s) { s.buffering = std::clamp(std::atoi(value.c_str()), 0, 4); }, true);
       else if (key == "OptimizedBackgroundDb")
         Change([&](HostSettings& s) { s.optimized_background_db = std::clamp(std::atoi(value.c_str()), -20, 10); }, false);
       else if (key == "AdvancedOptimized") Change([&](HostSettings& s) { s.optimized_mix.advanced = on; }, false);
-      else if (key == "AdvancedVoiceDb") Change([&](HostSettings& s) { s.optimized_mix.voice_db = std::clamp(std::atoi(value.c_str()), -20, 10); }, false);
-      else if (key == "AdvancedMusicDb") Change([&](HostSettings& s) { s.optimized_mix.music_db = std::clamp(std::atoi(value.c_str()), -20, 10); }, false);
-      else if (key == "AdvancedBackgroundDb") Change([&](HostSettings& s) { s.optimized_mix.background_db = std::clamp(std::atoi(value.c_str()), -20, 10); }, false);
+      else if (key == "AdvancedVoiceDb") Change([&](HostSettings& s) { s.optimized_mix.voice_db = std::clamp(std::atoi(value.c_str()), -21, 10); }, false);
+      else if (key == "AdvancedMusicDb") Change([&](HostSettings& s) { s.optimized_mix.music_db = std::clamp(std::atoi(value.c_str()), -21, 10); }, false);
+      else if (key == "AdvancedBackgroundDb") Change([&](HostSettings& s) { s.optimized_mix.background_db = std::clamp(std::atoi(value.c_str()), -21, 10); }, false);
+      else if (key == "Compact") Change([&](HostSettings& s){s.compact=on;},false);
+      else if (key == "Tint") Change([&](HostSettings& s){s.tint=on;},false);
+      else if (key == "Animations") Change([&](HostSettings& s){s.animations=on;},false);
       else if (key == "StartWithSystem") {
         std::string error;
         if (!SetAutostart(on, options_.autostart_command, error)) return fail(error);

@@ -15,7 +15,7 @@
     <p>Sukut removes music from what your computer plays, while keeping speech and other sounds. Everything is processed on your computer.</p>
     <p xml:lang="ar">يزيل سُكوت الموسيقى مما يشغّله حاسوبك مع إبقاء الكلام والأصوات الأخرى. تجري المعالجة كلها على حاسوبك.</p>
     <ul>
-      <li>Music Filter, Optimized and Strict modes</li>
+      <li>Music Filter, Custom Mix and Strict modes</li>
       <li xml:lang="ar">أوضاع مرشّح الموسيقى والمحسّن والصارم</li>
       <li>All system audio or a single app, through PipeWire with no driver to install</li>
       <li xml:lang="ar">صوت النظام بالكامل أو تطبيق واحد عبر PipeWire دون تثبيت برنامج تشغيل</li>
@@ -59,6 +59,7 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.0" date="2026-12-21" type="stable"><description><p>New audio controls with adaptive buffering, CPU saving and Custom Mix.</p></description></release>
     <release version="0.5.14" date="2026-12-11" type="stable"><description><p>Restore the original Plasma status pill with just the left power button.</p></description></release>
     <release version="0.5.13" date="2026-12-10" type="stable"><description><p>Start and stop filtering from the single left button in the Plasma widget.</p></description></release>
     <release version="0.5.12" date="2026-12-09" type="stable"><description><p>Show the Sukut icon in desktop notifications from the Snap.</p></description></release>

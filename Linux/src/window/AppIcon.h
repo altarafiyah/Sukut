@@ -20,9 +20,9 @@ struct Choice {
 
 struct Color { const char* id; const char* hex; const char* en; const char* ar; };
 struct Mark { const char* id; const char* en; const char* ar; };
-inline constexpr std::array<Mark, 5> kMarks{{{"soft", "Seen", "حرف السين"}, {"wave", "Seen wave", "سين متموّجة"},
+inline constexpr std::array<Mark, 6> kMarks{{{"soft", "Seen", "حرف السين"}, {"wave", "Seen wave", "سين متموّجة"},
                                              {"wordmark", "Sukut wordmark", "كلمة سُكوت"}, {"gold", "Original gold", "الذهبي الأصلي"},
-                                             {"blue", "White and blue", "أبيض وأزرق"}}};
+                                             {"blue", "Resonance", "رنين"}, {"pulse", "Pulse", "نبض"}}};
 inline constexpr std::array<Color, 9> kColors{{{"black", "#000000", "Black", "أسود"}, {"graphite", "#2B2E33", "Graphite", "رمادي داكن"},
                                                {"navy", "#0E2238", "Navy", "كحلي"}, {"forest", "#0F3B2E", "Forest green", "أخضر داكن"},
                                                {"burgundy", "#4A1420", "Burgundy", "عنّابي"}, {"plum", "#2E1A47", "Plum", "بنفسجي"},

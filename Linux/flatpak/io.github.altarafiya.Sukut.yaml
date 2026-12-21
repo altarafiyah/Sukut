@@ -1,7 +1,4 @@
-# Flatpak manifest for the GitHub download (not for Flathub: see
-# Linux/START_NEW_CHAT_LINUX.md). Sukut's sealed model loader is not public, so this installs
-# the prebuilt bundle made by Linux/scripts/build-flatpak-bundle.sh inside the
-# same GNOME SDK, published with the GitHub release.
+# Packaging archive for the GNOME 51 runtime.
 app-id: io.github.altarafiya.Sukut
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -30,8 +27,8 @@ modules:
       - install -Dm755 sukut-adb ${FLATPAK_DEST}/bin/sukut-adb
     sources:
       - type: archive
-        url: https://github.com/altarafiyah/Sukut/releases/download/v0.5.7/Sukut-0.5.14-Flatpak-x86_64.tar.xz
-        sha256: f1126d942571c07eb61a4520f728a816c4384878f89ce84bd38019429d96f959
+        url: https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Flatpak-x86_64.tar.xz
+        sha256: e89d68fe3bb9d781cdb7634c46a52a716f04527c72d99b9b35640703d54579c4
         strip-components: 0
       - type: file
         path: sukut-adb

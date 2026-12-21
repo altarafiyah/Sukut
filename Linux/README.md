@@ -1,4 +1,18 @@
-## Linux 0.5.14 and Sukut Toggle 2.2.3
+## Linux 0.6.0
+
+- Smart Mode measures filtering speed and adjusts buffering and CPU use. Manual mode gives you four buffering levels and four CPU settings.
+- Custom Mix replaces Optimized. In advanced mixing, move Voice, Music or Background below −20 dB to mute that channel. Amplification up to +20 dB includes peak protection.
+- Redesigned GTK controls, a compact layout, new icons and an animated waveform. Phone setup opens Google Play first and asks before installing over USB.
+
+## لينكس 0.6.0
+
+- يقيس الوضع الذكي سرعة الترشيح ويضبط التخزين المؤقت واستهلاك المعالج. يتيح التحكم اليدوي أربعة مستويات لكل منهما.
+- حلّ المزيج المخصّص محل الوضع المحسّن. في المزج المتقدم، اسحب شريط الصوت البشري أو الموسيقى أو الخلفية إلى ما دون ‎−20 dB لكتم المسار. يدعم تضخيم الصوت حتى ‎+20 dB مع حماية من الذروات.
+- واجهة جديدة بوضع مدمج وأيقونات وموجات متحركة. يفتح إعداد الهاتف متجر Google Play أولًا ويطلب التأكيد عند التثبيت عبر USB.
+
+[Download the local-install Snap](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.6.0_amd64.snap) · [Flatpak packaging archive](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Flatpak-x86_64.tar.xz)
+
+## Sukut Toggle 2.2.3
 
 [Snap stable](https://snapcraft.io/sukut) · [Plasma 6 widget](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid) · [All downloads](https://github.com/altarafiyah/Sukut/releases/latest)
 
@@ -18,9 +32,9 @@ Three builds of the same Sukut. Pick one; they don't share settings.
 
 | Package | Version | Where | Works on |
 |---|---|---|---|
-| Snap | 0.5.14 (stable) | [Snap Store](https://snapcraft.io/sukut) | Ubuntu 24.04 and 26.04 (tested), other distributions with snapd |
-| Flatpak | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
-| `.deb` | 0.5.14 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
+| Snap | See current channel | [Snap Store](https://snapcraft.io/sukut) | Distributions with snapd and support for core26 |
+| Flatpak | 0.6.0 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) (`.flatpak` file) | Most distributions with Flatpak; it uses the GNOME 51 runtime from Flathub |
+| `.deb` | 0.6.0 | [GitHub release](https://github.com/altarafiyah/Sukut/releases/latest) | Ubuntu 26.04 or newer, PikaOS 4: it needs `libc6` 2.43. On older Ubuntu, use the snap |
 
 All three need PipeWire and an x86-64 PC.
 
@@ -41,7 +55,7 @@ sudo snap connect sukut:pipewire && sudo snap connect sukut:audio-record && sudo
 **Flatpak**
 
 ```bash
-flatpak install --user ./Sukut-0.5.14-x86_64.flatpak
+flatpak install --user ./Sukut-0.6.0-x86_64.flatpak
 ```
 
 - The first time the Phone page needs it, Sukut downloads Google's adb and checks it.
@@ -54,7 +68,7 @@ flatpak install --user ./Sukut-0.5.14-x86_64.flatpak
 Open it with your software installer, or:
 
 ```bash
-sudo apt install ./sukut_0.5.14-1_amd64.deb
+sudo apt install ./sukut_0.6.0-1_amd64.deb
 ```
 
 It brings `adb`, and **Allow access** on the Phone page sets up USB access to the phone.

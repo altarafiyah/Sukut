@@ -1,3 +1,4 @@
+#include "audio/SukutGain.h"
 #include "audio/PipeWireAdapters.h"
 
 #include <algorithm>
@@ -50,27 +51,14 @@ std::size_t PipeWireOutput::Write(std::span<const std::int16_t> source, std::uin
   if (frames == 0) return 0;  // the pipeline waits and retries
   const auto pcm = source.first(static_cast<std::size_t>(frames) * 2);
 
-  // Amplification exactly as the Windows output (WasapiRender::Write): 0 dB is
-  // an unchanged copy; a boost is limited to this chunk's headroom and smoothed.
-  const int boost_db = amplification_db_ ? std::clamp(amplification_db_->load(std::memory_order_relaxed), 0, 12) : 0;
-  if (boost_db == 0 && gain_ <= 1.00001F) {
-    gain_ = 1.0F;
+  const int db = amplification_db_ ? amplification_db_->load(std::memory_order_relaxed) : 0;
+  if (!db && gain_ <= 1.00001F) {
+    gain_ = 1.F;
     std::copy(pcm.begin(), pcm.end(), scratch_.begin());
   } else {
-    const float requested = std::pow(10.0F, static_cast<float>(boost_db) / 20.0F);
-    int peak = 0;
-    for (const auto sample : pcm) peak = std::max(peak, std::abs(static_cast<int>(sample)));
-    const float safe = peak ? std::max(1.0F, 32767.0F / static_cast<float>(peak)) : requested;
-    const float target = std::min(requested, safe);
-    gain_ = std::min(gain_, safe);
-    const float smoothing = 1.0F / static_cast<float>(kRate / 200);
-    for (std::uint32_t frame = 0; frame < frames; ++frame) {
-      gain_ += (target - gain_) * smoothing;
-      for (std::uint32_t channel = 0; channel < 2; ++channel) {
-        const float value = std::round(static_cast<float>(pcm[frame * 2 + channel]) * gain_);
-        scratch_[frame * 2 + channel] = static_cast<std::int16_t>(std::clamp(value, -32768.0F, 32767.0F));
-      }
-    }
+    cleanwave::ApplySukutGain(pcm, gain_buffer_, db, gain_);
+    for (size_t i=0; i<pcm.size(); ++i)
+      scratch_[i]=static_cast<std::int16_t>(std::clamp(std::lround(gain_buffer_[i]*32768.F),-32768L,32767L));
   }
   const auto kept = ring.Write(std::span<const std::int16_t>(scratch_.data(), static_cast<std::size_t>(frames) * 2));
   if (tap_ != nullptr && tap_->enabled)

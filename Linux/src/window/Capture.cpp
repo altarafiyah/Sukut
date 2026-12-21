@@ -32,7 +32,7 @@ HostState Base(const std::string& language, const std::string& theme) {
   s.close_to_tray = true;
   s.setup_completed = true;
   s.preferred_mode = 1;
-  s.buffering = 1;
+  s.buffering = 3;
   s.background_db = -6;
   s.amplification_db = 3;
   return s;
@@ -187,23 +187,25 @@ class Runner {
     window_->Present();
     Later(700, [this] {
       Show(On(Base("en", "dark"), 2))(*window_);
+      window_->ExpandPlaybackForTest();
       Later(1500, [this] {
-        Walk("audio", {"Audio", "Settings", "Turn off Sukut", "Audio modes and buffering help", "Music Filter", "Optimized", "Strict",
-                       "Background level", "Speakers (Built-in Audio)", "WH-1000XM4 Headphones", "Refresh audio outputs and source apps",
-                       "All system audio", "Firefox", "Videos", "Balanced"});
+        Walk("audio", {"Audio", "Settings", "Turn off Sukut", "Audio modes and buffering help", "Music Filter", "Custom Mix", "Strict",
+                       "Background level", "Speakers (Built-in Audio)", "WH-1000XM4 Headphones", "Refresh devices and apps",
+                       "All System Audio", "Firefox", "Videos", "Engine Performance"});
         window_->ShowPage(SukutWindow::Page::Phone);
         window_->SetPhoneState({Pixel()}, PixelInfo(true, true));
         Later(1500, [this] {
-        Walk("phone", {"Audio", "Phone", "Settings", "Full setup", "Activate Sukut", "Install or update Sukut", "USB connection help",
+        Walk("phone", {"Audio", "Phone", "Settings", "Set Up a Phone", "Activate Sukut", "Install or update Sukut", "USB connection help",
                        "Refresh connected phone"});
-        window_->ShowPage(SukutWindow::Page::Settings);
+        window_->ShowPage(SukutWindow::Page::Appearance);
+        Later(1200, [this] {
+          Walk("appearance", {"Language","App theme","Resonance","Black"});
+          window_->ShowPage(SukutWindow::Page::Settings);
+        });
         // The headless display lays out a long page slowly; Tab sorts by position, so wait for it.
-        Later(1500, [this] {
-          std::vector<const char*> settings{"Language", "App theme", "Close to tray", "White and blue", "Black",
-                                            "Audio amplification", "Open guide", "Refresh devices", "Copy diagnostics", "What’s new"};
-          if (InSandbox()) {
-            settings.push_back("Save app icon");
-          } else {
+        Later(3000, [this] {
+          std::vector<const char*> settings{"Close to tray", "Compact Layout","Animations", "Audio amplification", "Open guide", "Refresh devices", "Copy diagnostics", "Settings"};
+          if (!InSandbox()) {
             settings.push_back("Start with system");
             settings.push_back("Sound settings");
           }
@@ -299,6 +301,23 @@ class Runner {
   std::ostringstream results_;
   bool failed_ = false;
 };
+
+std::vector<Scene> ReleaseScenes() {
+  auto manual=On(Base("en","dark"),2);
+  manual.buffering=4;manual.cpu_saving=1;
+  auto dialog=[](SukutWindow& w){w.OpenPerformance();};
+  return {
+    {"linux-audio",1120,780,Show(On(Base("en","dark"),1)),{}},
+    {"linux-arabic",1060,750,Show(On(Base("ar","light"),3)),{}},
+    {"linux-mix",1120,830,Show(manual),{}},
+    {"linux-performance",1120,780,Show(manual,dialog),{}},
+    {"linux-smart",1120,780,Show(Base("ar","light"),dialog),{}},
+    {"linux-appearance",1120,780,Show(Base("en","dark"),[](SukutWindow& w){w.ShowPage(SukutWindow::Page::Appearance);}),{}},
+    {"linux-settings",1120,780,Show(Base("en","dark"),[](SukutWindow& w){w.ShowPage(SukutWindow::Page::Settings);}),{}},
+    {"linux-news",1120,780,Show(Base("en","dark"),[](SukutWindow& w){w.ShowPage(SukutWindow::Page::News);}),{}},
+    {"linux-small",420,620,Show(Base("en","dark")),{}},
+  };
+}
 
 std::vector<Scene> MainScenes() {
   auto settings = [](SukutWindow& w) { w.ShowPage(SukutWindow::Page::Settings); };
@@ -466,7 +485,7 @@ int RunCapture(AdwApplication* app, const std::string& directory, const std::str
   const bool contrast = set == "contrast";
   auto runner = std::make_shared<Runner>(app, directory,
                                          contrast ? ContrastScenes() : set == "keyboard" ? std::vector<Scene>{} : set == "phone" ? PhoneScenes()
-                                         : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : MainScenes(),
+                                         : set == "release" ? ReleaseScenes() : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : MainScenes(),
                                          !contrast && set != "phone" && set != "easyeffects" && set != "snap" && set != "advanced");
   g_signal_connect_data(app, "activate", G_CALLBACK(+[](GApplication* a, gpointer data) {
     InstallStyle();

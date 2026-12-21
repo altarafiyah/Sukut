@@ -26,7 +26,9 @@ install -Dm644 "$NATIVE/usr/share/metainfo/io.github.altarafiya.Sukut.metainfo.x
     "$STAGE/usr/share/metainfo/io.github.altarafiya.Sukut.metainfo.xml"
 install -Dm644 "$NATIVE/usr/share/sukut/kde/SukutToggle.plasmoid" \
     "$STAGE/usr/share/sukut/kde/SukutToggle.plasmoid"
+cp -a "$NATIVE/usr/share/sukut/." "$STAGE/usr/share/sukut/"
 cp -a "$NATIVE/usr/share/icons/hicolor/." "$STAGE/usr/share/icons/hicolor/"
+install -Dm644 "$NATIVE/usr/share/icons/hicolor/512x512/apps/io.github.altarafiya.Sukut.png" "$STAGE/meta/gui/icon.png"
 sh "$ROOT/Linux/snap/local/bundle-icons.sh" "$ROOT" "$STAGE" "${SUKUT_SYSTEM_ICON_DIR:-/usr/share/icons}"
 sed -i "s/^version:.*/version: $VERSION/" "$META"
 

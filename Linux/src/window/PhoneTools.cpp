@@ -376,7 +376,7 @@ std::string PhoneTools::Activate(const PhoneDevice& device) {
   const auto installation = Status(device);
   // Activating a supported install must not try to replace Play-signed apps
   // with the differently signed bundled APK. Updates remain an explicit action.
-  if (!installation.installed_code || *installation.installed_code < 49) Install(device, installation.installed_code.has_value());
+  if (!installation.installed_code || *installation.installed_code < 49) throw PhoneError("Install or update Sukut on your phone before activation.");
   const long long version = Status(device).installed_code.value_or(0);
   if (version < 49) throw PhoneError("Update Sukut on your phone before activation.");
   const int user = CurrentUser(device);

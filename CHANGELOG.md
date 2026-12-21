@@ -1,3 +1,15 @@
+## Linux 0.6.0
+
+- Smart Mode measures filtering speed and adjusts buffering and CPU use. Manual mode gives you four buffering levels and four CPU settings.
+- Custom Mix replaces Optimized. In advanced mixing, move Voice, Music or Background below −20 dB to mute that channel. Amplification up to +20 dB includes peak protection.
+- Redesigned GTK controls, a compact layout, new icons and an animated waveform. Phone setup opens Google Play first and asks before installing over USB.
+
+## لينكس 0.6.0
+
+- يقيس الوضع الذكي سرعة الترشيح ويضبط التخزين المؤقت واستهلاك المعالج. يتيح التحكم اليدوي أربعة مستويات لكل منهما.
+- حلّ المزيج المخصّص محل الوضع المحسّن. في المزج المتقدم، اسحب شريط الصوت البشري أو الموسيقى أو الخلفية إلى ما دون ‎−20 dB لكتم المسار. يدعم تضخيم الصوت حتى ‎+20 dB مع حماية من الذروات.
+- واجهة جديدة بوضع مدمج وأيقونات وموجات متحركة. يفتح إعداد الهاتف متجر Google Play أولًا ويطلب التأكيد عند التثبيت عبر USB.
+
 ## Windows 0.6.0
 
 - Smart mode measures processing speed and adapts buffering and CPU saving as the workload changes. Manual mode offers four buffering levels.

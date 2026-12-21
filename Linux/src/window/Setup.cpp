@@ -172,8 +172,8 @@ GtkWidget* SukutWindow::BuildSetup() {
       L("Strict — the strongest music removal, muting music and background. Some sound effects may be removed too.",
         "صارم — أقوى إزالة للموسيقى مع كتم الموسيقى والخلفية. قد تختفي بعض المؤثرات الصوتية أيضًا.")));
   gtk_box_append(GTK_BOX(hints), Line("io.github.altarafiya.Sukut-sliders-symbolic", "mode-2",
-      L("Optimized — mutes music. Adjust background sounds with its slider on the Audio page.",
-        "محسّن — يكتم الموسيقى. اضبط أصوات الخلفية من شريطه في صفحة الصوت.")));
+      L("Custom Mix — mutes music. Adjust background sounds with its slider on the Audio page.",
+        "مزيج مخصّص — يكتم الموسيقى. اضبط أصوات الخلفية من شريطه في صفحة الصوت.")));
   gtk_box_append(GTK_BOX(hints), Line("system-shutdown-symbolic", "mode-off",
       L("Stop — stops processing and gives your audio back to your output.", "إيقاف — يوقف المعالجة ويعيد الصوت إلى جهاز التشغيل المختار.")));
   gtk_box_append(GTK_BOX(ready), hints);
@@ -208,6 +208,7 @@ GtkWidget* SukutWindow::BuildSetup() {
     if (s->setup_step_ < kSteps - 1) { s->ShowSetup(s->setup_step_ + 1); return; }
     s->state_.setup_completed = true;
     s->Save("SetupCompleted", "1");
+    s->Welcome060(false);
     s->HideSetup();
   }), this);
   gtk_box_append(GTK_BOX(buttons), setup_back_);

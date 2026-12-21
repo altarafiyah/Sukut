@@ -1,3 +1,10 @@
+sukut (0.6.0-1) resolute; urgency=medium
+
+  * Refresh the adaptive GTK interface and Android companion.
+  * Add Smart buffering, CPU saving, independent mute and protected gain.
+
+ -- الطرفية <altarafiyah@gmail.com>  Mon, 21 Dec 2026 08:00:00 +0800
+
 sukut (0.5.14-1) resolute; urgency=medium
 
   * Restore the original Plasma status pill with just its left power button.

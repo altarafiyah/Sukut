@@ -20,7 +20,10 @@ struct HostSettings {
   std::string output_default;
   std::uint32_t source_pid = 0; // one app; 0 = all system audio
   int preferred_mode = 1;       // the mode Power turns on
-  int buffering = 1;
+  int buffering = 3;
+  int cpu_saving = 0;
+  int manual_buffering = 1;
+  bool compact = false, tint = false, animations = true;
   int amplification_db = 0;
   int optimized_background_db = 0;
   cleanwave::OptimizedMix optimized_mix;

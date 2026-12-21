@@ -49,6 +49,7 @@ class PipeWireOutput final : public cleanwave::StreamOutput {
   EngineTap* tap_;
   std::uint64_t next_frame_ = 0;
   float gain_ = 1.0F;
+  std::array<float, cleanwave::StreamingDsp::kHopFrames * 2> gain_buffer_{};
   std::array<std::int16_t, cleanwave::StreamingDsp::kHopFrames * 2> scratch_{};
 };
 

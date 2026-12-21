@@ -153,7 +153,7 @@ void Tray::OnRegistered(bool ok) {
 }
 
 std::string Tray::IconName() const {
-  // The tray keeps the س glyph: gold while filtering, symbolic (panel-coloured) when Off.
+  // The tray keeps the س glyph: cyan while filtering, symbolic (panel-coloured) when Off.
   if (state_.on) return std::string(kAppId) + "-tray-on";
   // Some Snap indicator hosts force white symbolic icons, even on light panels.
   // A dark Seen with a light outline stays legible on either panel.
@@ -212,7 +212,7 @@ void Tray::Build(const State& s) {
   power.action = [this, on = s.on] { if (actions_.power) actions_.power(!on); };
   add(3, power);
   add(4, separator());
-  const char* modes[3][2] = {{"Music Filter", "مرشّح الموسيقى"}, {"Optimized", "محسّن"}, {"Strict", "صارم"}};
+  const char* modes[3][2] = {{"Music Filter", "مرشّح الموسيقى"}, {"Custom Mix", "مزج مخصّص"}, {"Strict", "صارم"}};
   const int shown = s.on ? s.mode : s.preferred;
   for (int m = 1; m <= 3; ++m) {
     Item mode;
@@ -228,8 +228,8 @@ void Tray::Build(const State& s) {
   Item buffering;
   buffering.label = T(ar, "Audio buffering", "التخزين المؤقت للصوت");
   buffering.enabled = usable;
-  const char* levels[3][2] = {{"Lowest", "الأقل"}, {"Balanced", "متوازن"}, {"Maximum", "الأكبر"}};
-  for (int level = 0; level < 3; ++level) {
+  const char* levels[5][2] = {{"Lowest", "الأقل"}, {"Balanced", "متوازن"}, {"Maximum", "الأكبر"},{"Smart","ذكي"},{"High","مرتفع"}};
+  for (int level : {3,0,1,4,2}) {
     Item choice;
     choice.label = T(ar, levels[level][0], levels[level][1]);
     choice.toggle = "radio";

@@ -77,14 +77,21 @@ HostSettings HostSettings::Load() {
   if (auto v = String(json, "OutputDefault")) s.output_default = *v;
   if (auto v = Number(json, "SourcePid"); v && *v >= 0) s.source_pid = static_cast<std::uint32_t>(*v);
   if (auto v = Number(json, "PreferredMode")) s.preferred_mode = std::clamp(static_cast<int>(*v), 1, 3);
-  if (auto v = Number(json, "Buffering")) s.buffering = std::clamp(static_cast<int>(*v), 0, 2);
-  if (auto v = Number(json, "AmplificationDb")) s.amplification_db = std::clamp(static_cast<int>(*v), 0, 12);
+  if (auto v = Number(json, "Buffering")) s.buffering = std::clamp(static_cast<int>(*v), 0, 4);
+  if(auto v=Number(json,"CpuSaving")) s.cpu_saving=std::clamp(static_cast<int>(*v),0,3);
+  if(auto v=Number(json,"ManualBuffering")) s.manual_buffering=std::clamp(static_cast<int>(*v),0,4);
+  if(s.buffering!=3) s.manual_buffering=s.buffering;
+  if(s.manual_buffering==3) s.manual_buffering=1;
+  if(auto v=Bool(json,"Compact")) s.compact=*v;
+  if(auto v=Bool(json,"Tint")) s.tint=*v;
+  if(auto v=Bool(json,"Animations")) s.animations=*v;
+  if (auto v = Number(json, "AmplificationDb")) s.amplification_db = std::clamp(static_cast<int>(*v), 0, 20);
   if (auto v = Number(json, "OptimizedBackgroundDb")) s.optimized_background_db = std::clamp(static_cast<int>(*v), -20, 10);
   if (auto v = Bool(json, "AdvancedOptimized")) s.optimized_mix.advanced = *v;
-  if (auto v = Number(json, "AdvancedVoiceDb")) s.optimized_mix.voice_db = std::clamp(static_cast<int>(*v), -20, 10);
-  if (auto v = Number(json, "AdvancedMusicDb")) s.optimized_mix.music_db = std::clamp(static_cast<int>(*v), -20, 10);
+  if (auto v = Number(json, "AdvancedVoiceDb")) s.optimized_mix.voice_db = std::clamp(static_cast<int>(*v), -21, 10);
+  if (auto v = Number(json, "AdvancedMusicDb")) s.optimized_mix.music_db = std::clamp(static_cast<int>(*v), -21, 10);
   s.optimized_mix.background_db = s.optimized_background_db;
-  if (auto v = Number(json, "AdvancedBackgroundDb")) s.optimized_mix.background_db = std::clamp(static_cast<int>(*v), -20, 10);
+  if (auto v = Number(json, "AdvancedBackgroundDb")) s.optimized_mix.background_db = std::clamp(static_cast<int>(*v), -21, 10);
   if (auto v = Bool(json, "SetupCompleted")) s.setup_completed = *v;
   if (auto v = Bool(json, "CloseToTray")) s.close_to_tray = *v;
   if (auto v = Bool(json, "TrayNoticeShown")) s.tray_notice_shown = *v;
@@ -109,6 +116,11 @@ bool HostSettings::Save(std::string& error) const {
         << "  \"SourcePid\": " << source_pid << ",\n"
         << "  \"PreferredMode\": " << preferred_mode << ",\n"
         << "  \"HostSettingsVersion\": " << host_settings_version << ",\n"
+        << "  \"CpuSaving\": " << cpu_saving << ",\n"
+        << "  \"ManualBuffering\": " << (buffering==3?manual_buffering:buffering) << ",\n"
+        << "  \"Compact\": " << b(compact) << ",\n"
+        << "  \"Tint\": " << b(tint) << ",\n"
+        << "  \"Animations\": " << b(animations) << ",\n"
         << "  \"Buffering\": " << buffering << ",\n"
         << "  \"AmplificationDb\": " << amplification_db << ",\n"
         << "  \"OptimizedBackgroundDb\": " << optimized_background_db << ",\n"

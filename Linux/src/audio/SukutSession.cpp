@@ -19,12 +19,16 @@ bool SukutSession::Start(const SessionSettings& settings, std::string& error) {
   if (pipeline_) { error = "already running"; return false; }
   if (settings.mode < 1 || settings.mode > 3) { error = "mode must be 1, 2 or 3"; return false; }
   try {
-    const auto buffering = cleanwave::AudioBuffering::ForLevel(settings.buffering);
-    amplification_db_->store(std::clamp(settings.amplification_db, 0, 12));
+    auto buffering = cleanwave::AudioBuffering::ForLevel(settings.buffering == 3 ? 1 : settings.buffering);
+    amplification_db_->store(std::clamp(settings.amplification_db, 0, 20));
     const auto& dir = settings.engine_dir;
     cleaner_ = std::make_shared<cleanwave::RealtimeCleaner>(
         dir / "separator.tflite", dir / "window_576_q15.bin", dir / "window_960_q15.bin",
         true, std::chrono::milliseconds(buffering.burst_ms), settings.diagnostics);
+    SetCpuSaving(settings.cpu_saving);
+    cleaner_->SetCpuControl(cpu_);
+    if (settings.buffering == 3)
+      buffering = cleanwave::AudioBuffering::ForLevel(cleaner_->CalibrateWindows());
     cleaner_->EnableEfficiency(true);  // Standby after 5 s of digital silence, >16 kHz guard
     cleaner_->Configure(MixFor(settings.mode, settings.optimized_background_db, settings.optimized_mix), true);
 

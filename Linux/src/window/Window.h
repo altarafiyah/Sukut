@@ -23,7 +23,7 @@ namespace sukut::window {
 
 class SukutWindow {
  public:
-  enum class Page { Audio, Phone, Settings };
+  enum class Page { Audio, Phone, Settings, Appearance, News };
   // The Phone page's flows, as on Windows (PhoneSetup.cs).
   enum class PhoneTask { Choices, FullSetup, UsbHelp, Activate, Install };
   enum class Severity { None, Info, Success, Warning };
@@ -41,12 +41,15 @@ class SukutWindow {
   void Apply(const Catalog& catalog);
   void SetSelectedMode(int mode) { selected_mode_ = mode; Render(); }
   void SetError(const std::string& error) { error_ = error; Render(); }
+  void OpenPerformance();
+  void ExpandPlaybackForTest();
   void VerifyMixSlidersForTest();  // offline capture regression; refuses a live host
 
   // Navigation, also used by the --capture test.
   void ShowPage(Page page);
   void ShowSidebar();
   void OpenHelp();
+  void Welcome060(bool upgrading);
   void CloseHelp();
   void OpenEasyEffectsHelp();  // the steps for EasyEffects (Using EasyEffects, a notice's How to fix)
   void OpenSnapAccessHelp();   // the one command that connects a snap's permissions
@@ -167,7 +170,15 @@ class SukutWindow {
   GtkWidget* status_title_ = nullptr;
   GtkWidget* status_subtitle_ = nullptr;
   GtkWidget* power_button_ = nullptr;
-  GtkWidget* power_label_ = nullptr;
+  void DrawWave(cairo_t*,int,int);
+  void UpdateWave();
+  GtkWidget *wave_=nullptr,*performance_=nullptr,*performance_label_=nullptr,*source_value_=nullptr,*device_value_=nullptr;
+  GtkWidget *appearance_page_=nullptr,*news_page_=nullptr,*appearance_row_=nullptr,*news_row_=nullptr,*help_row_=nullptr;
+  GtkWidget *tint_row_=nullptr,*compact_row_=nullptr,*animations_row_=nullptr;
+  guint wave_tick_=0, clicks_=0;
+  gint64 wave_time_=0,last_click_=0;
+  double density_=1;
+  double wave_level_[3]={1,.83,.68};
   std::array<GtkWidget*, 3> mode_checks_{};
   GtkWidget* modes_list_ = nullptr;
   GtkWidget* advanced_mix_card_ = nullptr;

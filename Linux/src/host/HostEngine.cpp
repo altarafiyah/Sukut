@@ -147,6 +147,7 @@ bool HostEngine::Apply(int mode, const HostSettings& settings, bool by_user, std
                           settings.buffering == applied_.buffering;
   if (same_route) {
     session_->SetMode(mode, settings.optimized_background_db, settings.optimized_mix);
+    session_->SetCpuSaving(settings.cpu_saving);
     session_->SetAmplification(settings.amplification_db);
     applied_ = settings;
     applied_mode_ = mode;
@@ -165,6 +166,7 @@ bool HostEngine::Apply(int mode, const HostSettings& settings, bool by_user, std
   start.engine_dir = engine_dir_;
   start.mode = mode;
   start.buffering = settings.buffering;
+  start.cpu_saving = settings.cpu_saving;
   start.optimized_background_db = settings.optimized_background_db;
   start.optimized_mix = settings.optimized_mix;
   start.amplification_db = settings.amplification_db;

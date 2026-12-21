@@ -28,11 +28,11 @@
 | --- | --- | --- |
 | ويندوز | [ZIP 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
 | أندرويد | [APK 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-code103-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
-| لينكس | [Flatpak 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.5.14-x86_64.flatpak) · [.deb 0.5.14](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.5.14-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
+| لينكس | [Flatpak 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-x86_64.flatpak) · [.deb 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.6.0-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
 [اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md) · [تفعيل أندرويد بالكمبيوتر وحل مشاكل الاتصال](docs/Android-activation.md) · [دليل بناء إصدار أندرويد](docs/Android-release-builds.md)
 
-على أوبونتو، استخدم سناب. الإصدار المستقر على متجر سناب هو 0.5.14.
+للحصول على الإصدار 0.6.0، استخدم حزمة Flatpak أو حزمة DEB لأوبونتو 26.04 فأحدث. قد تعرض قناة سناب المستقرة إصدارًا أقدم.
 
 [Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid)
 [أحدث إصدار وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases/latest) · [الإصدارات السابقة](https://github.com/altarafiyah/Sukut/releases).
@@ -50,7 +50,7 @@
 | --- | --- |
 | إيقاف | الصوت الأصلي. |
 | مرشّح الموسيقى | الكلام والأصوات الأخرى، مع كتم الموسيقى. |
-| مزج مخصّص (المحسّن على لينكس) | الموسيقى مكتومة، مع إمكانية ضبط صوت الخلفية. |
+| مزج مخصّص | الموسيقى مكتومة، مع إمكانية ضبط صوت الخلفية. |
 | الصارم | الكلام، مع كتم الموسيقى والخلفية. |
 
 تختلف النتائج عند تداخل الأصوات. وقد يزيل الوضع الصارم المؤثرات الصوتية أيضًا.
@@ -66,7 +66,7 @@
 </div>
 
 ```bash
-flatpak install --user ./Sukut-0.5.14-x86_64.flatpak
+flatpak install --user ./Sukut-0.6.0-x86_64.flatpak
 ```
 
 <div lang="ar" dir="rtl">

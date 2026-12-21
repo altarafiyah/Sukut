@@ -42,15 +42,15 @@ void SukutWindow::OpenAdvancedMix() {
     return;
   }
   AdwDialog* dialog = adw_dialog_new(); advanced_mix_dialog_ = GTK_WIDGET(dialog);
-  adw_dialog_set_title(dialog, L("Advanced Optimized mix", "المزج المتقدم للوضع المحسّن"));
+  adw_dialog_set_title(dialog, L("Advanced Custom Mix", "المزج المخصّص المتقدم"));
   adw_dialog_set_content_width(dialog, 420);
   GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
   for (auto edge : {gtk_widget_set_margin_top, gtk_widget_set_margin_bottom, gtk_widget_set_margin_start, gtk_widget_set_margin_end}) edge(content, 24);
   GtkWidget* icon = Icon("io.github.altarafiya.Sukut-sliders-symbolic", "accent-text");
   gtk_image_set_pixel_size(GTK_IMAGE(icon), 36); gtk_widget_set_halign(icon, GTK_ALIGN_START); gtk_box_append(GTK_BOX(content), icon);
-  gtk_box_append(GTK_BOX(content), Label(L("Advanced Optimized mix", "المزج المتقدم للوضع المحسّن"), "title-2"));
-  gtk_box_append(GTK_BOX(content), Label(L("Control Voice, Music and Background in 1 dB steps, from −20 to +10 dB. The lowest step reduces sound; it does not mute it.",
-      "تحكّم في الصوت البشري والموسيقى والخلفية بخطوات قدرها 1 dB، من ‎−20 إلى ‎+10 dB. أقل قيمة تخفّض الصوت ولا تكتمه."), "dim-label"));
+  gtk_box_append(GTK_BOX(content), Label(L("Advanced Custom Mix", "المزج المخصّص المتقدم"), "title-2"));
+  gtk_box_append(GTK_BOX(content), Label(L("Control Voice, Music and Background in 1 dB steps, from −20 to +10 dB. Move below −20 dB to mute a channel.",
+      "تحكّم في الصوت البشري والموسيقى والخلفية بخطوات قدرها 1 dB، من ‎−20 إلى ‎+10 dB. حرّك المؤشر إلى ما دون ‎−20 dB لكتم القناة."), "dim-label"));
   GtkWidget* input = nullptr;
   GtkWidget* error = Label("", "error");
   if (!state_.advanced_optimized) {
@@ -60,7 +60,7 @@ void SukutWindow::OpenAdvancedMix() {
     gtk_widget_set_direction(input, GTK_TEXT_DIR_LTR);
     gtk_box_append(GTK_BOX(content), input); gtk_box_append(GTK_BOX(content), error);
   }
-  GtkWidget* enable = gtk_button_new_with_label(state_.advanced_optimized ? L("Use standard Optimized", "استخدام الوضع المحسّن العادي") : L("Enable advanced mode", "تفعيل الوضع المتقدم"));
+  GtkWidget* enable = gtk_button_new_with_label(state_.advanced_optimized ? L("Use standard Custom Mix", "استخدام المزيج العادي") : L("Enable advanced mode", "تفعيل الوضع المتقدم"));
   gtk_widget_add_css_class(enable, "suggested-action"); gtk_widget_add_css_class(enable, "pill");
   GtkWidget* cancel = gtk_button_new_with_label(L("Cancel", "إلغاء")); gtk_widget_add_css_class(cancel, "pill");
   gtk_box_append(GTK_BOX(content), enable); gtk_box_append(GTK_BOX(content), cancel);

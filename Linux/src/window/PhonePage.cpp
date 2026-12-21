@@ -74,7 +74,7 @@ GtkWidget* Note(const char* tone, const std::string& text) {
   return note;
 }
 
-constexpr int kPictureHeight = 330;
+constexpr int kPictureHeight = 354;
 
 // The pictures are 1220 × 2712 screenshots (13 MB each decoded). As on Windows,
 // one is decoded only while its row is open, and here at the size it is shown
@@ -94,7 +94,7 @@ void ShowPicture(GtkPicture* picture, bool open) {
   g_object_unref(pixbuf);
 }
 
-// A collapsed picture of the phone's settings, as on Windows.
+// An expandable picture of the phone's settings, as on Windows.
 GtkWidget* Picture(const std::string& title, const char* file) {
   GtkWidget* list = gtk_list_box_new();
   gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
@@ -106,7 +106,8 @@ GtkWidget* Picture(const std::string& title, const char* file) {
   GtkWidget* picture = gtk_picture_new();
   g_object_set_data_full(G_OBJECT(picture), "file", g_strdup((DataDir() / "images" / file).c_str()), g_free);
   gtk_picture_set_content_fit(GTK_PICTURE(picture), GTK_CONTENT_FIT_CONTAIN);
-  gtk_widget_set_size_request(picture, -1, kPictureHeight);
+  gtk_widget_set_size_request(picture, 228, kPictureHeight);
+  gtk_widget_set_halign(picture,GTK_ALIGN_CENTER);
   g_signal_connect(expander, "notify::expanded", G_CALLBACK(+[](GObject* row, GParamSpec*, gpointer picture) {
     ShowPicture(GTK_PICTURE(picture), adw_expander_row_get_expanded(ADW_EXPANDER_ROW(row)));
   }), picture);
@@ -118,6 +119,7 @@ GtkWidget* Picture(const std::string& title, const char* file) {
   gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), picture);
   adw_expander_row_add_row(ADW_EXPANDER_ROW(expander), row);
   gtk_list_box_append(GTK_LIST_BOX(list), expander);
+  adw_expander_row_set_expanded(ADW_EXPANDER_ROW(expander),TRUE);
   return list;
 }
 
@@ -145,8 +147,8 @@ GtkWidget* SukutWindow::BuildPhone() {
   // The phone's card leads the page: who is connected, and in what state.
   GtkWidget* hero_clamp = adw_clamp_new();
   adw_clamp_set_maximum_size(ADW_CLAMP(hero_clamp), 760);
-  gtk_box_append(GTK_BOX(page), hero_clamp);
   gtk_box_append(GTK_BOX(page), phone_scroll_);
+  gtk_box_append(GTK_BOX(page), hero_clamp);
 
   // Step navigation, as on Windows: Back · Step n of 5 · Next.
   phone_footer_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -277,13 +279,18 @@ void SukutWindow::PhoneChoices(GtkWidget* page) {
     GtkWidget* image = Icon(icon, tone);
     gtk_widget_add_css_class(image, "tool-icon");
     gtk_widget_set_halign(image, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(box), image);
+    if (!featured) gtk_box_append(GTK_BOX(box), image);
     GtkWidget* words = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_set_hexpand(words, TRUE);
     gtk_box_append(GTK_BOX(words), Label(title, "tool-title"));
     GtkWidget* sub = Label(detail, "dim-label");
     gtk_box_append(GTK_BOX(words), sub);
     gtk_box_append(GTK_BOX(box), words);
+    if (featured) {
+      gtk_image_set_from_icon_name(GTK_IMAGE(image),"io.github.altarafiya.Sukut");
+      gtk_image_set_pixel_size(GTK_IMAGE(image),68);
+      gtk_box_append(GTK_BOX(box),image);
+    }
     if (featured) gtk_box_append(GTK_BOX(box), Icon(Ar() ? "go-previous-symbolic" : "go-next-symbolic"));
     gtk_button_set_child(GTK_BUTTON(button), box);
     g_object_set_data(G_OBJECT(button), "task", GINT_TO_POINTER(static_cast<int>(task)));
@@ -292,10 +299,10 @@ void SukutWindow::PhoneChoices(GtkWidget* page) {
     }), this);
     return button;
   };
-  gtk_box_append(GTK_BOX(page), card("preferences-system-symbolic", "mode-2", L("Full setup", "الإعداد الكامل"),
-                                     L("Connect, install and activate. We’ll guide you through each step.", "توصيل وتثبيت وتفعيل. نرشدك في كل خطوة."),
+  gtk_box_append(GTK_BOX(page), card("preferences-system-symbolic", "mode-2", L("Set Up a Phone", "إعداد هاتف"),
+                                     L("Activate Sukut on Android using a USB cable.", "فعّل سُكوت على أندرويد باستخدام كابل USB."),
                                      PhoneTask::FullSetup, true));
-  GtkWidget* tools_title = Label(L("Tools", "الأدوات"), "section-heading", false);
+  GtkWidget* tools_title = Label(L("Quick Actions", "إجراءات سريعة"), "section-heading", false);
   gtk_widget_set_margin_top(tools_title, 6);
   gtk_box_append(GTK_BOX(page), tools_title);
   GtkWidget* tools = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -317,6 +324,7 @@ void SukutWindow::PhoneChoices(GtkWidget* page) {
 void SukutWindow::AddPhoneActions(GtkWidget* page, const char* en, const char* ar, const char* icon,
                                   std::function<std::string(PhoneTools&, const PhoneDevice&)> action) {
   phone_actions_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+  gtk_widget_set_halign(phone_actions_,GTK_ALIGN_CENTER);
   GtkWidget* primary = gtk_button_new();
   gtk_button_set_child(GTK_BUTTON(primary), IconLabel(icon, L(en, ar)));
   AddClasses(primary, {"suggested-action", "pill"});
@@ -379,9 +387,36 @@ void SukutWindow::RenderPhone() {
   };
   const auto install_page = [&] {
     gtk_box_append(GTK_BOX(page), Heading(L("Install or update Sukut", "تثبيت سُكوت أو تحديثه")));
-    gtk_box_append(GTK_BOX(page), Label(L("Your settings and newer versions are kept.", "نحتفظ بإعداداتك والنسخ الأحدث.")));
-    AddPhoneActions(page, "Set up Sukut", "إعداد سُكوت", "system-software-install-symbolic",
-                    [](PhoneTools& tools, const PhoneDevice& device) { return tools.Setup(device); });
+    gtk_box_append(GTK_BOX(page), Label(L("Open Google Play, then install or update Sukut on your phone.",
+      "افتح Google Play ثم ثبّت سُكوت أو حدّثه على هاتفك.")));
+    AddPhoneActions(page, "Open Google Play", "فتح Google Play", "system-software-install-symbolic",
+                    [](PhoneTools& tools, const PhoneDevice& device) {
+      if (!tools.OpenPlayStore(device)) throw PhoneError("Google Play is unavailable. You can use USB installation.");
+      return std::string("Finish installation on your phone, then continue.");
+    });
+    auto* usb=gtk_button_new_with_label(L("Install via USB…","تثبيت عبر USB…"));
+    gtk_widget_add_css_class(usb,"pill");
+    gtk_box_append(GTK_BOX(phone_actions_),usb);
+    g_signal_connect(usb,"clicked",G_CALLBACK(+[](GtkButton*,gpointer data){
+      auto* s=static_cast<SukutWindow*>(data);
+      auto* dialog=adw_alert_dialog_new(s->L("Install Sukut via USB?","تثبيت سُكوت عبر USB؟"),
+          s->L("Use the bundled Android app only if Google Play is unavailable. A Play installation may require updating through Google Play.",
+              "استخدم نسخة أندرويد المرفقة عند تعذّر استخدام Google Play فقط. قد تحتاج نسخة المتجر إلى التحديث من المتجر نفسه."));
+      adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dialog),"cancel",s->L("Cancel","إلغاء"));
+      adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dialog),"install",s->L("Install","تثبيت"));
+      adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(dialog),"cancel");
+      g_object_set_data_full(G_OBJECT(dialog),"serial",g_strdup(s->phone_serial_.c_str()),g_free);
+      g_signal_connect(dialog,"response",G_CALLBACK(+[](AdwAlertDialog* d,const char* id,gpointer data){
+        if (!g_str_equal(id,"install")) return;
+        auto* s=static_cast<SukutWindow*>(data);
+        std::string serial=static_cast<const char*>(g_object_get_data(G_OBJECT(d),"serial"));
+        s->PhoneAction([serial](PhoneTools& tools,const PhoneDevice& device){
+          if (serial.empty() || device.serial!=serial) throw PhoneError("Select your phone and try again.");
+          return tools.Setup(device);
+        });
+      }),s);
+      adw_dialog_present(ADW_DIALOG(dialog),s->window_);
+    }),this);
   };
 
   if (phone_task_ == PhoneTask::Choices) {
@@ -621,6 +656,10 @@ std::string SukutWindow::PhoneText(const std::string& english) const {
     if (english.find(rewrite.match) != std::string::npos) return L(rewrite.en, rewrite.ar);
   if (!Ar()) return english;
   static const std::pair<const char*, const char*> arabic[] = {
+      {"Google Play is unavailable. You can use USB installation.", "Google Play غير متاح. يمكنك التثبيت عبر USB."},
+      {"Finish installation on your phone, then continue.", "أكمل التثبيت على الهاتف ثم تابع."},
+      {"Install or update Sukut on your phone before activation.", "ثبّت سُكوت أو حدّثه على الهاتف قبل التفعيل."},
+      {"Select your phone and try again.", "اختر هاتفك وحاول مجددًا."},
       {"Working… Check the phone for prompts.", "جارٍ التنفيذ… تحقّق من طلبات الهاتف."},
       {"Phone connected.", "الهاتف متصل."},
       {"Phone connected. Install Sukut or activate its audio worker.", "الهاتف متصل. ثبّت سُكوت أو فعّل عامل الصوت."},

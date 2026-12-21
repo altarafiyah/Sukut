@@ -23,10 +23,10 @@ namespace {
 constexpr const char* kAppId = "io.github.altarafiya.Sukut";
 constexpr const char* kModeIcons[4] = {"system-shutdown-symbolic", "io.github.altarafiya.Sukut-music-filter-symbolic",
                                        "io.github.altarafiya.Sukut-sliders-symbolic", "changes-prevent-symbolic"};
-constexpr const char* kBufferIcons[3] = {"io.github.altarafiya.Sukut-lightning-symbolic", "io.github.altarafiya.Sukut-sliders-symbolic",
-                                         "io.github.altarafiya.Sukut-clock-symbolic"};
+constexpr const char* kBufferIcons[5] = {"io.github.altarafiya.Sukut-lightning-symbolic", "io.github.altarafiya.Sukut-sliders-symbolic",
+                                         "io.github.altarafiya.Sukut-clock-symbolic","io.github.altarafiya.Sukut-brain-symbolic","audio-volume-high-symbolic"};
 
-std::string Gain(int db) { return (db > 0 ? "+" : "") + std::to_string(db) + " dB"; }
+std::string Gain(int db) { if(db<=-21)return "−∞ dB"; return (db > 0 ? "+" : "") + std::to_string(db) + " dB"; }
 
 std::string Lower(std::string text) {
   for (auto& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -49,8 +49,7 @@ GtkWidget* CommitScale(double min, double max, const bool* applying, std::functi
   gtk_range_set_round_digits(GTK_RANGE(scale), 0);
   gtk_scale_set_digits(GTK_SCALE(scale), 0);
   gtk_range_set_increments(GTK_RANGE(scale), 1, 5);
-  for (int db = static_cast<int>(min); db <= static_cast<int>(max); db += 5)
-    gtk_scale_add_mark(GTK_SCALE(scale), db, GTK_POS_BOTTOM, nullptr);
+
   gtk_widget_set_hexpand(scale, TRUE);
   auto* state = new CommitState{std::move(changed), std::move(committed), applying, false, 0, scale};
   g_object_set_data_full(G_OBJECT(scale), "commit", state, [](gpointer data) {
@@ -89,15 +88,6 @@ GtkWidget* CommitScale(double min, double max, const bool* applying, std::functi
   return scale;
 }
 
-GtkWidget* Section(const std::string& title, const char* icon_name, GtkWidget* suffix = nullptr) {
-  GtkWidget* header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  if (icon_name) gtk_box_append(GTK_BOX(header), Icon(icon_name));
-  GtkWidget* label = Label(title, "section-heading", false);
-  gtk_widget_set_hexpand(label, TRUE);
-  gtk_box_append(GTK_BOX(header), label);
-  if (suffix) gtk_box_append(GTK_BOX(header), suffix);
-  return header;
-}
 
 GtkWidget* BoxedList() {
   GtkWidget* list = gtk_list_box_new();
@@ -147,7 +137,7 @@ SukutWindow::SukutWindow(AdwApplication* app, HostLink* link) : app_(app), link_
   window_ = adw_application_window_new(GTK_APPLICATION(app));
   gtk_window_set_title(GTK_WINDOW(window_), "سُكوت · Sukut");
   gtk_window_set_icon_name(GTK_WINDOW(window_), kAppId);
-  gtk_window_set_default_size(GTK_WINDOW(window_), 1040, 720);
+  gtk_window_set_default_size(GTK_WINDOW(window_), 1160, 794);
   gtk_widget_add_css_class(window_, "sukut");
   // The list of outputs and apps refreshes whenever the window becomes active.
   Connect(window_, "notify::is-active", +[](GObject* w, GParamSpec*, gpointer self) {
@@ -196,10 +186,20 @@ void SukutWindow::Build() {
   content_title_ = adw_window_title_new("", "");
   adw_header_bar_set_title_widget(ADW_HEADER_BAR(header), content_title_);
   sidebar_toggle_ = SidebarToggle(L("Show sidebar", "إظهار الشريط الجانبي"));
-  g_object_bind_property(split_, "show-sidebar", sidebar_toggle_, "visible", static_cast<GBindingFlags>(G_BINDING_INVERT_BOOLEAN | G_BINDING_SYNC_CREATE));
+  gtk_widget_add_css_class(sidebar_toggle_,"flat");
   adw_header_bar_pack_start(ADW_HEADER_BAR(header), sidebar_toggle_);
-  // Audio help (modes and buffering), top right as on Windows 0.4; Audio page only.
-  help_button_ = gtk_button_new_with_label("?");
+  performance_=gtk_button_new();
+  auto* head=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,7);
+  gtk_box_append(GTK_BOX(head),Icon("io.github.altarafiya.Sukut-brain-symbolic","mode-1"));
+  performance_label_=gtk_label_new("");
+  gtk_box_append(GTK_BOX(head),performance_label_);
+  gtk_button_set_child(GTK_BUTTON(performance_),head);
+  gtk_widget_add_css_class(performance_,"smart-pill");
+  Name(performance_,L("Engine Performance","أداء المحرّك"));
+  Connect(performance_,"clicked",+[](GtkButton*,gpointer self){static_cast<SukutWindow*>(self)->OpenPerformance();},this);
+  adw_header_bar_pack_end(ADW_HEADER_BAR(header),performance_);
+  help_button_=gtk_button_new_from_icon_name("help-about-symbolic");
+
   gtk_widget_add_css_class(help_button_, "flat");
   Name(help_button_, L("Audio modes and buffering help", "شرح أوضاع الصوت والتخزين المؤقت"));
   gtk_widget_set_tooltip_text(help_button_, L("Audio help", "دليل الصوت"));
@@ -220,6 +220,8 @@ void SukutWindow::Build() {
   gtk_stack_add_named(GTK_STACK(pages_), BuildAudio(), "audio");
   gtk_stack_add_named(GTK_STACK(pages_), BuildPhone(), "phone");
   gtk_stack_add_named(GTK_STACK(pages_), BuildSettings(), "settings");
+  gtk_stack_add_named(GTK_STACK(pages_),appearance_page_,"appearance");
+  gtk_stack_add_named(GTK_STACK(pages_),news_page_,"news");
   adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(content), pages_);
   adw_overlay_split_view_set_content(ADW_OVERLAY_SPLIT_VIEW(split_), content);
 
@@ -231,17 +233,14 @@ void SukutWindow::Build() {
   GtkWidget* bin = adw_breakpoint_bin_new();
   gtk_widget_set_size_request(bin, 420, 480);
   adw_breakpoint_bin_set_child(ADW_BREAKPOINT_BIN(bin), root_stack_);
-  // Below 900 sp the Playback card moves under the modes; below 600 sp the sidebar
-  // overlays the content and starts hidden.
-  AdwBreakpoint* middle = adw_breakpoint_new(adw_breakpoint_condition_parse("max-width: 899sp"));
-  adw_breakpoint_add_setters(middle, G_OBJECT(audio_columns_), "orientation", GTK_ORIENTATION_VERTICAL,
-                             G_OBJECT(audio_columns_), "homogeneous", FALSE, nullptr);
-  adw_breakpoint_bin_add_breakpoint(ADW_BREAKPOINT_BIN(bin), middle);
-  AdwBreakpoint* narrow = adw_breakpoint_new(adw_breakpoint_condition_parse("max-width: 599sp"));
-  adw_breakpoint_add_setters(narrow, G_OBJECT(audio_columns_), "orientation", GTK_ORIENTATION_VERTICAL,
-                             G_OBJECT(audio_columns_), "homogeneous", FALSE,
-                             G_OBJECT(split_), "collapsed", TRUE, G_OBJECT(split_), "show-sidebar", FALSE, nullptr);
-  adw_breakpoint_bin_add_breakpoint(ADW_BREAKPOINT_BIN(bin), narrow);
+  auto* middle=adw_breakpoint_new(adw_breakpoint_condition_parse("max-width: 839sp"));
+  adw_breakpoint_add_setters(middle,G_OBJECT(split_),"collapsed",TRUE,G_OBJECT(split_),"show-sidebar",FALSE,nullptr);
+  adw_breakpoint_bin_add_breakpoint(ADW_BREAKPOINT_BIN(bin),middle);
+  auto* narrow=adw_breakpoint_new(adw_breakpoint_condition_parse("max-width: 620sp"));
+  adw_breakpoint_add_setters(narrow,G_OBJECT(split_),"collapsed",TRUE,G_OBJECT(split_),"show-sidebar",FALSE,
+     G_OBJECT(modes_list_),"orientation",GTK_ORIENTATION_VERTICAL,G_OBJECT(performance_label_),"visible",FALSE,nullptr);
+  adw_breakpoint_bin_add_breakpoint(ADW_BREAKPOINT_BIN(bin),narrow);
+
   adw_application_window_set_content(ADW_APPLICATION_WINDOW(window_), bin);
 
   const Page page = page_;
@@ -263,17 +262,37 @@ GtkWidget* SukutWindow::SidebarToggle(const char* name) {
 GtkWidget* SukutWindow::BuildSidebar() {
   GtkWidget* view = adw_toolbar_view_new();
   GtkWidget* header = adw_header_bar_new();
-  GtkWidget* title = adw_window_title_new("سُكوت · Sukut", "");
-  if (InSandbox()) {
+  GtkWidget* title=adw_window_title_new(L("Sukut","سُكوت"),"");
+  {
+
     GtkWidget* brand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     sidebar_app_icon_ = gtk_image_new();
-    gtk_image_set_pixel_size(GTK_IMAGE(sidebar_app_icon_), 24);
+    gtk_image_set_pixel_size(GTK_IMAGE(sidebar_app_icon_), 31);
     gtk_box_append(GTK_BOX(brand), sidebar_app_icon_);
     gtk_box_append(GTK_BOX(brand), title);
     title = brand;
   }
-  adw_header_bar_set_title_widget(ADW_HEADER_BAR(header), title);
-  adw_header_bar_pack_start(ADW_HEADER_BAR(header), SidebarToggle(L("Hide sidebar", "إخفاء الشريط الجانبي")));
+  adw_header_bar_set_title_widget(ADW_HEADER_BAR(header),gtk_box_new(GTK_ORIENTATION_HORIZONTAL,0));
+  adw_header_bar_pack_start(ADW_HEADER_BAR(header),title);
+  auto* menu=gtk_menu_button_new();
+  Name(menu,L("Main Menu","القائمة الرئيسية"));
+  gtk_menu_button_set_icon_name(GTK_MENU_BUTTON(menu),"open-menu-symbolic");
+  auto* pop=gtk_popover_new();
+  auto* items=gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
+  auto* appearance=gtk_button_new_with_label(L("Appearance","المظهر"));
+  auto* settings=gtk_button_new_with_label(L("Settings","الإعدادات"));
+  auto* about=gtk_button_new_with_label(L("About Sukut","حول سُكوت"));
+  for(auto* b:{appearance,settings,about}){
+    gtk_widget_add_css_class(b,"flat");gtk_box_append(GTK_BOX(items),b);
+    g_signal_connect_swapped(b,"clicked",G_CALLBACK(gtk_popover_popdown),pop);
+  }
+  Connect(appearance,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->ShowPage(Page::Appearance);},this);
+  Connect(settings,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->ShowPage(Page::Settings);},this);
+  Connect(about,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->ShowPage(Page::News);},this);
+  gtk_popover_set_child(GTK_POPOVER(pop),items);
+  gtk_menu_button_set_popover(GTK_MENU_BUTTON(menu),pop);
+  adw_header_bar_pack_end(ADW_HEADER_BAR(header),menu);
+
   adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
   GtkWidget* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   auto row = [](const char* icon, const std::string& text) {
@@ -288,14 +307,19 @@ GtkWidget* SukutWindow::BuildSidebar() {
   };
   nav_top_ = gtk_list_box_new();
   gtk_widget_add_css_class(nav_top_, "navigation-sidebar");
-  audio_row_ = row("audio-speakers-symbolic", L("Audio", "الصوت"));
+  audio_row_ = row("io.github.altarafiya.Sukut-music-filter-symbolic", L("Audio", "الصوت"));
   gtk_list_box_append(GTK_LIST_BOX(nav_top_), audio_row_);
   phone_row_ = row("phone-symbolic", L("Phone", "الهاتف"));
   gtk_list_box_append(GTK_LIST_BOX(nav_top_), phone_row_);
   nav_bottom_ = gtk_list_box_new();
   gtk_widget_add_css_class(nav_bottom_, "navigation-sidebar");
-  settings_row_ = row("preferences-system-symbolic", L("Settings", "الإعدادات"));
-  gtk_list_box_append(GTK_LIST_BOX(nav_bottom_), settings_row_);
+  appearance_row_=row("applications-graphics-symbolic",L("Appearance","المظهر"));
+  gtk_list_box_append(GTK_LIST_BOX(nav_top_),appearance_row_);
+  news_row_=row("io.github.altarafiya.Sukut-spark-symbolic",L("What’s New","الجديد"));
+  settings_row_=row("preferences-system-symbolic",L("Settings","الإعدادات"));
+  help_row_=row("help-browser-symbolic",L("Help","المساعدة"));
+  for(auto* r:{news_row_,settings_row_,help_row_})gtk_list_box_append(GTK_LIST_BOX(nav_bottom_),r);
+
   GtkWidget* spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_vexpand(spacer, TRUE);
   gtk_box_append(GTK_BOX(box), nav_top_);
@@ -304,7 +328,9 @@ GtkWidget* SukutWindow::BuildSidebar() {
   for (GtkWidget* list : {nav_top_, nav_bottom_})
     Connect(list, "row-activated", +[](GtkListBox*, GtkListBoxRow* r, gpointer self) {
       auto* s = static_cast<SukutWindow*>(self);
-      s->ShowPage(GTK_WIDGET(r) == s->settings_row_ ? Page::Settings : GTK_WIDGET(r) == s->phone_row_ ? Page::Phone : Page::Audio);
+      auto* w=GTK_WIDGET(r);
+      if(w==s->help_row_){s->ShowPage(s->page_);s->OpenHelp();}
+      else s->ShowPage(w==s->settings_row_?Page::Settings:w==s->phone_row_?Page::Phone:w==s->appearance_row_?Page::Appearance:w==s->news_row_?Page::News:Page::Audio);
       // A floating sidebar closes once a page is chosen; a docked one stays.
       if (adw_overlay_split_view_get_collapsed(ADW_OVERLAY_SPLIT_VIEW(s->split_)))
         adw_overlay_split_view_set_show_sidebar(ADW_OVERLAY_SPLIT_VIEW(s->split_), FALSE);
@@ -317,134 +343,88 @@ GtkWidget* SukutWindow::BuildAudio() {
   GtkWidget* scroll = gtk_scrolled_window_new();
   gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   GtkWidget* clamp = adw_clamp_new();
-  adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 1040);
-  adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp), 1040);
-  audio_columns_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 20);
-  for (auto edge : {gtk_widget_set_margin_top, gtk_widget_set_margin_bottom}) edge(audio_columns_, 18);
-  for (auto edge : {gtk_widget_set_margin_start, gtk_widget_set_margin_end}) edge(audio_columns_, 18);
+  adw_clamp_set_maximum_size(ADW_CLAMP(clamp),890);
+  adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp),890);
+  audio_columns_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 23);
+  for(auto edge : {gtk_widget_set_margin_start,gtk_widget_set_margin_end})edge(audio_columns_,22);
+  gtk_widget_set_margin_top(audio_columns_,14);
+  gtk_widget_set_margin_bottom(audio_columns_,20);
+  auto* main=gtk_box_new(GTK_ORIENTATION_VERTICAL,24);
+  auto* card=gtk_overlay_new();
+  gtk_widget_add_css_class(card,"hero");
+  gtk_widget_set_overflow(card,GTK_OVERFLOW_HIDDEN);
+  wave_=gtk_drawing_area_new();
+  wave_tick_=0;
+  gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(wave_),+[](GtkDrawingArea*,cairo_t* c,int w,int h,gpointer data){
+    static_cast<SukutWindow*>(data)->DrawWave(c,w,h);
+  },this,nullptr);
+  gtk_overlay_set_child(GTK_OVERLAY(card),wave_);
+  power_button_=gtk_button_new();
+  AddClasses(power_button_,{"flat","circle-power"});
+  gtk_widget_set_halign(power_button_,GTK_ALIGN_CENTER);
+  gtk_widget_set_valign(power_button_,GTK_ALIGN_CENTER);
+  gtk_widget_set_size_request(power_button_,120,120);
+  gtk_widget_set_margin_bottom(power_button_,32);
+  gtk_overlay_add_overlay(GTK_OVERLAY(card),power_button_);
+  status_title_=Label("","title-3",false);
+  gtk_widget_set_halign(status_title_,GTK_ALIGN_CENTER);
+  gtk_widget_set_valign(status_title_,GTK_ALIGN_END);
+  gtk_widget_set_margin_bottom(status_title_,19);
+  gtk_overlay_add_overlay(GTK_OVERLAY(card),status_title_);
 
-  GtkWidget* main = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-  gtk_widget_set_hexpand(main, TRUE);
-
-  // Status card: state, mode or Standby text, and Start/Stop.
-  GtkWidget* card = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-  AddClasses(card, {"card", "status-card"});
-  status_glyphs_ = gtk_stack_new();
-  gtk_widget_set_size_request(status_glyphs_, 36, 36);
-  gtk_widget_set_valign(status_glyphs_, GTK_ALIGN_CENTER);
-  status_icon_ = Icon("system-shutdown-symbolic", "status-glyph");
-  gtk_stack_add_named(GTK_STACK(status_glyphs_), status_icon_, "icon");
-  gtk_stack_add_named(GTK_STACK(status_glyphs_), SleepFace(36), "standby");
-  gtk_box_append(GTK_BOX(card), status_glyphs_);
-  GtkWidget* text = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
-  gtk_widget_set_hexpand(text, TRUE);
-  gtk_widget_set_valign(text, GTK_ALIGN_CENTER);
-  status_title_ = Label("", "status-title");
-  status_subtitle_ = Label("", "dim-label");
-  gtk_widget_add_css_class(status_subtitle_, "caption");
-  // A fixed size whatever the state: switching to Standby or Reconnecting never
-  // moves the modes or the Playback card. Long text ends in "…", never widens.
-  for (GtkWidget* label : {status_title_, status_subtitle_}) {
-    gtk_label_set_wrap(GTK_LABEL(label), FALSE);
-    gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
-    gtk_label_set_max_width_chars(GTK_LABEL(label), 10);
-  }
-  // The subtitle may wrap to two lines; a two-line placeholder in the same stack
-  // keeps that height reserved in every state.
-  gtk_label_set_wrap(GTK_LABEL(status_subtitle_), TRUE);
-  gtk_label_set_wrap_mode(GTK_LABEL(status_subtitle_), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_lines(GTK_LABEL(status_subtitle_), 2);
-  GtkWidget* reserve = Label("\n", "dim-label");
-  gtk_widget_add_css_class(reserve, "caption");
-  gtk_widget_set_opacity(reserve, 0);
-  gtk_accessible_update_state(GTK_ACCESSIBLE(reserve), GTK_ACCESSIBLE_STATE_HIDDEN, TRUE, -1);
-  GtkWidget* subtitle = gtk_stack_new();
-  gtk_stack_add_named(GTK_STACK(subtitle), reserve, "reserve");
-  gtk_stack_add_named(GTK_STACK(subtitle), status_subtitle_, "text");
-  gtk_stack_set_visible_child(GTK_STACK(subtitle), status_subtitle_);
-  gtk_box_append(GTK_BOX(text), status_title_);
-  gtk_box_append(GTK_BOX(text), subtitle);
-  gtk_box_append(GTK_BOX(card), text);
-  power_button_ = gtk_button_new();
-  GtkWidget* power_content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-  gtk_widget_set_halign(power_content, GTK_ALIGN_CENTER);
-  gtk_box_append(GTK_BOX(power_content), Icon("system-shutdown-symbolic"));
-  power_label_ = gtk_label_new("");
-  gtk_box_append(GTK_BOX(power_content), power_label_);
-  gtk_button_set_child(GTK_BUTTON(power_button_), power_content);
-  gtk_widget_add_css_class(power_button_, "power-button");
-  gtk_widget_set_valign(power_button_, GTK_ALIGN_CENTER);
   Connect(power_button_, "clicked", +[](GtkButton*, gpointer self) {
     auto* s = static_cast<SukutWindow*>(self);
     if (s->state_.mode == 0) s->RefreshSnapAccess();
     if (s->state_.mode == 0 && s->snap_audio_missing_) { s->OpenSnapAccessHelp(); return; }
     s->Select(s->state_.mode == 0 ? s->selected_mode_ : 0);
   }, this);
-  gtk_box_append(GTK_BOX(card), power_button_);
-  gtk_box_append(GTK_BOX(main), card);
-
-  // Audio mode in its own panel, like Playback (Windows 0.4); the help button is
-  // in the header bar.
-  GtkWidget* modes_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-  AddClasses(modes_card, {"card", "playback-card"});
-  gtk_box_append(GTK_BOX(modes_card), Section(L("Audio mode", "وضع الصوت"), kModeIcons[1]));
-  modes_list_ = BoxedList();
-  gtk_accessible_update_property(GTK_ACCESSIBLE(modes_list_), GTK_ACCESSIBLE_PROPERTY_LABEL, L("Audio mode", "وضع الصوت"), -1);
-  const char* subtitles[3][2] = {{"Keep speech and other sounds", "الإبقاء على الكلام والأصوات الأخرى"},
-                                 {"Adjust the background level", "ضبط مستوى أصوات الخلفية"},
-                                 {"Focus on speech", "التركيز على الكلام"}};
-  for (int m = 1; m <= 3; ++m) {
-    const std::string tone = "mode-" + std::to_string(m);
-    GtkWidget* icon = Icon(kModeIcons[m], "mode-icon");
-    gtk_widget_add_css_class(icon, tone.c_str());
-    if (m == 1) gtk_widget_set_direction(icon, GTK_TEXT_DIR_LTR);  // the Music Filter icon never mirrors
-    GtkWidget* row = RadioRow(ModeName(m), L(subtitles[m - 1][0], subtitles[m - 1][1]), icon, &mode_checks_[m - 1],
-                              m == 1 ? nullptr : mode_checks_[0]);
-    g_object_set_data(G_OBJECT(mode_checks_[m - 1]), "mode", GINT_TO_POINTER(m));
-    Connect(mode_checks_[m - 1], "toggled", +[](GtkCheckButton* check, gpointer self) {
-      auto* s = static_cast<SukutWindow*>(self);
-      if (s->applying_ || !gtk_check_button_get_active(check)) return;
-      s->ChooseMode(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(check), "mode")));
-    }, this);
-    if (m == 2) {
-      struct Hold {
-        guint timer=0; double x=0,y=0; bool fired=false;
-        GtkWidget* row; SukutWindow* owner;
-        void Cancel(){if(timer){g_source_remove(timer);timer=0;}}
-      };
-      auto* hold=new Hold{0,0,0,false,row,this};
-      g_object_set_data_full(G_OBJECT(row),"advanced-hold",hold,[](gpointer p){auto*h=static_cast<Hold*>(p);h->Cancel();delete h;});
-      GtkEventController* controller=gtk_event_controller_legacy_new();
-      gtk_event_controller_set_propagation_phase(controller,GTK_PHASE_CAPTURE);
-      g_signal_connect(controller,"event",G_CALLBACK(+[](GtkEventControllerLegacy*,GdkEvent* event,gpointer p)->gboolean {
-        auto*h=static_cast<Hold*>(p);const auto type=gdk_event_get_event_type(event);
-        if(type==GDK_BUTTON_PRESS || type==GDK_TOUCH_BEGIN) {
-          if(type==GDK_BUTTON_PRESS && gdk_button_event_get_button(event)!=GDK_BUTTON_PRIMARY)return FALSE;
-          h->Cancel();h->fired=false;gdk_event_get_position(event,&h->x,&h->y);
-          h->timer=g_timeout_add(h->owner->state_.advanced_optimized?3000:5000,[](gpointer pointer)->gboolean {
-            auto*st=static_cast<Hold*>(pointer);st->timer=0;
-            if(gtk_widget_get_mapped(st->row) && gtk_widget_is_sensitive(st->row)) {st->fired=true;if(st->owner->state_.advanced_optimized)st->owner->SetAdvancedMix(false);else st->owner->OpenAdvancedMix();}
-            return G_SOURCE_REMOVE;
-          },h);
-        } else if(type==GDK_MOTION_NOTIFY || type==GDK_TOUCH_UPDATE) {
-          double x=0;double y=0;gdk_event_get_position(event,&x,&y);
-          if(std::abs(x-h->x)>10 || std::abs(y-h->y)>10)h->Cancel();
-        } else if(type==GDK_BUTTON_RELEASE || type==GDK_TOUCH_END) {
-          h->Cancel();const bool consumed=h->fired;h->fired=false;return consumed;
-        } else if(type==GDK_TOUCH_CANCEL || type==GDK_LEAVE_NOTIFY || type==GDK_GRAB_BROKEN)h->Cancel();
-        return FALSE;
-      }),hold);
-      gtk_widget_add_controller(row,controller);
-      g_signal_connect(row,"unmap",G_CALLBACK(+[](GtkWidget*,gpointer p){static_cast<Hold*>(p)->Cancel();}),hold);
-      GtkEventController* focus=gtk_event_controller_focus_new();
-      g_signal_connect(focus,"leave",G_CALLBACK(+[](GtkEventControllerFocus*,gpointer p){static_cast<Hold*>(p)->Cancel();}),hold);
-      gtk_widget_add_controller(row,focus);
-    }
-    gtk_list_box_append(GTK_LIST_BOX(modes_list_), row);
+  gtk_box_append(GTK_BOX(main),card);
+  GtkWidget* modes_card=gtk_box_new(GTK_ORIENTATION_VERTICAL,11);
+  auto* heading=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,5);
+  gtk_box_append(GTK_BOX(heading),Label(L("Audio Mode","وضع الصوت"),"title-4"));
+  auto* help=IconButton("help-about-symbolic",L("Audio modes","أوضاع الصوت"));
+  AddClasses(help,{"flat","small-help"});
+  Connect(help,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->OpenHelp();},this);
+  gtk_box_append(GTK_BOX(heading),help);
+  gtk_box_append(GTK_BOX(modes_card),heading);
+  modes_list_=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
+  gtk_box_set_homogeneous(GTK_BOX(modes_list_),TRUE);
+  const char* subtitles[][2]={{"Remove music, keep speech","إزالة الموسيقى وإبقاء الكلام"},
+    {"Adjust background sounds","اضبط أصوات الخلفية"},{"Isolate speech only","اعزل الكلام فقط"}};
+  for(int m=1;m<=3;m++){
+    auto* button=gtk_button_new();
+    mode_checks_[m-1]=button;
+    auto* body=gtk_box_new(GTK_ORIENTATION_VERTICAL,4);
+    auto* glyph=Icon(kModeIcons[m],"mode-icon");
+    gtk_widget_set_halign(glyph,GTK_ALIGN_START);
+    gtk_widget_set_margin_bottom(glyph,7);
+    const auto tone="mode-"+std::to_string(m);
+    gtk_widget_add_css_class(glyph,tone.c_str());
+    AddClasses(button,{"card","mix-choice",tone.c_str()});
+    gtk_box_append(GTK_BOX(body),glyph);
+    gtk_box_append(GTK_BOX(body),Label(ModeName(m),"heading"));
+    auto* note=Label(L(subtitles[m-1][0],subtitles[m-1][1]),"dim-label");
+    gtk_widget_add_css_class(note,"caption");
+    gtk_box_append(GTK_BOX(body),note);
+    gtk_button_set_child(GTK_BUTTON(button),body);
+    Name(button,ModeName(m));gtk_widget_set_has_tooltip(button,FALSE);
+    g_object_set_data(G_OBJECT(button),"mode",GINT_TO_POINTER(m));
+    Connect(button,"clicked",+[](GtkButton* button,gpointer data){
+      auto* s=static_cast<SukutWindow*>(data);
+      int id=GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button),"mode"));
+      auto now=g_get_monotonic_time();
+      if(id!=2||now-s->last_click_>850000)s->clicks_=0;
+      s->last_click_=now;
+      if(id==2&&++s->clicks_==5){
+        s->clicks_=0;
+        if(s->state_.advanced_optimized)s->SetAdvancedMix(false);
+        else s->OpenAdvancedMix();
+      } else if(id!=s->selected_mode_)s->ChooseMode(id);
+    },this);
+    gtk_box_append(GTK_BOX(modes_list_),button);
   }
-  gtk_box_append(GTK_BOX(modes_card), modes_list_);
+  gtk_box_append(GTK_BOX(modes_card),modes_list_);
 
-  // Optimized's background level, inside the mode panel.
   background_card_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_set_margin_top(background_card_, 8);
   GtkWidget* bg_header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
@@ -469,10 +449,11 @@ GtkWidget* SukutWindow::BuildAudio() {
   gtk_box_append(GTK_BOX(modes_card),advanced_mix_card_);
   gtk_box_append(GTK_BOX(main), modes_card);
 
-  gtk_box_append(GTK_BOX(audio_columns_), main);
-  // Side by side, the Start and mode column and Playback get equal widths;
-  // stacked, each takes its own height (Build's breakpoints turn this off).
-  gtk_box_set_homogeneous(GTK_BOX(audio_columns_), TRUE);
+  AddClasses(background_card_,{"card","mix-pad","mode-2"});
+  gtk_box_prepend(GTK_BOX(bg_header),Icon("audio-speakers-symbolic"));
+  AddClasses(advanced_mix_card_,{"card","mix-pad"});
+  gtk_box_append(GTK_BOX(audio_columns_),main);
+
   gtk_box_append(GTK_BOX(audio_columns_), BuildPlayback());
   adw_clamp_set_child(ADW_CLAMP(clamp), audio_columns_);
   gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), clamp);
@@ -490,11 +471,11 @@ GtkWidget* SukutWindow::BuildBuffering(GtkWidget** group_out) {
   GtkWidget* group = adw_toggle_group_new();
   adw_toggle_group_set_homogeneous(ADW_TOGGLE_GROUP(group), TRUE);
   gtk_accessible_update_property(GTK_ACCESSIBLE(group), GTK_ACCESSIBLE_PROPERTY_LABEL, L("Audio buffering", "التخزين المؤقت للصوت"), -1);
-  const char* names[3][2] = {{"Lowest", "الأقل"}, {"Balanced", "متوازن"}, {"Maximum", "الأكبر"}};
-  for (int level = 0; level < 3; ++level) {
+  const char* names[5][2] = {{"Lowest", "الأقل"}, {"Balanced", "متوازن"}, {"Maximum", "الأكبر"},{"Smart","ذكي"},{"High","مرتفع"}};
+  for (int level : {3,0,1,4,2}) {
     AdwToggle* toggle = adw_toggle_new();
     adw_toggle_set_name(toggle, std::to_string(level).c_str());
-    GtkWidget* content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_set_halign(content, GTK_ALIGN_CENTER);
     const std::string tone = "mode-" + std::to_string(level + 1);
     GtkWidget* icon = Icon(kBufferIcons[level], tone.c_str());
@@ -522,51 +503,231 @@ GtkWidget* SukutWindow::BuildBuffering(GtkWidget** group_out) {
 }
 
 GtkWidget* SukutWindow::BuildPlayback() {
-  GtkWidget* card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
-  AddClasses(card, {"card", "playback-card"});
-  gtk_widget_set_size_request(card, 320, -1);
-  gtk_widget_set_valign(card, GTK_ALIGN_START);
-
-  // One refresh beside Audio output re-reads outputs and source apps (Windows 0.4).
-  GtkWidget* output = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-  refresh_button_ = IconButton("view-refresh-symbolic", L("Refresh audio outputs and source apps", "تحديث مخارج الصوت والتطبيقات المصدر"));
-  Connect(refresh_button_, "clicked", +[](GtkButton*, gpointer self) { static_cast<SukutWindow*>(self)->RefreshCatalog(); }, this);
-  gtk_box_append(GTK_BOX(output), Section(L("Audio output", "مخرج الصوت"), "audio-headphones-symbolic", refresh_button_));
-  gtk_box_append(GTK_BOX(output), BuildOutputList(&outputs_list_));
-  // Shown while EasyEffects runs: the steps to have both (apps -> Sukut -> EasyEffects -> speakers).
-  easyeffects_button_ = gtk_button_new_with_label(L("Using EasyEffects", "استخدام EasyEffects"));
-  AddClasses(easyeffects_button_, {"flat", "caption"});
-  gtk_widget_set_halign(easyeffects_button_, GTK_ALIGN_START);
-  gtk_widget_set_visible(easyeffects_button_, FALSE);
-  Connect(easyeffects_button_, "clicked", +[](GtkButton*, gpointer self) { static_cast<SukutWindow*>(self)->OpenEasyEffectsHelp(); }, this);
-  gtk_box_append(GTK_BOX(output), easyeffects_button_);
-  gtk_box_append(GTK_BOX(card), output);
-  gtk_box_append(GTK_BOX(card), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-
-  GtkWidget* source = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-  gtk_box_append(GTK_BOX(source), Section(L("Source app", "التطبيق المصدر"), "computer-symbolic"));
-  apps_list_ = BoxedList();
-  gtk_accessible_update_property(GTK_ACCESSIBLE(apps_list_), GTK_ACCESSIBLE_PROPERTY_LABEL, L("Source app", "التطبيق المصدر"), -1);
-  gtk_box_append(GTK_BOX(source), apps_list_);
-  GtkWidget* hint = Label(L("Open an app, then refresh to add it here.", "افتح تطبيقًا ثم حدّث القائمة لإضافته هنا."), "dim-label");
-  gtk_widget_add_css_class(hint, "caption");
-  gtk_box_append(GTK_BOX(source), hint);
-  gtk_box_append(GTK_BOX(card), source);
-
-  gtk_box_append(GTK_BOX(card), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-  GtkWidget* buffering = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);  // Windows 0.4: 16 between heading and choices
-  gtk_box_append(GTK_BOX(buffering), Section(L("Audio buffering", "التخزين المؤقت للصوت"), "io.github.altarafiya.Sukut-lightning-symbolic"));
-  gtk_box_append(GTK_BOX(buffering), BuildBuffering(&buffering_group_));
-  gtk_box_append(GTK_BOX(card), buffering);
+  auto* card=gtk_box_new(GTK_ORIENTATION_VERTICAL,10);
+  refresh_button_=IconButton("view-refresh-symbolic",L("Refresh devices and apps","تحديث الأجهزة والتطبيقات"));
+  gtk_widget_add_css_class(refresh_button_,"flat");
+  Connect(refresh_button_,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->RefreshCatalog();},this);
+  auto* title=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);
+  auto* label=Label(L("Playback","التشغيل"),"title-4");
+  gtk_widget_set_hexpand(label,TRUE);
+  gtk_box_append(GTK_BOX(title),label);
+  gtk_box_append(GTK_BOX(title),refresh_button_);
+  gtk_box_append(GTK_BOX(card),title);
+  auto* routes=BoxedList();
+  gtk_box_append(GTK_BOX(card),routes);
+  apps_list_=BoxedList();
+  BuildOutputList(&outputs_list_);
+  for (bool output : {false,true}) {
+    auto* r=adw_expander_row_new();
+    auto* value=gtk_label_new("");
+    gtk_label_set_ellipsize(GTK_LABEL(value),PANGO_ELLIPSIZE_END);
+    gtk_label_set_max_width_chars(GTK_LABEL(value),24);
+    gtk_widget_add_css_class(value,"dim-label");
+    (output?device_value_:source_value_)=value;
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(r),output?L("Output Device","جهاز الإخراج"):L("Audio Source","مصدر الصوت"));
+    adw_expander_row_add_prefix(ADW_EXPANDER_ROW(r),Icon(output?"audio-speakers-symbolic":"computer-symbolic"));
+    adw_expander_row_add_suffix(ADW_EXPANDER_ROW(r),value);
+    adw_expander_row_add_row(ADW_EXPANDER_ROW(r),output?outputs_list_:apps_list_);
+    Connect(r,"notify::expanded",+[](GObject* r,GParamSpec*,gpointer p){
+      if(adw_expander_row_get_expanded(ADW_EXPANDER_ROW(r)))static_cast<SukutWindow*>(p)->RefreshCatalog();
+    },this);
+    gtk_list_box_append(GTK_LIST_BOX(routes),r);
+  }
+  easyeffects_button_=gtk_button_new_with_label(L("Using EasyEffects","استخدام EasyEffects"));
+  AddClasses(easyeffects_button_,{"flat","caption"});
+  Connect(easyeffects_button_,"clicked",+[](GtkButton*,gpointer p){static_cast<SukutWindow*>(p)->OpenEasyEffectsHelp();},this);
+  gtk_box_append(GTK_BOX(card),easyeffects_button_);
   return card;
 }
 
+void SukutWindow::OpenPerformance() {
+  struct Draft {
+    SukutWindow* owner;
+    AdwDialog* dialog;
+    GtkWidget *smart,*buffer,*cpu,*reveal,*summary;
+  };
+  auto* dialog=adw_dialog_new();
+  adw_dialog_set_title(dialog,L("Engine Performance","أداء المحرّك"));
+  adw_dialog_set_content_width(dialog,482);
+  auto* view=adw_toolbar_view_new();
+  adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),adw_header_bar_new());
+  auto* body=gtk_box_new(GTK_ORIENTATION_VERTICAL,16);
+  AddClasses(body,{"engine-pad"});
+  auto* smart=adw_switch_row_new();
+  adw_preferences_row_set_title(ADW_PREFERENCES_ROW(smart),L("Smart Mode","الوضع الذكي"));
+  gtk_widget_add_css_class(smart,"smart-text");
+  adw_action_row_add_prefix(ADW_ACTION_ROW(smart),Icon("io.github.altarafiya.Sukut-brain-symbolic","mode-1"));
+  auto* top=BoxedList();
+  gtk_list_box_append(GTK_LIST_BOX(top),smart);
+  gtk_box_append(GTK_BOX(body),top);
+  auto* summary=Label(L("Sukut adjusts buffering and CPU saving to match your computer’s speed and workload.","يضبط سُكوت التخزين المؤقت وتوفير المعالج تلقائيًا حسب سرعة جهازك والحمل عليه."),"dim-label");
+  gtk_box_append(GTK_BOX(body),summary);
+  auto* reveal=gtk_revealer_new();
+  gtk_revealer_set_transition_duration(GTK_REVEALER(reveal),state_.animations?230:0);
+  auto* details=gtk_box_new(GTK_ORIENTATION_VERTICAL,12);
+  auto choices=[&](bool cpu) {
+    const char* bufferNames[]={L("Lowest","الأقل"),L("Balanced","متوازن"),L("High","مرتفع"),L("Maximum","الأقصى")};
+    const char* cpuNames[]={L("Off","إيقاف"),L("Light","خفيف"),L("Moderate","متوسط"),L("Maximum","الأقصى")};
+    const char* icons[]={"system-shutdown-symbolic","power-profile-power-saver-symbolic","applications-engineering-symbolic","power-profile-performance-symbolic"};
+    const int ids[]={0,1,4,2};
+    auto* group=adw_toggle_group_new();
+    adw_toggle_group_set_homogeneous(ADW_TOGGLE_GROUP(group),TRUE);
+    for(int i=0;i<4;i++){
+      auto* choice=adw_toggle_new();
+      auto* tile=gtk_box_new(GTK_ORIENTATION_VERTICAL,6);
+      const char* label=cpu?cpuNames[i]:bufferNames[i];
+      adw_toggle_set_name(choice,std::to_string(cpu?i:ids[i]).c_str());
+      adw_toggle_set_tooltip(choice,label);
+      gtk_box_append(GTK_BOX(tile),Icon(cpu?icons[i]:kBufferIcons[ids[i]],"mode-1"));
+      gtk_box_append(GTK_BOX(tile),gtk_label_new(label));
+      gtk_widget_add_css_class(tile,"engine-choice");
+      adw_toggle_set_child(choice,tile);
+      adw_toggle_group_add(ADW_TOGGLE_GROUP(group),choice);
+    }
+    gtk_box_append(GTK_BOX(details),Label(cpu?L("CPU Saving","توفير المعالج"):L("Audio Buffering","التخزين المؤقت للصوت"),"heading"));
+    gtk_box_append(GTK_BOX(details),group);
+    return group;
+  };
+  auto* buffer=choices(false);
+  auto* cpu=choices(true);
+  adw_toggle_group_set_active_name(ADW_TOGGLE_GROUP(buffer),std::to_string(state_.buffering==3?state_.manual_buffering:state_.buffering).c_str());
+  adw_toggle_group_set_active(ADW_TOGGLE_GROUP(cpu),state_.cpu_saving);
+  gtk_revealer_set_child(GTK_REVEALER(reveal),details);
+  gtk_box_append(GTK_BOX(body),reveal);
+  auto* draft=new Draft{this,dialog,smart,buffer,cpu,reveal,summary};
+  g_object_set_data_full(G_OBJECT(dialog),"draft",draft,+[](gpointer d){delete static_cast<Draft*>(d);});
+  auto update=+[](GObject*,GParamSpec*,gpointer data){
+    auto* d=static_cast<Draft*>(data);
+    bool automatic=adw_switch_row_get_active(ADW_SWITCH_ROW(d->smart));
+    gtk_widget_set_visible(d->summary,automatic);
+    gtk_revealer_set_reveal_child(GTK_REVEALER(d->reveal),!automatic);
+  };
+  adw_switch_row_set_active(ADW_SWITCH_ROW(smart),state_.buffering==3);
+  update(nullptr,nullptr,draft);
+  Connect(smart,"notify::active",update,draft);
+  auto* actions=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,12);
+  gtk_box_set_homogeneous(GTK_BOX(actions),TRUE);
+  auto* cancel=gtk_button_new_with_label(L("Cancel","إلغاء"));
+  auto* apply=gtk_button_new_with_label(L("Apply","تطبيق"));
+  AddClasses(apply,{"suggested-action","pill"});
+  gtk_widget_add_css_class(cancel,"pill");
+  gtk_box_append(GTK_BOX(actions),cancel);gtk_box_append(GTK_BOX(actions),apply);
+  Connect(cancel,"clicked",+[](GtkButton*,gpointer d){adw_dialog_close(ADW_DIALOG(d));},dialog);
+  Connect(apply,"clicked",+[](GtkButton*,gpointer data){
+    auto* d=static_cast<Draft*>(data);auto* s=d->owner;
+    int manual=std::atoi(adw_toggle_group_get_active_name(ADW_TOGGLE_GROUP(d->buffer)));
+    int level=adw_switch_row_get_active(ADW_SWITCH_ROW(d->smart))?3:manual;
+    int saving=adw_toggle_group_get_active(ADW_TOGGLE_GROUP(d->cpu));
+    if(level!=s->state_.buffering||saving!=s->state_.cpu_saving||manual!=s->state_.manual_buffering){
+      s->Send({"performance",std::to_string(level),std::to_string(saving),std::to_string(manual)},
+        [s](bool ok,const std::string& err){if(!ok)s->Toast(err);s->Poll();});
+    }
+    adw_dialog_close(d->dialog);
+  },draft);
+  gtk_box_append(GTK_BOX(body),actions);
+  auto* scroll=gtk_scrolled_window_new();
+  gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll),GTK_POLICY_NEVER,GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll),TRUE);
+  gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll),body);
+  adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view),scroll);
+  adw_dialog_set_child(dialog,view);
+  adw_dialog_present(dialog,window_);
+}
+
+// Render at most 30 fps. No timers or inference are needed for a stationary control.
+void SukutWindow::UpdateWave() {
+  const bool running=command_ || state_.busy || state_.reconnecting || state_.mode!=0;
+  gboolean enabled=TRUE;
+  g_object_get(gtk_widget_get_settings(wave_), "gtk-enable-animations", &enabled, nullptr);
+  const bool animate=running && enabled && state_.animations && !adw_style_manager_get_high_contrast(adw_style_manager_get_default());
+  if (animate && !wave_tick_) {
+    wave_tick_=gtk_widget_add_tick_callback(wave_,+[](GtkWidget* w,GdkFrameClock* clock,gpointer data)->gboolean{
+      auto* s=static_cast<SukutWindow*>(data);
+      const auto now=gdk_frame_clock_get_frame_time(clock);
+      if(now-s->wave_time_>=33000) {s->wave_time_=now;gtk_widget_queue_draw(w);}
+      return G_SOURCE_CONTINUE;
+    },this,nullptr);
+  } else if(!animate && wave_tick_) {
+    gtk_widget_remove_tick_callback(wave_,wave_tick_);wave_tick_=0;
+  }
+  gtk_widget_queue_draw(wave_);
+}
+
+void SukutWindow::DrawWave(cairo_t* c,int w,int h) {
+  auto* style=adw_style_manager_get_default();
+  bool dark=adw_style_manager_get_dark(style),hc=adw_style_manager_get_high_contrast(style);
+  const int m=std::clamp(selected_mode_,1,3)-1;
+  const bool starting=command_||state_.busy||state_.reconnecting;
+  const bool active=state_.mode!=0||starting;
+  const double pi=3.14159265, x=w*.5,y=h*.43,r=h*.27;
+  auto ink=[&](int color,double alpha=1.0){
+    cairo_set_source_rgba(c,((color>>16)&255)/255.,((color>>8)&255)/255.,(color&255)/255.,alpha);
+  };
+  int tones[]={dark?0x81bdff:0x1464ba,dark?0x63dfb4:0x0b8062,dark?0xc9a2ff:0x8446bf};
+  int bands[][3]={{0x40cfff,0x4b89fc,0x89b8ff},{0x26d7ea,0x50dbaa,0x219bcd},{0xb081ff,0x986bff,0xe08afe}};
+  int tone=hc?(dark?0xffffff:0x000000):tones[m];
+  int base=dark?0x171f29:0xeef7ff;
+  ink(base);cairo_paint(c);
+  ink(tone,.065);cairo_paint(c);
+  if(!hc) {
+    ink(tone,.18);
+    for(int a=w/2%22;a<w;a+=22)for(int b=h/2%22;b<h;b+=22)cairo_rectangle(c,a,b,1.3,1.3);
+    cairo_fill(c);
+  }
+  double phase=wave_tick_?wave_time_/1370000.:0;
+  double t=wave_tick_?.21:1.;
+  density_+=((m==2?1.5:m==1?1.12:1.)-density_)*t;
+  const double heights[][3]={{1,.83,.68},{.77,.40,.58},{.42,.31,.36}};
+  for(int j=0;j<3;j++){
+    double target=heights[m][j];
+    auto* scale=state_.advanced_optimized?advanced_mix_scales_[j]:(j==2?background_scale_:nullptr);
+    if(m==1 && scale) {
+      double v=gtk_range_get_value(GTK_RANGE(scale)); target=v<-20?0:.09+(v+21)/26.;
+    }
+    wave_level_[j]+=(target-wave_level_[j])*t;
+    if(!active)continue;
+    for(int line=0;line<(hc?1:10);line++){
+      double v=line/10.;
+      ink(dark?bands[m][j]:tone,line==0?.94:.135-.08*v);
+      cairo_set_line_width(c,line==0?1.55:.82);
+      for(int a=0;a<=w+3;a+=3){
+        double u=double(a)/w;
+        double env=.055+.945*std::pow(std::max(0.,std::sin(pi*u)),1.22);
+        double angle=(u-.5)*density_*(18+j*2.7)+phase*(.75+j*.24)+j*2.08+v*(1.15+.2*j);
+        double b=y+h*.34*env*wave_level_[j]*(1-v*.57)*(.83*std::sin(angle)+.17*std::cos(angle*.52+phase*.28+j));
+        cairo_line_to(c,a,b);
+      }
+      cairo_stroke(c);
+    }
+  }
+  if(!active){ink(tone,.48);cairo_set_line_width(c,1.3);cairo_move_to(c,0,y);cairo_line_to(c,w,y);cairo_stroke(c);}
+  auto disc=[&](double radius,int color,double opacity){ink(color,opacity);cairo_arc(c,x,y,radius,0,2*pi);cairo_fill(c);};
+  disc(r+14,tone,.09);disc(r+7,tone,.22);disc(r,tone,1);
+  cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);
+  if(active){
+    ink(dark?0x092139:0xffffff);cairo_set_line_width(c,.13*r);
+    const double bars[][5]={{.16,.31,.46,.31,.16},{.25,.43,.24,.36,.18},{.12,.22,.34,.22,.12}};
+    for(int a=0;a<5;a++){
+      double half=r*(starting?.28+.17*std::sin(phase*10+a*1.45):bars[m][a]);
+      cairo_move_to(c,x+(a-2)*r*.21,y-half+.05*r);cairo_rel_line_to(c,0,2*half-.1*r);
+    }
+    cairo_stroke(c);
+  }else{
+    disc(r-2,base,1);ink(tone);cairo_set_line_width(c,.063*r);
+    cairo_arc(c,x,y+.025*r,.31*r,-.29*pi,1.29*pi);cairo_move_to(c,x,y-.36*r);cairo_line_to(c,x,y);cairo_stroke(c);
+  }
+}
+
 GtkWidget* SukutWindow::BuildSettings() {
-  settings_page_ = adw_preferences_page_new();
-  auto group = [this](const std::string& title) {
+  settings_page_=adw_preferences_page_new();
+  appearance_page_=adw_preferences_page_new();
+  news_page_=adw_preferences_page_new();
+  GtkWidget* target=appearance_page_;
+  auto group=[&target](const std::string& title){
+
     GtkWidget* g = adw_preferences_group_new();
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(g), title.c_str());
-    adw_preferences_page_add(ADW_PREFERENCES_PAGE(settings_page_), ADW_PREFERENCES_GROUP(g));
+    adw_preferences_page_add(ADW_PREFERENCES_PAGE(target), ADW_PREFERENCES_GROUP(g));
     return g;
   };
   auto icon = [](GtkWidget* row, const char* name) { adw_action_row_add_prefix(ADW_ACTION_ROW(row), Icon(name)); };
@@ -594,7 +755,22 @@ GtkWidget* SukutWindow::BuildSettings() {
     if (!s->applying_) s->SetTheme(selected == 1 ? "light" : selected == 2 ? "dark" : "system");
   }, this);
   adw_preferences_group_add(ADW_PREFERENCES_GROUP(general), theme_row_);
-  tray_row_ = adw_switch_row_new();
+  auto option=[this](GtkWidget* group,const char* key,const char* title){
+    auto* r=adw_switch_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(r),title);
+    g_object_set_data(G_OBJECT(r),"setting-key",const_cast<char*>(key));
+    Connect(r,"notify::active",+[](GObject* o,GParamSpec*,gpointer data){
+      auto* s=static_cast<SukutWindow*>(data);
+      if(!s->applying_)s->Save(static_cast<const char*>(g_object_get_data(o,"setting-key")),adw_switch_row_get_active(ADW_SWITCH_ROW(o))?"1":"0");
+    },this);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group),r);return r;
+  };
+  tint_row_=option(general,"Tint",L("Tint Background","تلوين الخلفية"));
+  target=settings_page_;
+  general=group(L("Window","النافذة"));
+  compact_row_=option(general,"Compact",L("Compact Layout","واجهة مدمجة"));
+  animations_row_=option(general,"Animations",L("Animations","الحركة"));
+  tray_row_=adw_switch_row_new();
   adw_preferences_row_set_title(ADW_PREFERENCES_ROW(tray_row_), L("Close to tray", "الإغلاق إلى منطقة الإشعارات"));
   icon(tray_row_, "go-down-symbolic");
   Connect(tray_row_, "notify::active", +[](GObject* row, GParamSpec*, gpointer self) {
@@ -663,6 +839,7 @@ GtkWidget* SukutWindow::BuildSettings() {
   }
 
   // App icon: five marks on a rounded square of the chosen colour (window/AppIcon.h).
+  target=appearance_page_;
   GtkWidget* appearance = group(L("App icon", "أيقونة التطبيق"));
   adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(appearance),
       InSandbox() ? L("Used inside Sukut. Your desktop launcher uses the package icon. Save your choice to use it in a custom launcher.",
@@ -677,7 +854,7 @@ GtkWidget* SukutWindow::BuildSettings() {
     for (auto edge : {gtk_widget_set_margin_top, gtk_widget_set_margin_bottom, gtk_widget_set_margin_start, gtk_widget_set_margin_end}) edge(box, 12);
     icon_marks_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_set_homogeneous(GTK_BOX(icon_marks_), TRUE);
-    icon_colors_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    icon_colors_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_box_append(GTK_BOX(box), icon_marks_);
     gtk_box_append(GTK_BOX(box), Label(L("Background colour", "لون الخلفية"), "dim-label"));
     gtk_box_append(GTK_BOX(box), icon_colors_);
@@ -695,6 +872,7 @@ GtkWidget* SukutWindow::BuildSettings() {
   }
 
   // Audio: amplification.
+  target=settings_page_;
   GtkWidget* audio = group(L("Audio", "الصوت"));
   GtkWidget* amp_row = adw_preferences_row_new();
   adw_preferences_row_set_title(ADW_PREFERENCES_ROW(amp_row), L("Audio amplification", "تضخيم الصوت"));
@@ -712,9 +890,9 @@ GtkWidget* SukutWindow::BuildSettings() {
   gtk_widget_set_direction(amp_value_, GTK_TEXT_DIR_LTR);
   gtk_box_append(GTK_BOX(amp_header), amp_value_);
   gtk_box_append(GTK_BOX(amp), amp_header);
-  amp_scale_ = CommitScale(0, 12, &applying_, [this](int db) { gtk_label_set_text(GTK_LABEL(amp_value_), Gain(db).c_str()); },
+  amp_scale_ = CommitScale(0, 20, &applying_, [this](int db) { gtk_label_set_text(GTK_LABEL(amp_value_), Gain(db).c_str()); },
                            [this](int db) { CommitAmplification(db); });
-  for (int mark = 0; mark <= 12; mark += 3) gtk_scale_add_mark(GTK_SCALE(amp_scale_), mark, GTK_POS_BOTTOM, nullptr);
+
   Name(amp_scale_, L("Audio amplification", "تضخيم الصوت"));
   gtk_widget_set_has_tooltip(amp_scale_, FALSE);
   gtk_box_append(GTK_BOX(amp), amp_scale_);
@@ -767,7 +945,9 @@ GtkWidget* SukutWindow::BuildSettings() {
   adw_preferences_group_add(ADW_PREFERENCES_GROUP(advanced), diagnostics);
 
   // About, last, like the phone.
-  GtkWidget* about_group = group(L("About", "حول"));
+  target=news_page_;
+  auto* news=group("Sukut " SUKUT_VERSION);
+  auto* about_group=group(L("About","حول"));
   GtkWidget* about = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
   AddClasses(about, {"card", "about-card"});
   about_app_icon_ = gtk_image_new();
@@ -789,24 +969,14 @@ GtkWidget* SukutWindow::BuildSettings() {
                                     "dim-label"));
   gtk_widget_add_css_class(fonts, "caption");
   gtk_box_append(GTK_BOX(about), fonts);
-  // The version is isolated as one left-to-right run (U+2066…U+2069), so Arabic
-  // text around it can't reorder "0.4.0-preview" into "preview-0.4.0".
-  GtkWidget* changes = adw_expander_row_new();
-  adw_preferences_row_set_use_markup(ADW_PREFERENCES_ROW(changes), FALSE);
-  adw_preferences_row_set_title(ADW_PREFERENCES_ROW(changes),
-                                (std::string(L("What’s new · ", "الجديد · ")) + "\xE2\x81\xA6" SUKUT_VERSION "\xE2\x81\xA9").c_str());
-  GtkWidget* changes_list = BoxedList();
-  gtk_widget_set_margin_top(changes_list, 8);
-  gtk_list_box_append(GTK_LIST_BOX(changes_list), changes);
-  GtkWidget* list = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-  for (auto edge : {gtk_widget_set_margin_top, gtk_widget_set_margin_bottom, gtk_widget_set_margin_start, gtk_widget_set_margin_end}) edge(list, 12);
-  const char* items[][2] = {
-      {"Snap includes Settings icons and a tray icon with contrast on light and dark panels.",
-       "تتضمّن نسخة Snap أيقونات الإعدادات وأيقونة إشعارات واضحة على اللوحات الفاتحة والداكنة."},
-      {"Choose an icon and background colour in Snap and Flatpak. Save your choice as a PNG.",
-       "اختر أيقونة ولون خلفية في Snap وFlatpak، واحفظ اختيارك كملف PNG."},
-      {"Resize the Plasma 6 widget to see filtering modes and audio amplification.",
-       "كبّر ودجة بلازما ٦ لإظهار أوضاع الترشيح وتضخيم الصوت."}};
+  GtkWidget* list=gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
+  AddClasses(list,{"card","about-card"});
+  const char* items[][2]={
+    {"Smart Mode adapts buffering and CPU saving to your computer.","يضبط الوضع الذكي التخزين المؤقت وتوفير المعالج حسب أداء جهازك."},
+    {"Choose from four buffering levels and four CPU settings in manual mode.","اختر من أربعة مستويات للتخزين المؤقت وأربعة إعدادات للمعالج في الوضع اليدوي."},
+    {"Custom Mix replaces Optimized. Advanced controls can mute each channel.","حلّ المزج المخصّص محل المحسّن، ويمكن كتم كل مسار في المزج المتقدم."},
+    {"New visualizer, compact layout and protected amplification up to +20 dB.","موجات جديدة وواجهة مدمجة وتضخيم محمي حتى 20 ديسيبل."}};
+
   for (const auto& item : items) {
     GtkWidget* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget* bullet = gtk_label_new("•");
@@ -818,12 +988,8 @@ GtkWidget* SukutWindow::BuildSettings() {
     gtk_box_append(GTK_BOX(row), text);
     gtk_box_append(GTK_BOX(list), row);
   }
-  GtkWidget* changes_row = gtk_list_box_row_new();
-  gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(changes_row), FALSE);
-  gtk_widget_set_focusable(changes_row, FALSE);
-  gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(changes_row), list);
-  adw_expander_row_add_row(ADW_EXPANDER_ROW(changes), changes_row);
-  gtk_box_append(GTK_BOX(about), changes_list);
+  adw_preferences_group_add(ADW_PREFERENCES_GROUP(news),list);
+
   adw_preferences_group_add(ADW_PREFERENCES_GROUP(about_group), about);
   RenderAppIcon();
   return settings_page_;
@@ -833,17 +999,18 @@ GtkWidget* SukutWindow::BuildSettings() {
 
 void SukutWindow::ShowPage(Page page) {
   page_ = page;
-  const bool settings = page == Page::Settings, phone = page == Page::Phone;
-  const char* title = settings ? L("Settings", "الإعدادات") : phone ? L("Phone", "الهاتف") : L("Audio", "الصوت");
-  gtk_stack_set_visible_child_name(GTK_STACK(pages_), settings ? "settings" : phone ? "phone" : "audio");
-  gtk_widget_set_visible(help_button_, !settings && !phone);
-  adw_window_title_set_title(ADW_WINDOW_TITLE(content_title_), title);
-  adw_window_title_set_subtitle(ADW_WINDOW_TITLE(content_title_),
-                                settings ? "" : phone ? L("Install and activate Sukut on Android", "تثبيت سُكوت وتفعيله على أندرويد")
-                                                      : L("Output, source and filtering", "مخرج الصوت والمصدر والترشيح"));
-  gtk_list_box_select_row(GTK_LIST_BOX(nav_top_), settings ? nullptr : GTK_LIST_BOX_ROW(phone ? phone_row_ : audio_row_));
-  gtk_list_box_select_row(GTK_LIST_BOX(nav_bottom_), settings ? GTK_LIST_BOX_ROW(settings_row_) : nullptr);
-  if (settings) RefreshCatalog();
+  bool phone=page==Page::Phone;
+  bool audio=page==Page::Audio;
+  bool settings=page==Page::Settings;
+  bool appearance=page==Page::Appearance;
+  gtk_stack_set_visible_child_name(GTK_STACK(pages_),audio?"audio":phone?"phone":settings?"settings":appearance?"appearance":"news");
+  gtk_widget_set_visible(help_button_,audio);
+  gtk_widget_set_visible(performance_,audio);
+  adw_window_title_set_title(ADW_WINDOW_TITLE(content_title_),audio?L("Audio","الصوت"):phone?L("Phone","الهاتف"):settings?L("Settings","الإعدادات"):appearance?L("Appearance","المظهر"):L("What’s New","الجديد"));
+  gtk_list_box_select_row(GTK_LIST_BOX(nav_top_),audio?GTK_LIST_BOX_ROW(audio_row_):phone?GTK_LIST_BOX_ROW(phone_row_):appearance?GTK_LIST_BOX_ROW(appearance_row_):nullptr);
+  gtk_list_box_select_row(GTK_LIST_BOX(nav_bottom_),settings?GTK_LIST_BOX_ROW(settings_row_):page==Page::News?GTK_LIST_BOX_ROW(news_row_):nullptr);
+  if(settings||audio)RefreshCatalog();
+
   if (phone) RefreshPhone();
 }
 
@@ -854,6 +1021,34 @@ void SukutWindow::ScrollSettings(bool to_end) {
     GtkAdjustment* adjustment = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scrolled));
     gtk_adjustment_set_value(adjustment, to_end ? gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment) : 0);
   }
+}
+
+void SukutWindow::Welcome060(bool upgrading) {
+  if (!link_) return; // captures must never write a user's upgrade state
+  auto folder=std::filesystem::path(g_get_user_config_dir())/"sukut";
+  auto marker=folder/"welcome-060";
+  if (g_file_test(marker.c_str(),G_FILE_TEST_EXISTS)) return;
+  if (!upgrading) {
+    if (g_mkdir_with_parents(folder.c_str(),0700)==0)
+      g_file_set_contents(marker.c_str(),"060",3,nullptr);
+    return;
+  }
+  auto* dialog=adw_alert_dialog_new(L("Welcome to Sukut 0.6","مرحبًا بك في سُكوت 0.6"),
+      L("Smart Mode adapts to your computer. Try the new audio controls and Custom Mix. Your previous settings are still here.",
+        "يتكيّف الوضع الذكي مع أداء جهازك. جرّب أدوات الصوت الجديدة والمزيج المخصّص. احتفظنا بإعداداتك السابقة."));
+  auto* mark=gtk_image_new_from_icon_name(kAppId);
+  gtk_image_set_pixel_size(GTK_IMAGE(mark),72);
+  adw_alert_dialog_set_extra_child(ADW_ALERT_DIALOG(dialog),mark);
+  adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dialog),"news",L("What’s New","الجديد"));
+  adw_alert_dialog_add_response(ADW_ALERT_DIALOG(dialog),"continue",L("Continue","متابعة"));
+  adw_alert_dialog_set_response_appearance(ADW_ALERT_DIALOG(dialog),"continue",ADW_RESPONSE_SUGGESTED);
+  adw_alert_dialog_set_default_response(ADW_ALERT_DIALOG(dialog),"continue");
+  Connect(GTK_WIDGET(dialog),"response",+[](AdwAlertDialog*,const char* id,gpointer data){
+    auto* s=static_cast<SukutWindow*>(data);
+    s->Welcome060(false);
+    if (g_str_equal(id,"news")) s->ShowPage(Page::News);
+  },this);
+  adw_dialog_present(ADW_DIALOG(dialog),window_);
 }
 
 void SukutWindow::OpenHelp() {
@@ -900,6 +1095,10 @@ void SukutWindow::OpenHelp() {
   gtk_box_append(GTK_BOX(buffering), HelpCard("dialog-information-symbolic", "accent-text", L("What does buffering do?", "ما هو التخزين المؤقت؟"),
       {L("Sukut keeps a short queue of processed sound ready to play. This helps sound stay smooth when your PC briefly gets busy.",
          "يُبقي سُكوت كمية قصيرة من الصوت المعالَج جاهزة للتشغيل، ليبقى الصوت سلسًا عندما ينشغل الحاسوب قليلًا.")}));
+  gtk_box_append(GTK_BOX(buffering),HelpCard("io.github.altarafiya.Sukut-brain-symbolic","mode-1",L("Smart Mode","الوضع الذكي"),
+      {L("Calibrates at startup and adjusts to the workload. Manual CPU saving can reduce filtering quality. Leave it off unless gaps persist at Maximum buffering.","يعاير الأداء عند بدء التشغيل. قد يقلّل توفير المعالج جودة الترشيح. اتركه متوقفًا ما لم يستمر التقطّع عند أقصى تخزين مؤقت.")}));
+  gtk_box_append(GTK_BOX(buffering),HelpCard(kBufferIcons[4],"mode-2",L("High","مرتفع"),
+      {L("Adds more headroom than Balanced with less delay than Maximum.","سعة إضافية بتأخير أقل من المستوى الأقصى.")}));
   gtk_box_append(GTK_BOX(buffering), HelpCard(kBufferIcons[0], "mode-1", L("Lowest · less waiting", "الأقل · انتظار أقصر"),
       {L("Adds the least buffering delay. Choose it if playback stays smooth.", "يضيف أقل تأخير للتخزين المؤقت. اختره إذا استمر الصوت بسلاسة.")}));
   gtk_box_append(GTK_BOX(buffering), HelpCard(kBufferIcons[1], "mode-2", L("Balanced · start here", "متوازن · ابدأ به"),
@@ -940,7 +1139,7 @@ void SukutWindow::CloseHelp() {
 
 std::string SukutWindow::ModeName(int mode) const {
   switch (mode) {
-    case 2: return L("Optimized", "محسّن");
+    case 2: return L("Custom Mix", "مزج مخصّص");
     case 3: return L("Strict", "صارم");
     default: return L("Music Filter", "مرشّح الموسيقى");
   }
@@ -1093,6 +1292,7 @@ void SukutWindow::Apply(const HostState& state) {
   if (language_changed || built_arabic_ != Ar()) Build();
   if (raise) Present();
   if (first && !state_.setup_completed && setup_step_ < 0) ShowSetup(0);
+  else if (first && state_.setup_completed) Welcome060(true);
   Render();
 }
 
@@ -1108,7 +1308,20 @@ void SukutWindow::Render() {
   RenderModes();
   RenderOutputs(outputs_list_);
   RenderApps();
-  RenderBuffering(buffering_group_);
+  std::string source=state_.source_pid?L("App unavailable","التطبيق غير متاح"):L("All System Audio","كل أصوات النظام");
+  for(auto& a:catalog_.apps)if(a.pid==state_.source_pid)source=a.name;
+  auto output=OutputShown();
+  for(auto& o:catalog_.outputs)if(o.name==output){output=o.description;break;}
+  gtk_label_set_text(GTK_LABEL(device_value_),output.empty()?L("System default","الافتراضي"):output.c_str());
+  gtk_label_set_text(GTK_LABEL(source_value_),source.c_str());
+  gtk_label_set_text(GTK_LABEL(performance_label_),state_.buffering==3?L("Smart Mode","الوضع الذكي"):L("Performance","الأداء"));
+  SetClass(performance_,"smart-text",state_.buffering==3);
+  SetClass(window_,"compact",state_.compact);
+  SetClass(pages_,"tinted",state_.tint);
+  gtk_stack_set_transition_duration(GTK_STACK(pages_),state_.animations?155:0);
+  adw_switch_row_set_active(ADW_SWITCH_ROW(compact_row_),state_.compact);
+  adw_switch_row_set_active(ADW_SWITCH_ROW(tint_row_),state_.tint);
+  adw_switch_row_set_active(ADW_SWITCH_ROW(animations_row_),state_.animations);
   RenderSettings();
   RenderSetup();
   RenderPhoneCard();
@@ -1129,14 +1342,13 @@ void SukutWindow::Render() {
                                                                    : nullptr);
   adw_banner_set_revealed(ADW_BANNER(banner_), !banner.empty());
   const bool usable = !command_ && !state_.busy;
-  for (GtkWidget* w : {power_button_, modes_list_, background_scale_, outputs_list_, apps_list_, refresh_button_, buffering_group_, amp_scale_})
+  for (GtkWidget* w : {power_button_, modes_list_, background_scale_, outputs_list_, apps_list_, refresh_button_, performance_, amp_scale_})
     gtk_widget_set_sensitive(w, usable);
   applying_ = false;
 }
 
 void SukutWindow::RenderStatus() {
   enum class Look { Off, On, Standby, Attention } look;
-  const bool working = command_ || state_.busy || state_.reconnecting;
   if (state_.state == 2 || !error_.empty()) look = Look::Attention;
   // Standby (nothing playing) is not shown: Sukut simply stays On. Setup explains it once.
   else if (state_.mode != 0 || command_) look = Look::On;
@@ -1148,28 +1360,11 @@ void SukutWindow::RenderStatus() {
   else if (state_.reconnecting) status = L("Reconnecting", "إعادة الاتصال");
   else if (look == Look::Attention) status = L("Attention", "تنبيه");
   else if (look == Look::Standby) status = L("Standby", "استعداد");
-  else if (state_.mode != 0) status = L("On", "يعمل");
-  else status = L("Off", "متوقف");
-  gtk_label_set_text(GTK_LABEL(status_title_), status.c_str());
-  // Standby: the first sentence of the Windows text fits the card; the whole
-  // explanation is the tooltip and the accessible description.
-  const char* rest = L("Nothing is playing. Sukut rests to save power and wakes as soon as sound starts.",
-                       "لا يوجد صوت قيد التشغيل. يرتاح سُكوت لتوفير الطاقة ويعود فور بدء الصوت.");
-  gtk_label_set_text(GTK_LABEL(status_subtitle_),
-                     look == Look::Standby ? L("Nothing is playing", "لا يوجد صوت قيد التشغيل") : ModeName(selected_mode_).c_str());
-  gtk_widget_set_tooltip_text(status_subtitle_, look == Look::Standby ? rest : nullptr);
-  gtk_accessible_update_property(GTK_ACCESSIBLE(status_subtitle_), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, look == Look::Standby ? rest : "", -1);
-  gtk_stack_set_visible_child_name(GTK_STACK(status_glyphs_), look == Look::Standby ? "standby" : "icon");
-  const char* glyph = look == Look::Attention ? "dialog-warning-symbolic"
-                      : working              ? "io.github.altarafiya.Sukut-clock-symbolic"
-                      : look == Look::On     ? "media-playback-start-symbolic"
-                                             : "system-shutdown-symbolic";
-  gtk_image_set_from_icon_name(GTK_IMAGE(status_icon_), glyph);
-  for (const char* c : {"off", "on", "attention", "working"}) gtk_widget_remove_css_class(status_icon_, c);
-  gtk_widget_add_css_class(status_icon_, look == Look::Attention ? "attention" : working ? "working" : look == Look::On ? "on" : "off");
-  for (const char* c : {"off", "on", "attention"}) gtk_widget_remove_css_class(power_button_, c);
-  gtk_widget_add_css_class(power_button_, look == Look::Attention ? "attention" : look == Look::Off ? "off" : "on");
-  gtk_label_set_text(GTK_LABEL(power_label_), command_ ? L("Working…", "جارٍ التنفيذ…") : state_.mode == 0 ? L("Start", "تشغيل") : L("Stop", "إيقاف"));
+  else status=state_.mode?L("Sukut is on","سُكوت يعمل"):L("Sukut is off","سُكوت متوقف");
+  gtk_label_set_text(GTK_LABEL(status_title_),status.c_str());
+  gtk_widget_set_size_request(wave_,-1,state_.compact?170:230);
+  UpdateWave();
+
   Name(power_button_, state_.mode == 0 ? std::string(L("Turn on ", "تشغيل ")) + ModeName(selected_mode_) : L("Turn off Sukut", "إيقاف سُكوت"));
 }
 
@@ -1187,11 +1382,20 @@ void SukutWindow::EnsureAdvancedMixControls() {
     gtk_widget_set_direction(advanced_mix_values_[stem],GTK_TEXT_DIR_LTR);
     gtk_box_append(GTK_BOX(header),advanced_mix_values_[stem]);
     gtk_box_append(GTK_BOX(advanced_mix_card_),header);
-    advanced_mix_scales_[stem]=CommitScale(-20,10,&applying_,
+    advanced_mix_scales_[stem]=CommitScale(-21,10,&applying_,
       [this,stem](int db){gtk_label_set_text(GTK_LABEL(advanced_mix_values_[stem]),Gain(db).c_str());},
       [this,stem](int db){CommitAdvancedGain(stem,db);});
     gtk_widget_add_css_class(advanced_mix_scales_[stem],mix_tones[stem]); Name(advanced_mix_scales_[stem],name);
     gtk_box_append(GTK_BOX(advanced_mix_card_),advanced_mix_scales_[stem]);
+  }
+}
+
+void SukutWindow::ExpandPlaybackForTest() {
+  if (link_) return;
+  for (auto* value : {device_value_,source_value_}) {
+    auto* row=gtk_widget_get_ancestor(value,ADW_TYPE_EXPANDER_ROW);
+    g_assert(row);
+    adw_expander_row_set_expanded(ADW_EXPANDER_ROW(row),TRUE);
   }
 }
 
@@ -1202,7 +1406,7 @@ void SukutWindow::VerifyMixSlidersForTest() {
   for (int stem=0; stem<3; ++stem) {
     auto* range=GTK_RANGE(advanced_mix_scales_[stem]);
     auto* adjustment=gtk_range_get_adjustment(range);
-    g_assert_cmpfloat(gtk_adjustment_get_lower(adjustment),==,-20);
+    g_assert_cmpfloat(gtk_adjustment_get_lower(adjustment),==,-21);
     g_assert_cmpfloat(gtk_adjustment_get_upper(adjustment),==,10);
     g_assert_cmpfloat(gtk_adjustment_get_step_increment(adjustment),==,1);
     auto* interaction=static_cast<CommitState*>(g_object_get_data(G_OBJECT(range),"commit"));
@@ -1214,14 +1418,19 @@ void SukutWindow::VerifyMixSlidersForTest() {
     gtk_range_set_value(range,-20);
     Apply(stale);
     g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(advanced_mix_values_[stem])),==,"-20 dB");
+    gtk_range_set_value(range,-21);
+    g_assert_cmpint(static_cast<int>(gtk_range_get_value(range)),==,-21);
     interaction->pressed=false;
   }
   Render();
-  g_print("mix_slider_refresh=PASS range=-20..10 step=1 live_label=-14dB minimum_is_not_mute\n");
+  g_print("mix_slider_refresh=PASS range=-21..10 step=1 live_label=-14dB mute_below_minus_twenty\n");
 }
 
 void SukutWindow::RenderModes() {
-  for (int m = 1; m <= 3; ++m) gtk_check_button_set_active(GTK_CHECK_BUTTON(mode_checks_[m - 1]), selected_mode_ == m);
+  for(int m=1;m<=3;m++) {
+    SetClass(mode_checks_[m-1],"current",selected_mode_==m);
+    gtk_accessible_update_state(GTK_ACCESSIBLE(mode_checks_[m-1]),GTK_ACCESSIBLE_STATE_PRESSED,selected_mode_==m?GTK_ACCESSIBLE_TRISTATE_TRUE:GTK_ACCESSIBLE_TRISTATE_FALSE,-1);
+  }
   gtk_widget_set_visible(background_card_, selected_mode_ == 2 && !state_.advanced_optimized);
   gtk_widget_set_visible(advanced_mix_card_, selected_mode_ == 2 && state_.advanced_optimized);
   if(state_.advanced_optimized)EnsureAdvancedMixControls();
@@ -1231,7 +1440,7 @@ void SukutWindow::RenderModes() {
     // A host snapshot can arrive while dragging or during a keyboard commit.
     // Keep both the thumb and its label on the live value until that interaction ends.
     if (!interaction->pressed && !interaction->pause)
-      gtk_range_set_value(GTK_RANGE(advanced_mix_scales_[stem]),std::clamp(gains[stem],-20,10));
+      gtk_range_set_value(GTK_RANGE(advanced_mix_scales_[stem]),std::clamp(gains[stem],-21,10));
     const int shown = static_cast<int>(std::lround(gtk_range_get_value(GTK_RANGE(advanced_mix_scales_[stem]))));
     gtk_label_set_text(GTK_LABEL(advanced_mix_values_[stem]),Gain(shown).c_str());
   }
@@ -1312,7 +1521,7 @@ void SukutWindow::RenderApps() {
   if (previous && signature == previous) return;
   g_object_set_data_full(G_OBJECT(apps_list_), "signature", g_strdup(signature.c_str()), g_free);
   Clear(apps_list_);
-  std::vector<Catalog::App> apps{{0, L("All system audio", "صوت النظام بالكامل")}};
+  std::vector<Catalog::App> apps{{0, L("All System Audio", "صوت النظام بالكامل")}};
   apps.insert(apps.end(), catalog_.apps.begin(), catalog_.apps.end());
   if (std::none_of(apps.begin(), apps.end(), [&](const auto& a) { return a.pid == state_.source_pid; }))
     apps.push_back({state_.source_pid, L("Selected app (unavailable)", "التطبيق المحدد (غير متاح)")});
@@ -1342,7 +1551,7 @@ void SukutWindow::RenderApps() {
 }
 
 void SukutWindow::RenderBuffering(GtkWidget* group) {
-  if (group) adw_toggle_group_set_active_name(ADW_TOGGLE_GROUP(group), std::to_string(std::clamp(state_.buffering, 0, 2)).c_str());
+  if (group) adw_toggle_group_set_active_name(ADW_TOGGLE_GROUP(group), std::to_string(std::clamp(state_.buffering, 0, 4)).c_str());
 }
 
 void SukutWindow::RenderSettings() {
@@ -1381,6 +1590,7 @@ void SukutWindow::Poll() {
 }
 
 void SukutWindow::RefreshCatalog() {
+  if (!link_) return;
   Send({"apps"}, [this](bool ok, const std::string& payload) {
     if (!ok) { catalog_.read = false; Render(); return; }
     const Catalog fresh = Catalog::From(Json::Parse(payload));
@@ -1445,7 +1655,7 @@ void SukutWindow::CommitBackground(int db) {
 }
 
 void SukutWindow::CommitAdvancedGain(int stem, int db) {
-  db=std::clamp(db,-20,10);
+  db=std::clamp(db,-21,10);
   int& saved=stem==0?state_.advanced_voice_db:stem==1?state_.advanced_music_db:state_.advanced_background_db;
   if(saved==db)return;
   saved=db;
@@ -1454,8 +1664,8 @@ void SukutWindow::CommitAdvancedGain(int stem, int db) {
 }
 void SukutWindow::SetAdvancedMix(bool enabled) {
   if(state_.advanced_optimized==enabled)return;
-  // Advanced mode starts music at its lowest finite gain; standard mode still mutes it.
-  if(enabled) { state_.advanced_voice_db=0;state_.advanced_music_db=-20;state_.advanced_background_db=state_.background_db; }
+  // Start with the same exact music mute as standard mode.
+  if(enabled) { state_.advanced_voice_db=0;state_.advanced_music_db=-21;state_.advanced_background_db=state_.background_db; }
   state_.advanced_optimized=enabled;
   Send({"settings",std::string("AdvancedOptimized=")+(enabled?"1":"0"),"AdvancedVoiceDb="+std::to_string(state_.advanced_voice_db),
       "AdvancedMusicDb="+std::to_string(state_.advanced_music_db),"AdvancedBackgroundDb="+std::to_string(state_.advanced_background_db)},
@@ -1523,7 +1733,6 @@ void SukutWindow::CopyDiagnostics() {
   Toast(L("Diagnostics copied", "نُسخ التشخيص"));
 }
 
-
 namespace {
 GdkTexture* IconTexture(const app_icon::Choice& choice, int size) {
   auto* surface = app_icon::Render(choice, size);
@@ -1547,7 +1756,7 @@ void SukutWindow::RenderAppIcon() {
     g_object_unref(texture);
   };
   show_icon(about_app_icon_, 64);
-  if (sidebar_app_icon_) show_icon(sidebar_app_icon_, 24);
+  if (sidebar_app_icon_) show_icon(sidebar_app_icon_, 32);
   for (GtkWidget* box : {icon_marks_, icon_colors_})
     while (GtkWidget* child = gtk_widget_get_first_child(box)) gtk_box_remove(GTK_BOX(box), child);
   auto choose = [](GtkWidget* button, gpointer self) {
@@ -1570,7 +1779,7 @@ void SukutWindow::RenderAppIcon() {
     GdkTexture* texture = IconTexture({mark.id, current.color}, 112);
     GtkWidget* picture = gtk_picture_new_for_paintable(GDK_PAINTABLE(texture));
     g_object_unref(texture);
-    gtk_widget_set_size_request(picture, 56, 56);
+    gtk_widget_set_size_request(picture, 38, 38);
     gtk_picture_set_content_fit(GTK_PICTURE(picture), GTK_CONTENT_FIT_CONTAIN);
     gtk_button_set_child(GTK_BUTTON(button), picture);
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(button), current.mark == mark.id);
@@ -1582,7 +1791,7 @@ void SukutWindow::RenderAppIcon() {
   for (const auto& color : app_icon::kColors) {
     GtkWidget* button = gtk_toggle_button_new();
     AddClasses(button, {"circular", "color-choice"});
-    gtk_widget_set_size_request(button, 34, 34);
+    gtk_widget_set_size_request(button, 28, 28);
     GtkCssProvider* fill = gtk_css_provider_new();
     gtk_css_provider_load_from_string(fill, (std::string("button { background: ") + color.hex + "; }").c_str());
     gtk_style_context_add_provider(gtk_widget_get_style_context(button), GTK_STYLE_PROVIDER(fill), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);

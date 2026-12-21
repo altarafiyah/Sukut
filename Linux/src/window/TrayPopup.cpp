@@ -21,13 +21,14 @@ GtkWidget* IconLabel(const char* icon,const char* text) {
   auto* row=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);
   gtk_box_append(GTK_BOX(row),Icon(icon));gtk_box_append(GTK_BOX(row),Label(text,nullptr,false));return row;
 }
-std::string Db(int value) {return (value>0?"+":"")+std::to_string(value)+" dB";}
+std::string Db(int value) {if(value<=-21)return "−∞ dB";return (value>0?"+":"")+std::to_string(value)+" dB";}
 struct Popup {
   GtkApplication* app=nullptr;GtkWidget* window=nullptr;GtkWidget* canvas=nullptr;GtkWidget* card=nullptr;
   GtkWidget* scroller=nullptr;GdkRectangle monitor_bounds{};bool native_focused=false,first_frame=false,reading=false,catalog_pending=false,choices_dirty=false;
   GtkWidget* status=nullptr;GtkWidget* power=nullptr;GtkWidget* gain_box=nullptr;
   GtkWidget* gain_value=nullptr;GtkWidget* gain_scale=nullptr;
-  std::array<GtkWidget*,3> modes{},buffers{},advanced_values{},advanced_scales{};
+  std::array<GtkWidget*,3> modes{},advanced_values{},advanced_scales{};
+  std::array<GtkWidget*,5> buffers{};
   std::array<bool,4> dragging{};
   std::unique_ptr<HostLink> link;HostState state;Catalog catalog;
   GtkWidget* output_summary=nullptr;GtkWidget* source_summary=nullptr;
@@ -69,7 +70,7 @@ struct Popup {
     return b;
   }
   GtkWidget* Scale(int stem,GtkWidget* label) {
-    GtkWidget* scale=gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,-20,10,1);
+    GtkWidget* scale=gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,stem<0?-20:-21,10,1);
     gtk_scale_set_draw_value(GTK_SCALE(scale),FALSE);gtk_range_set_round_digits(GTK_RANGE(scale),0);gtk_range_set_increments(GTK_RANGE(scale),1,5);
     for(int db=-20;db<=10;db+=5)gtk_scale_add_mark(GTK_SCALE(scale),db,GTK_POS_BOTTOM,nullptr);
     struct Drag{Popup* owner;int stem;GtkWidget* scale;GtkWidget* label;};auto* drag=new Drag{this,stem,scale,label};
@@ -90,7 +91,7 @@ struct Popup {
     })),drag);gtk_widget_add_controller(scale,events);return scale;
   }
   void Gain(int stem,int value) {
-    value=std::clamp(value,-20,10);
+    value=std::clamp(value,stem<0?-20:-21,10);
     if(stem<0){if(state.background_db==value)return;state.background_db=value;ApplyChange("OptimizedBackgroundDb",std::to_string(value));}
     else {int& saved=stem==0?state.advanced_voice_db:stem==1?state.advanced_music_db:state.advanced_background_db;
       if(saved==value)return;
@@ -118,7 +119,7 @@ struct Popup {
     gtk_box_append(GTK_BOX(header),power);gtk_box_append(GTK_BOX(card),header);
     GtkWidget* tiles=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,8);gtk_box_set_homogeneous(GTK_BOX(tiles),TRUE);
     const char* icons[]={"io.github.altarafiya.Sukut-music-filter-symbolic","io.github.altarafiya.Sukut-sliders-symbolic","changes-prevent-symbolic"};
-    const char* titles[]={L("Music Filter","مرشّح الموسيقى"),L("Optimized","محسّن"),L("Strict","صارم")};
+    const char* titles[]={L("Music Filter","مرشّح الموسيقى"),L("Custom Mix","مزيج مخصص"),L("Strict","صارم")};
     for(int i=0;i<3;++i){
       const int mode=i+1;auto* b=Button(titles[i],icons[i],[this,mode]{pending_mode=mode;state.preferred_mode=mode;if(state.mode)Select(mode);else Set("PreferredMode",std::to_string(mode));},true);
       auto* body=gtk_box_new(GTK_ORIENTATION_VERTICAL,7);auto* icon=Icon(icons[i],("mode-"+std::to_string(mode)).c_str());gtk_image_set_pixel_size(GTK_IMAGE(icon),24);
@@ -132,9 +133,9 @@ struct Popup {
     } else {gtk_box_append(GTK_BOX(gain_box),GainRow(L("Background","الخلفية"),"audio-speakers-symbolic","mode-2",&gain_value));gain_scale=Scale(-1,gain_value);Name(gain_scale,L("Background level","مستوى الخلفية"));gtk_box_append(GTK_BOX(gain_box),gain_scale);}
     auto* buffer_heading=IconLabel("io.github.altarafiya.Sukut-sliders-symbolic",L("Audio buffering","التخزين المؤقت للصوت"));gtk_widget_add_css_class(buffer_heading,"heading");gtk_box_append(GTK_BOX(card),buffer_heading);
     auto* levels=gtk_box_new(GTK_ORIENTATION_HORIZONTAL,6);gtk_box_set_homogeneous(GTK_BOX(levels),TRUE);
-    const char* level_icons[]={"io.github.altarafiya.Sukut-lightning-symbolic","io.github.altarafiya.Sukut-sliders-symbolic","io.github.altarafiya.Sukut-clock-symbolic"};
-    const char* level_names[]={L("Lowest","الأقل"),L("Balanced","متوازن"),L("Maximum","الأكبر")};
-    for(int i=0;i<3;++i){buffers[i]=Button(level_names[i],level_icons[i],[this,i]{state.buffering=i;ApplyChange("Buffering",std::to_string(i));},true);if(i)gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(buffers[i]),GTK_TOGGLE_BUTTON(buffers[0]));gtk_widget_add_css_class(buffers[i],"tray-buffer");gtk_box_append(GTK_BOX(levels),buffers[i]);}gtk_box_append(GTK_BOX(card),levels);
+    const char* level_icons[]={"io.github.altarafiya.Sukut-lightning-symbolic","io.github.altarafiya.Sukut-sliders-symbolic","io.github.altarafiya.Sukut-clock-symbolic","io.github.altarafiya.Sukut-brain-symbolic","audio-volume-high-symbolic"};
+    const char* level_names[]={L("Lowest","الأقل"),L("Balanced","متوازن"),L("Maximum","الأكبر"),L("Smart Mode","الوضع الذكي"),L("High","مرتفع")};
+    for(int i:{3,0,1,4,2}){buffers[i]=Button(level_names[i],level_icons[i],[this,i]{state.buffering=i;ApplyChange("Buffering",std::to_string(i));},true);gtk_button_set_icon_name(GTK_BUTTON(buffers[i]),level_icons[i]);Name(buffers[i],level_names[i]);if(i!=3)gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(buffers[i]),GTK_TOGGLE_BUTTON(buffers[3]));gtk_widget_add_css_class(buffers[i],"tray-buffer");gtk_box_append(GTK_BOX(levels),buffers[i]);}gtk_box_append(GTK_BOX(card),levels);
     auto* outputs=gtk_expander_new(nullptr);output_title=ChoiceHeading(L("Audio output","جهاز الصوت"),"audio-headphones-symbolic",&output_summary);gtk_expander_set_label_widget(GTK_EXPANDER(outputs),output_title);output_box=gtk_box_new(GTK_ORIENTATION_VERTICAL,2);gtk_expander_set_child(GTK_EXPANDER(outputs),output_box);gtk_box_append(GTK_BOX(card),outputs);
     auto* sources=gtk_expander_new(nullptr);source_title=ChoiceHeading(L("Source app","التطبيق المصدر"),"application-x-executable-symbolic",&source_summary);gtk_expander_set_label_widget(GTK_EXPANDER(sources),source_title);source_box=gtk_box_new(GTK_ORIENTATION_VERTICAL,2);gtk_expander_set_child(GTK_EXPANDER(sources),source_box);gtk_box_append(GTK_BOX(card),sources);
     for(auto* e:{outputs,sources})g_signal_connect(e,"notify::expanded",G_CALLBACK((+[](GObject* o,GParamSpec*,gpointer p){if(gtk_expander_get_expanded(GTK_EXPANDER(o)))static_cast<Popup*>(p)->CatalogNow(true);})),this);
@@ -157,7 +158,7 @@ struct Popup {
     g_assert_true(capture);g_assert_null(link.get());
     state.mode=2;state.advanced_optimized=true;Render();
     auto* range=GTK_RANGE(advanced_scales[2]);auto* a=gtk_range_get_adjustment(range);
-    g_assert_cmpfloat(gtk_adjustment_get_lower(a),==,-20);g_assert_cmpfloat(gtk_adjustment_get_upper(a),==,10);
+    g_assert_cmpfloat(gtk_adjustment_get_lower(a),==,-21);g_assert_cmpfloat(gtk_adjustment_get_upper(a),==,10);
     g_assert_cmpfloat(gtk_adjustment_get_step_increment(a),==,1);
     dragging[3]=true;gtk_range_set_value(range,-14);state.advanced_background_db=-20;Render();
     g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(advanced_values[2])),==,"-14 dB");
@@ -177,7 +178,8 @@ struct Popup {
     SetClass(status,"mode-2",state.state==2);
     gtk_switch_set_active(GTK_SWITCH(power),state.mode!=0);gtk_widget_set_sensitive(power,!command&&!state.busy);
     const int selected=pending_mode>0?pending_mode:state.mode?state.mode:state.preferred_mode;
-    for(int i=0;i<3;++i){gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(modes[i]),selected==i+1);SetClass(modes[i],"selected",selected==i+1);gtk_widget_set_sensitive(modes[i],!command&&!state.busy);gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(buffers[i]),state.buffering==i);SetClass(buffers[i],"selected",state.buffering==i);gtk_widget_set_sensitive(buffers[i],!command&&!state.busy);}
+    for(int i=0;i<3;++i){gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(modes[i]),selected==i+1);SetClass(modes[i],"selected",selected==i+1);gtk_widget_set_sensitive(modes[i],!command&&!state.busy);}
+    for(int i=0;i<5;++i){gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(buffers[i]),state.buffering==i);SetClass(buffers[i],"selected",state.buffering==i);gtk_widget_set_sensitive(buffers[i],!command&&!state.busy);}
     const std::string chosen=!state.output.empty()&&state.mode?state.output:!state.chosen_output.empty()?state.chosen_output:catalog.default_output;
     std::string output=L("System output","جهاز النظام"),source=L("All system audio","صوت النظام بالكامل");
     for(const auto& o:catalog.outputs)if(o.name==chosen)output=o.description;

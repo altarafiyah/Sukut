@@ -25,7 +25,9 @@ struct HostState {
   // Settings (the host is their only writer).
   std::string language = "en", theme = "system", chosen_output;
   std::uint32_t source_pid = 0;
-  int preferred_mode = 1, buffering = 1, amplification_db = 0, background_db = 0;
+  int cpu_saving=0, manual_buffering=1;
+  bool compact=false,tint=false,animations=true;
+  int preferred_mode = 1, buffering = 3, amplification_db = 0, background_db = 0;
   bool setup_completed = true, close_to_tray = true, start_with_system = false;
   bool advanced_optimized = false;
   int advanced_voice_db = 0, advanced_music_db = -20, advanced_background_db = 0;
@@ -56,7 +58,9 @@ struct HostState {
     s.source_pid = static_cast<std::uint32_t>(j.Int("sourcePid"));
     s.preferred_mode = static_cast<int>(j.Int("preferredMode"));
     if (s.preferred_mode < 1 || s.preferred_mode > 3) s.preferred_mode = 1;
-    s.buffering = static_cast<int>(j.Int("buffering"));
+    s.cpu_saving=j.Int("cpuSaving"); s.manual_buffering=j.Int("manualBuffering");
+  s.compact=j.Bool("compact"); s.tint=j.Bool("tint"); s.animations=j.Bool("animations");
+  s.buffering = static_cast<int>(j.Int("buffering"));
     s.amplification_db = static_cast<int>(j.Int("amplificationDb"));
     s.background_db = static_cast<int>(j.Int("optimizedBackgroundDb"));
     s.advanced_optimized = j.Bool("advancedOptimized");

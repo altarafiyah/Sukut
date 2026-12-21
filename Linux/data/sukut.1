@@ -1,4 +1,4 @@
-.TH SUKUT 1 "October 2026" "Sukut 0.4.0" "User Commands"
+.TH SUKUT 1 "December 2026" "Sukut 0.6.0" "User Commands"
 .SH NAME
 sukut \- remove music from your computer's audio
 .SH SYNOPSIS
@@ -18,6 +18,11 @@ part,
 .BR sukut\-host ,
 starts with the window, owns the audio engine and the tray icon, and keeps
 running in the tray when the window is closed (if Close to tray is on).
+.SH PERFORMANCE
+Smart Mode calibrates at startup and adapts to processing pressure.
+For manual control, turn it off in Engine Performance. Choose Lowest,
+Balanced, High or Maximum buffering. Increase buffering before using CPU
+Saving, which can reduce separation quality. Custom Mix replaces Optimized.
 .SH OPTIONS
 .TP
 .B \-\-tray
