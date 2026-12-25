@@ -32,7 +32,7 @@
 
 [اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md) · [تفعيل أندرويد بالكمبيوتر وحل مشاكل الاتصال](docs/Android-activation.md) · [دليل بناء إصدار أندرويد](docs/Android-release-builds.md)
 
-للحصول على الإصدار 0.6.1، استخدم حزمة Flatpak أو حزمة DEB لأوبونتو 26.04 فأحدث. قد تعرض قناة سناب المستقرة إصدارًا أقدم.
+للحصول على الإصدار 0.6.1 على لينكس، استخدم [متجر سناب](https://snapcraft.io/sukut)، أو حزمة Flatpak أو حزمة DEB لأوبونتو 26.04 فأحدث من الروابط أعلاه.
 
 [Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/SukutToggle-2.2.3.plasmoid)
 [أحدث إصدار وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases/latest) · [الإصدارات السابقة](https://github.com/altarafiyah/Sukut/releases).

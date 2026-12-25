@@ -28,7 +28,7 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 
 [Android speaker test and playback settings](docs/Android-playback.md) · [Android PC activation and Windows USB troubleshooting](docs/Android-activation.md) · [Android release build guide](docs/Android-release-builds.md)
 
-For Linux 0.6.1, use the Flatpak or the Ubuntu 26.04+ DEB above. The Snap Store stable channel may offer an earlier version.
+For Linux 0.6.1, use the [Snap Store](https://snapcraft.io/sukut), or the Flatpak or Ubuntu 26.04+ DEB above.
 
 [Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/SukutToggle-2.2.3.plasmoid)
 [Latest release and checksums](https://github.com/altarafiyah/Sukut/releases/latest) · [Release history](https://github.com/altarafiyah/Sukut/releases).
