@@ -2,10 +2,11 @@
 # Pack freshly built Ubuntu 26.04 binaries into a verified core26 staging tree.
 # This is for build hosts where Snapcraft's build provider is unavailable.
 set -eu
-VERSION=${1:?usage: pack-core26-snap.sh VERSION BASE.snap NATIVE_STAGE WORK_DIR}
+VERSION=${1:?usage: pack-core26-snap.sh VERSION BASE.snap NATIVE_STAGE WORK_DIR VIDEO_STAGE}
 BASE=$(realpath "${2:?missing baseline core26 snap}")
 NATIVE=$(realpath "${3:?missing freshly built DESTDIR}")
 WORK=${4:?missing work directory}
+VIDEO=$(realpath "${5:?missing video stage, see build-snap-video.sh}")
 case "$VERSION" in *[!0-9.]*) exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$WORK" "$ROOT/Linux/dist"
@@ -29,6 +30,9 @@ install -Dm644 "$NATIVE/usr/share/sukut/kde/SukutToggle.plasmoid" \
 cp -a "$NATIVE/usr/share/sukut/." "$STAGE/usr/share/sukut/"
 cp -a "$NATIVE/usr/share/icons/hicolor/." "$STAGE/usr/share/icons/hicolor/"
 install -Dm644 "$NATIVE/usr/share/icons/hicolor/512x512/apps/io.github.altarafiya.Sukut.png" "$STAGE/meta/gui/icon.png"
+# Video support with its licences, and the launcher that finds it.
+cp -a "$VIDEO/usr/." "$STAGE/usr/"
+install -m755 "$ROOT/Linux/snap/local/sukut-launch" "$STAGE/usr/bin/sukut-launch"
 sh "$ROOT/Linux/snap/local/bundle-icons.sh" "$ROOT" "$STAGE" "${SUKUT_SYSTEM_ICON_DIR:-/usr/share/icons}"
 sed -i "s/^version:.*/version: $VERSION/" "$META"
 

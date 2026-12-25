@@ -109,13 +109,17 @@ void Formats(const fs::path& engine, const fs::path& work) {
       {"c.mov", 48000, {"-c:v", "libx264", "-bf", "0", "-g", "30", "-c:a", "pcm_s16le"}},
       {"d.webm", 48000, {"-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-g", "30", "-c:a", "libopus"}},
       {"e.ts", 48000, {"-c:v", "libx264", "-bf", "2", "-g", "30", "-c:a", "aac"}},
+      {"hevc.mp4", 48000, {"-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=none:open-gop=0", "-tag:v", "hvc1", "-g", "30", "-c:a", "aac"}},
+      {"av1.mp4", 48000, {"-c:v", "libsvtav1", "-preset", "10", "-g", "30", "-c:a", "aac"}},
       {"f.mp3", 44100, {"-vn", "-c:a", "libmp3lame", "-b:a", "192k"}},
       {"g.flac", 96000, {"-vn", "-c:a", "flac"}},
       {"h.ogg", 44100, {"-vn", "-c:a", "libvorbis"}},
       {"i.m4a", 22050, {"-vn", "-c:a", "aac"}},
       {"j.wav", 8000, {"-vn", "-c:a", "pcm_s16le"}},
   };
+  const char* only = std::getenv("SUKUT_KIND");  // for example hevc
   for (const auto& kind : kinds) {
+    if (only && kind.name.find(only) == std::string::npos) continue;
     try {
       const fs::path source = work / kind.name, raw = work / ("sound-" + std::to_string(kind.rate));
       if (!fs::exists(raw)) { const Pcm pcm = Sound(kind.rate, 9); std::ofstream(raw, std::ios::binary).write(reinterpret_cast<const char*>(pcm.data()), static_cast<std::streamsize>(pcm.size() * 2)); }

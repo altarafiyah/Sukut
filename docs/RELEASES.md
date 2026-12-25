@@ -15,7 +15,7 @@ For example, an Android-only update opens a release with the new Android APK and
 | --- | --- |
 | Windows | 0.6.1 portable x64 |
 | Android | 0.6.1, code 104, ARM64 APK |
-| Linux | 0.6.1 as Ubuntu 26.04+ DEB and Flatpak. The Snap stays at 0.6.0 |
+| Linux | 0.6.1 for Ubuntu 26.04+ DEB, Snap and Flatpak |
 | KDE Plasma companion | Sukut Toggle 2.2.3 |
 
 Google Play bundles and Microsoft Partner Center uploads are built separately for their stores. Preserve public build inputs referenced by packaging manifests in their original locations.

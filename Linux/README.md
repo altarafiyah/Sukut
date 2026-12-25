@@ -12,7 +12,7 @@
 - **ويندوز:** موجات أكثر سلاسة تتوقف عند عدم وجود تغيير، وصفحات تفتح فورًا، وظهور أيقونات التطبيقات التي كانت ناقصة في اختيار مصدر الصوت، ونافذة أبسط قرب الساعة.
 - **ويندوز ولينكس:** حرف س أوضح قرب الساعة، وهو نفسه حرف زر أندرويد السريع.
 
-[Snap 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.6.0_amd64.snap) (0.6.1 is not available as a Snap yet) · [Flatpak packaging archive](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Flatpak-x86_64.tar.xz)
+[Download the local-install Snap](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/sukut_0.6.1_amd64.snap) · [Flatpak packaging archive](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Flatpak-x86_64.tar.xz)
 
 ## Sukut Toggle 2.2.3
 
