@@ -11,4 +11,5 @@
     <string name="welcome_continue_060">Continue</string>
     <string name="welcome_rate_061">Rate Sukut</string>
     <string name="welcome_failed_061">Google Play could not open.</string>
+    <string name="welcome_failed_appgallery">AppGallery could not open.</string>
 </resources>

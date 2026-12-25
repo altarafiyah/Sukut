@@ -26,6 +26,10 @@ The vendor LiteRT library is already stripped in its supplied AAR. The build pre
 
 Version code 80 was uploaded before this change. Play accepts it with the optional symbols warning. Its signed AAB and exact R8 mapping are retained privately. The 0.5.11 bundle, code 81, passed bundle validation with matching native symbols for both Sukut libraries. [Google Play symbolication guide](https://support.google.com/googleplay/android-developer/answer/9848633)
 
+## Huawei AppGallery
+
+`tools/build-sukut-android.ps1 -AppGallery` makes a signed APK for AppGallery. Only **Rate Sukut** differs: it opens AppGallery. The version and signing key are the same as for the GitHub APK. It is for phones that run Android apps, not for HarmonyOS 5 or newer.
+
 ## إصدار أندرويد على Google Play
 
 ارفع رقم `versionCode` قبل الإصدار التالي، ثم شغّل سكربت البناء مع الخيار `-PlayBundle`. يتحقق السكربت من وجود رموز تصحيح مكتبتي سُكوت داخل حزمة AAB. ارفع حزمة AAB من قسم **الاختبار والإصدار ← الإنتاج**، واحتفظ بملف المطابقة الخاص بالإصدار.

@@ -84,11 +84,11 @@ internal object ReleaseWelcome {
         content.addView(ui.button(R.string.welcome_continue_060,0,MobileUi.Tone.FILLED) { done() },
             LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.dp(18) })
         content.addView(ui.button(R.string.welcome_rate_061,R.drawable.ic_rate_sukut,MobileUi.Tone.PLAIN) {
-            val link=Uri.parse("https://play.google.com/store/apps/details?id="+activity.packageName)
+            val link=Uri.parse((if (BuildConfig.APP_GALLERY) "appmarket://details?id=" else "https://play.google.com/store/apps/details?id=")+activity.packageName)
             fun launch(pkg:String?):Boolean = try { activity.startActivity(Intent(Intent.ACTION_VIEW,link).setPackage(pkg)); true }
                 catch (_: android.content.ActivityNotFoundException) { false }
-            if (launch("com.android.vending") || launch(null)) done()
-            else Toast.makeText(activity,R.string.welcome_failed_061,Toast.LENGTH_SHORT).show()
+            if (launch(if (BuildConfig.APP_GALLERY) "com.huawei.appmarket" else "com.android.vending") || launch(null)) done()
+            else Toast.makeText(activity,if (BuildConfig.APP_GALLERY) R.string.welcome_failed_appgallery else R.string.welcome_failed_061,Toast.LENGTH_SHORT).show()
         }.apply { tag = "welcome_rate" },LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.actionGapPx })
         dialog.setContentView(scroll)
         dialog.setCanceledOnTouchOutside(false)

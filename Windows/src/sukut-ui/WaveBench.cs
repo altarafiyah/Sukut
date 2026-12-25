@@ -35,6 +35,16 @@ public sealed partial class ShellView
             lines.Add(FormattableString.Invariant($"{name}: call {busy:0.0} ms, window frames {gaps.Count * 1000 / took:0}/s, middle gap {gaps[gaps.Count / 2]:0.0}, longest {gaps[^1]:0.0} ms, cpu {(Cpu() - cpu) * 100 / took:0}%"));
         }
         void Mode(int mode) { _mode = _selectedMode = mode; _status = "Active"; RenderModeDetails(mode); RefreshHomeAppearance(); }
+        // A picture for the stores: Sukut on, with a neutral device name and no sound.
+        if (Environment.GetEnvironmentVariable("SUKUT_PICTURE") == "1")
+        {
+            var speakers = new Endpoint { Id = "picture", Name = "Speakers (Realtek Audio)" };
+            _outputs = [speakers]; _endpoints = [speakers]; _preferences.Output = speakers.Id;
+            Mode(1); RenderEngineRow(); RenderSourceAppChoices();
+            await Task.Delay(1500);
+            File.WriteAllText(Path.Combine(WaveBench.Folder!, "bench-begin.txt"), "picture");
+            await Task.Delay(12000); Environment.Exit(0);
+        }
         await Task.Delay(3500);
         File.WriteAllText(Path.Combine(WaveBench.Folder!, "bench-begin.txt"), $"{AppWindow.Position.X} {AppWindow.Position.Y} {AppWindow.Size.Width} {AppWindow.Size.Height}");
         await Measure("turn on", 700, () => Mode(1));

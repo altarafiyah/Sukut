@@ -1,5 +1,6 @@
 #include "window/Capture.h"
 
+#include <cstdlib>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -73,14 +74,27 @@ std::function<void(SukutWindow&)> Show(HostState state, std::function<void(Sukut
 bool Snapshot(GtkWidget* window, const std::filesystem::path& file) {
   const int width = gtk_widget_get_width(window), height = gtk_widget_get_height(window);
   GdkPaintable* paintable = gtk_widget_paintable_new(window);
+  // Store pictures are drawn at twice the size, so text stays sharp.
+  const char* wanted = g_getenv("SUKUT_CAPTURE_SCALE");
+  const float scale = wanted ? std::clamp(static_cast<float>(std::atof(wanted)), 1.f, 3.f) : 1.f;
   GtkSnapshot* snapshot = gtk_snapshot_new();
+  gtk_snapshot_scale(snapshot, scale, scale);
   gdk_paintable_snapshot(paintable, snapshot, width, height);
   GskRenderNode* node = gtk_snapshot_free_to_node(snapshot);
   g_object_unref(paintable);
   if (!node) return false;
+  // The window's own renderer draws soft shadows properly at twice the size.
+  if (scale > 1) if (GskRenderer* own = gtk_native_get_renderer(GTK_NATIVE(window))) {
+    const graphene_rect_t whole = GRAPHENE_RECT_INIT(0, 0, static_cast<float>(width) * scale, static_cast<float>(height) * scale);
+    GdkTexture* texture = gsk_renderer_render_texture(own, node, &whole);
+    const bool saved = gdk_texture_save_to_png(texture, file.c_str());
+    g_object_unref(texture);
+    gsk_render_node_unref(node);
+    return saved;
+  }
   GskRenderer* renderer = gsk_cairo_renderer_new();
   if (!gsk_renderer_realize_for_display(renderer, gdk_display_get_default(), nullptr)) { gsk_render_node_unref(node); return false; }
-  const graphene_rect_t viewport = GRAPHENE_RECT_INIT(0, 0, static_cast<float>(width), static_cast<float>(height));
+  const graphene_rect_t viewport = GRAPHENE_RECT_INIT(0, 0, static_cast<float>(width) * scale, static_cast<float>(height) * scale);
   GdkTexture* texture = gsk_renderer_render_texture(renderer, node, &viewport);
   const bool saved = gdk_texture_save_to_png(texture, file.c_str());
   g_object_unref(texture);
@@ -511,6 +525,34 @@ std::vector<Scene> FileScenes() {
   };
 }
 
+// The pictures on the Snap Store page and GitHub. SUKUT_CAPTURE_FILE names the recordings.
+std::vector<Scene> StoreScenes() {
+  std::vector<std::filesystem::path> paths;
+  std::stringstream names(g_getenv("SUKUT_CAPTURE_FILE") ? g_getenv("SUKUT_CAPTURE_FILE") : "");
+  for (std::string one; std::getline(names, one, ':');) paths.emplace_back(one);
+  const auto open = [paths](SukutWindow& w) {
+    w.ShowPage(SukutWindow::Page::Files);
+    w.Files().UseForTest(false, "fakesink sync=true");
+    w.Files().Add(paths);
+  };
+  // Every recording is opened once, so each has its small picture; the first one stays open.
+  const auto seen = [count = paths.size()] {
+    return [count, at = std::make_shared<std::size_t>(0)](SukutWindow& w) {
+      if (*at < count) { if (w.Files().SelectForTest(*at)) ++*at; return false; }
+      return w.Files().SelectForTest(0);
+    };
+  };
+  auto mix = On(Base("en", "dark"), 2);
+  return {
+      {"1-audio", 1120, 780, Show(On(Base("en", "dark"), 1)), {}},
+      {"2-files", 1120, 840, Show(Base("en", "dark"), open), {}, 1500, seen()},
+      {"3-mix", 1120, 780, Show(mix), {}},
+      {"4-files-light", 1120, 840, Show(Base("en", "light"), open), {}, 1500, seen()},
+      {"5-arabic", 1120, 780, Show(On(Base("ar", "light"), 3)), {}},
+      {"6-files-arabic", 1120, 840, Show(Base("ar", "light"), open), {}, 1500, seen()},
+  };
+}
+
 std::vector<Scene> ContrastScenes() {
   auto settings = [](SukutWindow& w) { w.ShowPage(SukutWindow::Page::Settings); };
   return {
@@ -529,12 +571,13 @@ int RunCapture(AdwApplication* app, const std::string& directory, const std::str
   const bool contrast = set == "contrast";
   auto runner = std::make_shared<Runner>(app, directory,
                                          contrast ? ContrastScenes() : set == "keyboard" ? std::vector<Scene>{} : set == "phone" ? PhoneScenes()
-                                         : set == "release" ? ReleaseScenes() : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : set == "files" ? FileScenes() : MainScenes(),
-                                         !contrast && set != "phone" && set != "easyeffects" && set != "snap" && set != "files" && set != "advanced");
+                                         : set == "release" ? ReleaseScenes() : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : set == "files" ? FileScenes() : set == "store" ? StoreScenes() : MainScenes(),
+                                         !contrast && set != "phone" && set != "easyeffects" && set != "snap" && set != "files" && set != "store" && set != "advanced");
   g_signal_connect_data(app, "activate", G_CALLBACK(+[](GApplication* a, gpointer data) {
     InstallStyle();
     // Still frames: dialogs open at once and the credit holds its first colours.
     g_object_set(gtk_settings_get_default(), "gtk-enable-animations", FALSE, nullptr);
+    if (const char* font = g_getenv("SUKUT_CAPTURE_FONT")) g_object_set(gtk_settings_get_default(), "gtk-font-name", font, nullptr);
     g_application_hold(a);
     static_cast<Runner*>(data)->Next();
   }), runner.get(), nullptr, G_CONNECT_DEFAULT);

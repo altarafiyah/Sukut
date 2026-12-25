@@ -11,4 +11,5 @@
     <string name="welcome_continue_060">متابعة</string>
     <string name="welcome_rate_061">قيّم سُكوت</string>
     <string name="welcome_failed_061">تعذّر فتح Google Play.</string>
+    <string name="welcome_failed_appgallery">تعذّر فتح AppGallery.</string>
 </resources>

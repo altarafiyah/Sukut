@@ -2,6 +2,7 @@ param(
     [string]$Jdk=$(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot' }),
     [string]$SigningProperties=(Join-Path (Split-Path -Parent $PSScriptRoot) 'Sukutkey\release-signing.properties'),
     [switch]$PlayBundle,
+    [switch]$AppGallery, # The version for Huawei AppGallery.
     [switch]$ReuseDaemon,
     [string]$OutputDirectory
 )
@@ -14,7 +15,7 @@ $version=[regex]::Match($configuration,'versionName\s*=\s*"([^"]+)"').Groups[1].
 $code=[regex]::Match($configuration,'versionCode\s*=\s*(\d+)').Groups[1].Value
 if(-not $version -or -not $code){throw 'Version was not found in Android/app/build.gradle.kts'}
 if (-not $OutputDirectory) {
-    $OutputDirectory=if($PlayBundle){Join-Path $androidRoot "build\play-releases\$code"}else{Join-Path $androidRoot 'releases'}
+    $OutputDirectory=if($AppGallery){Join-Path $androidRoot "build\appgallery-releases\$code"}elseif($PlayBundle){Join-Path $androidRoot "build\play-releases\$code"}else{Join-Path $androidRoot 'releases'}
 }
 $OutputDirectory=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if(-not(Test-Path -LiteralPath $SigningProperties -PathType Leaf)){throw 'Supply -SigningProperties with your private Android release-signing properties file.'}
@@ -24,7 +25,9 @@ $env:JAVA_HOME=$Jdk
 $env:SUKUT_ANDROID_SIGNING_PROPERTIES=(Resolve-Path -LiteralPath $SigningProperties).Path
 Push-Location $androidRoot
 try {
+    if($AppGallery -and $PlayBundle){throw 'Build the AppGallery version and the Play bundle separately.'}
     $tasks=@(':app:assembleEngine')
+    if($AppGallery){$tasks+='-PsukutStore=appgallery'}
     if ($PlayBundle) {
         # Refresh these inputs before Gradle extracts the symbol tables.
         & (Join-Path $PSScriptRoot 'build-worker-memory.ps1') -Sdk $sdkRoot
@@ -71,6 +74,7 @@ try {
         if($LASTEXITCODE -ne 0 -or $verifyReport -notcontains 'jar verified.'){throw 'AAB signature verification failed'}
     }
     $baseName="Sukut-$version-code$code-android-arm64"
+    if($AppGallery){$baseName+='-AppGallery'}
     $destination=Join-Path $OutputDirectory "$baseName.apk"
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
     Copy-Item -LiteralPath $builtApk -Destination $destination -Force

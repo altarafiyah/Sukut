@@ -15,4 +15,16 @@ In the core26 base with gnome-core26, on a virtual screen: Sukut and its engine 
 - Opus in WebM is read 7 ms early. The saved copy is exactly in sync.
 - An H.265 video with open keyframes (x265's default) can keep one frame out of place where it is trimmed. Closed keyframes are exact.
 
-Not tested: a real installation with confinement, the file chooser, live sound and the graphics snap mesa-2604.
+## Installed from the Snap Store on December 25, 2026
+
+Revision 13 in Ubuntu 26.04 inside WSL, with mesa-2604, gnome-core26 and gtk-common-themes, on a virtual screen with virtual speakers.
+
+- It starts, the setup shows the one-time permission command, and that command works. The audio and file pages look right.
+- `SUKUT_TEST_TARGET=snap python3 -I Linux/tests/flatpak_smoke_test.py DIR` passes 16 of 16. The message bus must be at `/run/user/UID/bus`, because a Snap cannot see one in `/tmp`.
+- The setup example played through Music Filter and Strict comes out as the engine's own result.
+- `sukut_file_verify` through `snap run --shell sukut` passes 50 of 50 (MP4, H.265, TS, edges, preview).
+- The seccomp filter refuses `sched_setaffinity` (graphics and GStreamer) and `setpriority` (the host). Both only return an error. Processing goes on at normal priority.
+
+Not tested: AppArmor (WSL has none, so snapd reports partial confinement), the file chooser (it needs a desktop portal), a real sound device and a tray.
+
+Released to the Snap Store stable channel as revision 13 on December 25, 2026. To go back: `snapcraft release sukut 12 stable`.

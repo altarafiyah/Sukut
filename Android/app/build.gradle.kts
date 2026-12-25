@@ -32,6 +32,8 @@ android {
         versionName = "0.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
+        // -PsukutStore=appgallery makes the version for Huawei AppGallery. Only "Rate Sukut" differs.
+        buildConfigField("boolean", "APP_GALLERY", (project.findProperty("sukutStore") == "appgallery").toString())
     }
 
     buildFeatures {
