@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="background_title">إبقاء سُكوت يعمل</string>
-    <string name="background_body">اختياري. يقلّل احتمال أن يغلق هاتفك سُكوت، ويساعده على إعادة الاتصال تلقائيًا مع التفعيل من الهاتف.</string>
+    <string name="background_body">اختياري. حتى لا يغلق هاتفك سُكوت.</string>
     <string name="background_battery">اضغط «فتح الإعدادات»، ثم «البطارية».</string>
     <string name="background_unrestricted">اختر «غير مقيّد». وقد يظهر باسم «عدم التحسين».</string>
     <string name="background_xiaomi_autostart">اضغط «فتح الإعدادات» وفعّل «التشغيل التلقائي».</string>

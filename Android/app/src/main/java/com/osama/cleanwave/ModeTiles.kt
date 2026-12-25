@@ -18,9 +18,12 @@ internal class ModeTiles(
     activity: Activity,
     modes: List<AudioModes.Mode>,
     private val onAdvanced: (() -> Unit)? = null,
+    /** The tiles stand inside a card, so their own colour is a little different from it. */
+    inside: Boolean = false,
     private val onSelect: (Int) -> Unit,
 ) : LinearLayout(activity) {
     private val ui = MobileUi(activity)
+    private val rest = if (inside) ui.palette.cardAlt else ui.cardColor
     private class Tile(val id: Int, val view: LinearLayout, val fill: GradientDrawable, val icon: ImageView, val label: TextView) {
         fun paint(fill: Int, stroke: Int, icon: Int, text: Int, strokeWidth: Int) {
             this.fill.setColor(fill); this.fill.setStroke(strokeWidth, stroke)
@@ -34,7 +37,7 @@ internal class ModeTiles(
         isBaselineAligned = false
         orientation = if (ui.compact) VERTICAL else HORIZONTAL
         modes.forEachIndexed { index, mode ->
-            val fill = ui.rounded(ui.cardColor, 22)
+            val fill = ui.rounded(rest, if (inside) 16 else 22)
             val icon = ImageView(activity).apply {
                 setImageResource(when(mode.id){CleanerPrefs.SOURCE_MUSIC_FILTER -> R.drawable.home_filter; CleanerPrefs.SOURCE_OPTIMIZED -> R.drawable.home_mix; CleanerPrefs.SOURCE_STRICT -> R.drawable.ic_lock; else -> mode.icon}); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -81,10 +84,10 @@ internal class ModeTiles(
             tile.view.isSelected = on; tile.view.isEnabled = available; tile.view.alpha = if (available) 1f else .5f
             // Each mode in its own colour.
             val color = ModeStyle.audio(tile.id, ui.dark)
-            val surface = ThemeColors.mix(ui.cardColor, color, if (ui.dark) .18f else .09f)
-            val ink = ThemeColors.readableAccent(color, if (on) surface else ui.cardColor, ui.dark)
-            val fill = if (on) surface else ui.cardColor
-            val stroke = if (on) color else ui.cardColor
+            val surface = ThemeColors.mix(rest, color, if (ui.dark) .18f else .09f)
+            val ink = ThemeColors.readableAccent(color, if (on) surface else rest, ui.dark)
+            val fill = if (on) surface else rest
+            val stroke = if (on) color else rest
             val iconTint = if (on) ink else ui.secondary
             val text = if (on) ink else ui.primary
             tile.paint(fill, stroke, iconTint, text, ui.dp(1))

@@ -63,7 +63,7 @@ class SukutSimpleSetupTest {
         val before = UiPrefs.language(context)
         val state = context.getSharedPreferences("cleanwave_ui", 0)
         val completed = UiPrefs.setupCompleted(context); val welcome = UiPrefs.needsWelcome(context)
-        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_061_seen", true).commit()
         try {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("am start -W -n ${context.packageName}/com.osama.cleanwave.MainActivity")).bufferedReader().use { it.readText() }
             ins.waitForIdleSync(); SystemClock.sleep(600)
@@ -113,7 +113,7 @@ class SukutSimpleSetupTest {
                         assertEquals("ar", caption.textLocale.language)
                     }
                     shot("$language-${if (landscape) "landscape" else "portrait"}-welcome"); ins.runOnMainSync { welcome.finish() }; ins.waitForIdleSync()
-                    val guide = setup(1, landscape)
+                    val guide = setup(3, landscape)
                     ins.runOnMainSync {
                         val labels = views(guide.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
                         assertTrue(labels.contains(guide.getString(R.string.guide_choose_title)))
@@ -124,8 +124,8 @@ class SukutSimpleSetupTest {
                     shot("$language-${if (landscape) "landscape" else "portrait"}-usb-activation")
                     ins.runOnMainSync { guide.finish() }; ins.waitForIdleSync()
                     val sound = setup(2, landscape)
-                    ins.runOnMainSync { assertTrue(views(sound.window.decorView).any { it.tag == "engine_performance_choices" }) }
-                    shot("$language-${if (landscape) "landscape" else "portrait"}-sound")
+                    ins.runOnMainSync { assertTrue("Setup shows where files are filtered", views(sound.window.decorView).any { it.tag == "setup_files_where" }) }
+                    shot("$language-${if (landscape) "landscape" else "portrait"}-files")
                     ins.runOnMainSync { sound.finish() }; ins.waitForIdleSync()
                 }
                 ins.runOnMainSync { home?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
@@ -133,7 +133,7 @@ class SukutSimpleSetupTest {
             }
         } finally {
             UiPrefs.setLanguage(context, before)
-            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_060_seen", !welcome).commit()
+            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_061_seen", !welcome).commit()
         }
     }
 }

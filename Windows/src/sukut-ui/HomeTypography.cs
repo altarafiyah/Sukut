@@ -25,6 +25,7 @@ public sealed partial class ShellView
     private void ApplyPageTypography()
     {
         ArabicTypography.Apply(Root, Arabic);
+        ApplyDensity();
         if (Root.XamlRoot != null)
             foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot))
                 ArabicTypography.Apply(popup.Child, Arabic);

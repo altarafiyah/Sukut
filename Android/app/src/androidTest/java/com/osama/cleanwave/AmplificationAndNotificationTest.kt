@@ -31,12 +31,12 @@ class AmplificationAndNotificationTest {
 
     @Before fun remember() {
         audioBefore = audio.all; uiBefore = ui.all
-        ui.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+        ui.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_061_seen", true).commit()
     }
     @After fun restore() {
         for ((prefs, saved) in listOf(audio to audioBefore, ui to uiBefore)) prefs.edit().apply {
             for (key in listOf("amplification_on", "amplification_db", "amplification_without_effects", "effects_compatibility",
-                CleanerPrefs.SMART, "sukut_setup_v1", "welcome_060_seen", "hide_notification_wish", "language", "theme")) when (val v = saved[key]) {
+                CleanerPrefs.SMART, "sukut_setup_v1", "welcome_061_seen", "hide_notification_wish", "language", "theme")) when (val v = saved[key]) {
                 is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is String -> putString(key, v); else -> remove(key)
             }
         }.commit()
@@ -140,10 +140,10 @@ class AmplificationAndNotificationTest {
     }
 
     @Test fun welcomeAppliesRecommendedPerformance() {
-        val page = open()
+        val knew = ui.getBoolean("welcome_060_seen", false); val page = open()
         try {
             for (keep in listOf(true, false)) {
-                audio.edit().putBoolean(CleanerPrefs.SMART, !keep).commit(); ui.edit().remove("welcome_060_seen").commit()
+                audio.edit().putBoolean(CleanerPrefs.SMART, !keep).commit(); ui.edit().remove("welcome_061_seen").putBoolean("welcome_060_seen", false).commit() // someone from before 0.6.0
                 onMain {
                     val dialog = ReleaseWelcome.show(page, MobileUi(page)); val root = dialog.window!!.decorView
                     val smart = root.findViewWithTag<SukutSwitch>("welcome_smart")
@@ -154,7 +154,7 @@ class AmplificationAndNotificationTest {
                 }
                 assertEquals(keep, CleanerPrefs.smart(context)); assertFalse(UiPrefs.needsWelcome(context))
             }
-        } finally { onMain { page.finish() } }
+        } finally { ui.edit().putBoolean("welcome_060_seen", knew).commit(); onMain { page.finish() } }
     }
     private fun views(v: View): List<View> = buildList { add(v); if (v is ViewGroup) for (i in 0 until v.childCount) addAll(views(v.getChildAt(i))) }
 

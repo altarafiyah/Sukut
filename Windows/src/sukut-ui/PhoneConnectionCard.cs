@@ -47,7 +47,7 @@ public sealed partial class ShellView
         var phone=_phoneSelected;
         bool linked=phone?.State=="device";
         var info=linked && _phoneInfoSerial==phone?.Serial?_phoneInfo:null;
-        _phoneNameText.Text=info?.Name??phone?.Model??L("Choose a phone","اختر هاتفًا");
+        _phoneNameText.Text=info?.Name??phone?.Label??L("Choose a phone","اختر هاتفًا");
         _phoneConnectionText!.Text=linked?L("Connected","متصل")+(string.IsNullOrEmpty(info?.Android)?"":" · Android "+info.Android)
             :phone?.State=="unauthorized"?L("Allow USB debugging","اسمح بتصحيح USB")
             :phone!=null?L("Offline","غير متصل")

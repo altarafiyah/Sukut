@@ -33,6 +33,7 @@ struct Preferences {
   std::uint32_t source_pid = 0;
   std::uint64_t settings_version = 0;
   bool compact = false;
+  int interface_scale = 0;  // percent; 0 means not chosen yet
   int manual_buffer = 0, last_gain = 6;
   int buffering = 3, cpu_savings = 0, amplification_db = 0, optimized_background_db = 0;
   cleanwave::OptimizedMix optimized_mix;

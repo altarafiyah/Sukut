@@ -10,6 +10,12 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <windowsx.h>
+#include <appmodel.h>
+#include <roapi.h>
+#include <windows.applicationmodel.h>
+#include <windows.applicationmodel.activation.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
 
 #include <algorithm>
 #include <atomic>
@@ -88,7 +94,7 @@ std::wstring ModeName(int mode, bool arabic) {
 }
 
 struct CommandResult { Engine::Selection selection; bool success = false, automatic_output = false; std::string error; };
-struct CatalogResult { std::string state, apps; bool includes_apps = false; std::vector<SourceAppChoice> windows; };
+struct CatalogResult { std::string state, apps; bool includes_apps = false; std::vector<SourceAppChoice> windows; ProcessTree processes; };
 
 class Host {
  public:
@@ -142,7 +148,6 @@ class Host {
  private:
   TrayPopup::Actions PopupActions() {
     return {[this](int mode) { SelectFromTray(mode); }, [this] { OpenWindow(); },
-      [this](int value) { ChangeTraySetting(0, std::to_string(value)); },
       [this](const std::string& id) { ChangeTraySetting(1, id); },
       [this](const std::string& pid) { ChangeTraySetting(2, pid); },
       [this] { TrimMemory(); }, [this] { RequestCatalog(); },
@@ -217,7 +222,7 @@ class Host {
     engine_.Post([this, include_apps] {
       auto result = std::make_unique<CatalogResult>(); std::string error;
       engine_.Refresh();
-      if (include_apps) { result->includes_apps = true; result->apps = engine_.Apps(error); result->windows = VisibleSourceApps(); }
+      if (include_apps) { result->includes_apps = true; result->apps = engine_.Apps(error); result->windows = VisibleSourceApps(); result->processes = RunningProcesses(); }
       result->state = engine_.Read(-1, error);
       PostMessageW(window_, WM_CATALOG, 0, reinterpret_cast<LPARAM>(result.release()));
     });
@@ -262,8 +267,7 @@ class Host {
     if (command_ || exiting_ || !engine_ready_) return;
     ReloadPreferences();
     auto s = Selection(mode_, false);
-    if (field == 0) s.buffering = std::clamp(std::atoi(value.c_str()), 0, 4);
-    else if (field == 1) {
+    if (field == 1) {
       if (std::none_of(status_.endpoints.begin(), status_.endpoints.end(), [&](const auto& e) { return e.id == value && e.flow == 1 && !e.is_virtual; })) return;
       s.output = Widen(value);
     } else if(field==2) s.pid = static_cast<std::uint32_t>(std::strtoul(value.c_str(), nullptr, 10));
@@ -376,7 +380,7 @@ class Host {
     m.status = StatusText();
     m.attention = !attention_.empty();
     m.standby = false;  // Standby is not shown; Sukut simply stays on.
-    m.buffering = preferences_.buffering; m.output = preferences_.output; m.source_pid = std::to_string(preferences_.source_pid);
+    m.output = preferences_.output; m.source_pid = std::to_string(preferences_.source_pid);
     m.optimized_background_db=preferences_.optimized_background_db;
     m.advanced_optimized=preferences_.optimized_mix.advanced;
     for (const auto& e : status_.endpoints) if (e.flow == 1 && !e.is_virtual) m.outputs.push_back({e.id, Widen(e.name)});
@@ -742,7 +746,7 @@ class Host {
           if (const auto apps = json::Parse(result->apps); apps && apps->kind == json::Value::Kind::Array)
             for (const auto& a : apps->items) sessions.push_back({static_cast<std::uint32_t>(a.Num("pid")), Widen(a.Str("name"))});
           source_apps_.clear();
-          for (auto& a : MergeSourceApps(sessions, result->windows)) source_apps_.push_back({std::to_string(a.pid), std::move(a.name)});
+          for (auto& a : MergeSourceApps(sessions, result->windows, result->processes, preferences_.source_pid)) source_apps_.push_back({std::to_string(a.pid), std::move(a.name)});
         }
         ApplyPendingOutput(); UpdateTray();
         if (catalog_apps_pending_) { catalog_apps_pending_ = false; RequestCatalog(); }
@@ -841,10 +845,33 @@ class Host {
 }  // namespace
 }  // namespace sukut::host
 
+// The Store version cannot pass an argument from its startup task, so ask
+// Windows why the app was opened. A portable copy starts with --tray instead.
+static bool OpenedBySignIn() {
+  UINT32 length = 0;
+  if (GetCurrentPackageFamilyName(&length, nullptr) != ERROR_INSUFFICIENT_BUFFER) return false;
+  bool startup = false;
+  // A separate thread keeps the main thread's COM state unchanged.
+  std::thread([&startup] {
+    if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return;
+    {
+      using namespace ABI::Windows::ApplicationModel;
+      Microsoft::WRL::ComPtr<IAppInstanceStatics> app;
+      Microsoft::WRL::ComPtr<Activation::IActivatedEventArgs> args;
+      Activation::ActivationKind kind{};
+      if (SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(RuntimeClass_Windows_ApplicationModel_AppInstance).Get(), IID_PPV_ARGS(&app))) &&
+          SUCCEEDED(app->GetActivatedEventArgs(&args)) && args && SUCCEEDED(args->get_Kind(&kind)))
+        startup = kind == Activation::ActivationKind_StartupTask;
+    }
+    RoUninitialize();
+  }).join();
+  return startup;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR command_line, int) {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   const std::wstring args = command_line ? command_line : L"";
-  const bool open_window = args.find(L"--no-window") == std::wstring::npos && args.find(L"--tray") == std::wstring::npos;
+  const bool open_window = args.find(L"--no-window") == std::wstring::npos && args.find(L"--tray") == std::wstring::npos && !OpenedBySignIn();
   HANDLE instance_lock = CreateMutexW(nullptr, FALSE, L"Local\\SukutHost");
   if (instance_lock && GetLastError() == ERROR_ALREADY_EXISTS) {
     // Already running: just bring the window up (unless the window started us).

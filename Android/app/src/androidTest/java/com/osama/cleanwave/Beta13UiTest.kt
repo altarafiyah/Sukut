@@ -42,7 +42,7 @@ class Beta13UiTest {
         // An unfinished setup would cover Home, and a covered Home does not refresh.
         val state = context.getSharedPreferences("cleanwave_ui", 0)
         val completed = UiPrefs.setupCompleted(context); val welcome = UiPrefs.needsWelcome(context)
-        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+        state.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_061_seen", true).commit()
         try {
             for (locale in listOf("en", "ar")) {
                 UiPrefs.setLanguage(context, locale)
@@ -123,7 +123,7 @@ class Beta13UiTest {
             }
         } finally {
             ins.runOnMainSync { CleanerPrefs.setSourcePreset(context, mode); CleanerPrefs.setEnginePerformance(context, effects, buffer, custom); CleanerPrefs.setSmart(context, smart)
-            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_060_seen", !welcome).commit() }
+            state.edit().putBoolean("sukut_setup_v1", completed).putBoolean("welcome_061_seen", !welcome).commit() }
             UiPrefs.setLanguage(context, language)
         }
     }

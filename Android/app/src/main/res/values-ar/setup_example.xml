@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="example_title">اسمع الفرق</string>
+    <string name="example_power">تشغيل الترشيح أو إيقافه</string>
+    <string name="example_effects">مطفأة في البداية، وتضيف تأخيرًا بسيطًا.</string>
+    <string name="files_title">إضافة صغيرة</string>
+    <string name="files_body">يستطيع سُكوت أيضًا أن يصنع نسخة بلا موسيقى من مقطع محفوظ، ويعمل هذا دون تفعيل.</string>
+    <string name="files_home">اضغط المجلد في الشاشة الرئيسية</string>
+    <string name="files_share">أو شاركه مع سُكوت من أي تطبيق</string>
+    <string name="setup_done_title">سُكوت جاهز</string>
+    <string name="setup_done_body">اضغط زر التشغيل في الشاشة الرئيسية لتبدأ.</string>
+    <string name="guide_why">ليستطيع سُكوت ترشيح صوت التطبيقات الأخرى.</string>
+    <string name="welcome_files_060">رشّح ملفاتك</string>
+    <string name="welcome_files_body_060">اضغط المجلد في الشاشة الرئيسية، أو شارك مقطعًا مع سُكوت.</string>
+    <string name="demo_play">شغّل العرض</string>
+    <string name="demo_again">شاهد مرة أخرى</string>
+    <string name="demo_ready">ارفع الصوت قليلًا</string>
+    <string name="demo_ready_body">اسمع مقطعًا مع سُكوت وبدونه.</string>
+    <string name="demo_without">بدون سُكوت</string>
+    <string name="demo_without_body">الموسيقى تعلو على الكلام.</string>
+    <string name="demo_filter_body">يزيل الموسيقى، ويبقي الكلام والخلفية.</string>
+    <string name="demo_strict_body">يزيل الخلفية أيضًا، ويبقى الكلام وحده.</string>
+    <string name="demo_effects_body">يضيف مؤثرات الصوت في هاتفك.</string>
+    <string name="demo_mix_body">اختر مقدار ما تسمعه من الخلفية.</string>
+    <string name="demo_done">مباشرةً، وبلا إنترنت تمامًا</string>
+    <string name="demo_done_body">لا يحتاج إلى اتصال. والآن جرّبه بنفسك.</string>
+</resources>

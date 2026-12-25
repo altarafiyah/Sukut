@@ -18,7 +18,10 @@ public sealed partial class ShellView
         _preferences.LastGain=gain>0?gain:Math.Clamp(_preferences.LastGain,1,20);
         AmplificationHeading.Text=L("Audio amplification","تضخيم الصوت");
         GainSwitch.IsOn=gain>0;
-        AmplificationValue.Visibility=gain>0?Visibility.Visible:Visibility.Collapsed;
+        // Hidden, not collapsed: the switch and heading stay where they are.
+        AmplificationValue.Opacity=gain>0?1:0;
+        AutomationProperties.SetAccessibilityView(AmplificationValue,gain>0?Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content:Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        ValueWidth.Reserve(AmplificationValue,Arabic,"+20 dB","+18 dB");
         if(animate && AmplificationSlider.IsLoaded && _uiSettings.AnimationsEnabled && !_accessibility.HighContrast)
         {
             _gainFrom=AmplificationSlider.Visibility==Visibility.Visible ? AmplificationSlider.ActualHeight : 0;

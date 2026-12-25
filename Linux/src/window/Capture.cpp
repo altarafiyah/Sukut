@@ -22,6 +22,8 @@ struct Scene {
   int width, height;
   std::function<void(SukutWindow&)> setup;
   std::function<void(SukutWindow&)> after;  // once laid out (scrolling)
+  guint settle = 1200;
+  std::function<bool(SukutWindow&)> ready;  // waits for this first, a minute at most
 };
 
 HostState Base(const std::string& language, const std::string& theme) {
@@ -153,27 +155,31 @@ class Runner {
     Later(700, [this] {
       scenes_[index_].setup(*window_);
       // A language change rebuilds the window; give the headless display time to lay it out.
-      Later(1200, [this] {
-        if (scenes_[index_].after) scenes_[index_].after(*window_);
-        Later(700, [this] {
-          const auto file = dir_ / (scenes_[index_].name + ".png");
-          bool ok = Snapshot(GTK_WIDGET(window_->Window()), file);
-          for (int retry = 0; !ok && retry < 3; ++retry) {
-            g_usleep(300000);
-            while (g_main_context_iteration(nullptr, FALSE)) {}
-            ok = Snapshot(GTK_WIDGET(window_->Window()), file);
-          }
-          results_ << "capture_" << scenes_[index_].name << "=" << (ok ? "PASS" : "FAIL") << " "
-                   << gtk_widget_get_width(GTK_WIDGET(window_->Window())) << "x" << gtk_widget_get_height(GTK_WIDGET(window_->Window())) << "\n";
-          if (!ok) failed_ = true;
-          ++index_;
-          Next();
-        });
-      });
+      Later(scenes_[index_].settle, [this] { Shoot(300); });
     });
   }
 
  private:
+  void Shoot(int patience) {
+    const Scene& scene = scenes_[index_];
+    if (scene.ready && !scene.ready(*window_) && patience > 0) { Later(200, [this, patience] { Shoot(patience - 1); }); return; }
+    if (scene.ready && patience < 300) results_ << "ready_after_ms=" << (300 - patience) * 200 << "\n";
+    if (scene.after) scene.after(*window_);
+    Later(700, [this] {
+      const auto file = dir_ / (scenes_[index_].name + ".png");
+      bool ok = Snapshot(GTK_WIDGET(window_->Window()), file);
+      for (int retry = 0; !ok && retry < 3; ++retry) {
+        g_usleep(300000);
+        while (g_main_context_iteration(nullptr, FALSE)) {}
+        ok = Snapshot(GTK_WIDGET(window_->Window()), file);
+      }
+      results_ << "capture_" << scenes_[index_].name << "=" << (ok ? "PASS" : "FAIL") << " "
+               << gtk_widget_get_width(GTK_WIDGET(window_->Window())) << "x" << gtk_widget_get_height(GTK_WIDGET(window_->Window())) << "\n";
+      if (!ok) failed_ = true;
+      ++index_;
+      Next();
+    });
+  }
   void Later(guint ms, std::function<void()> task) {
     auto* boxed = new std::function<void()>(std::move(task));
     g_timeout_add_full(G_PRIORITY_DEFAULT, ms, [](gpointer d) -> gboolean { (*static_cast<std::function<void()>*>(d))(); return G_SOURCE_REMOVE; },
@@ -189,7 +195,7 @@ class Runner {
       Show(On(Base("en", "dark"), 2))(*window_);
       window_->ExpandPlaybackForTest();
       Later(1500, [this] {
-        Walk("audio", {"Audio", "Settings", "Turn off Sukut", "Audio modes and buffering help", "Music Filter", "Custom Mix", "Strict",
+        Walk("audio", {"Audio", "Filter a file", "Settings", "Turn off Sukut", "Audio modes and buffering help", "Music Filter", "Custom Mix", "Strict",
                        "Background level", "Speakers (Built-in Audio)", "WH-1000XM4 Headphones", "Refresh devices and apps",
                        "All System Audio", "Firefox", "Videos", "Engine Performance"});
         window_->ShowPage(SukutWindow::Page::Phone);
@@ -467,6 +473,44 @@ std::vector<Scene> AdvancedMixScenes() {
   };
 }
 
+// "Filter a file" with the recording named by SUKUT_CAPTURE_FILE; nothing is heard.
+std::vector<Scene> FileScenes() {
+  const char* named = g_getenv("SUKUT_CAPTURE_FILE");
+  // Several names are separated by ":".
+  std::vector<std::filesystem::path> paths;
+  std::stringstream names(named ? named : "");
+  for (std::string one; std::getline(names, one, ':');) paths.emplace_back(one);
+  const std::filesystem::path out = paths.empty() ? std::filesystem::path("/tmp") : paths.front().parent_path() / "copies";
+  std::filesystem::create_directories(out);
+  const auto page = [](SukutWindow& w) { w.ShowPage(SukutWindow::Page::Files); };
+  const auto open = [paths](SukutWindow& w) {
+    w.ShowPage(SukutWindow::Page::Files);
+    w.Files().UseForTest(false, "fakesink sync=true");
+    w.Files().Add(paths);
+  };
+  const auto ready = [](SukutWindow& w) { return w.Files().ReadyForTest(); };
+  const auto down = [](SukutWindow& w) { w.Files().ScrollForTest(); };
+  auto mix = Base("ar", "light");
+  mix.preferred_mode = 2;
+  mix.advanced_optimized = true;
+  return {
+      {"90-file-en-dark", 1040, 720, Show(Base("en", "dark"), page), {}},
+      {"91-file-ar-light", 1040, 720, Show(Base("ar", "light"), page), {}},
+      {"92-editor-en-light", 1040, 1300, Show(Base("en", "light"), open), {}, 1500, ready},
+      {"92-editor-en-light-below", 1040, 1300, Show(Base("en", "light"), open), down, 1500, ready},
+      {"92-editor-en-dark", 1040, 1300, Show(Base("en", "dark"), open), {}, 1500, ready},
+      {"93-editor-ar-mix", 1040, 1300, Show(mix, open), {}, 1500, ready},
+      {"93-editor-ar-mix-below", 1040, 1300, Show(mix, open), down, 1500, ready},
+      {"94-editor-ar-narrow", 420, 1300, Show(mix, open), {}, 1500, ready},
+      {"96-second-file", 1040, 1300, Show(Base("en", "dark"), open), {}, 1500, [](SukutWindow& w) { return w.Files().SelectForTest(1); }},
+      {"96-sound-file", 1040, 1300, Show(Base("en", "dark"), open), {}, 1500, [](SukutWindow& w) { return w.Files().SelectForTest(2); }},
+      {"96-remembered", 1040, 1300, Show(Base("en", "dark"), open), {}, 300, [out](SukutWindow& w) { return w.Files().RememberForTest(out); }},
+      {"97-working", 1040, 1300, Show(Base("en", "light"), open), {}, 900, [out](SukutWindow& w) { return w.Files().WorkForTest(out, 1); }},
+      {"98-copies-ready", 1040, 1300, Show(Base("ar", "dark"), open), {}, 1500, [out](SukutWindow& w) { return w.Files().WorkForTest(out, 3); }},
+      {"95-file-problem", 1040, 720, Show(Base("ar", "dark"), [](SukutWindow& w) { w.ShowPage(SukutWindow::Page::Files); w.Files().Add({"/nothing.mp4"}); }), {}},
+  };
+}
+
 std::vector<Scene> ContrastScenes() {
   auto settings = [](SukutWindow& w) { w.ShowPage(SukutWindow::Page::Settings); };
   return {
@@ -485,8 +529,8 @@ int RunCapture(AdwApplication* app, const std::string& directory, const std::str
   const bool contrast = set == "contrast";
   auto runner = std::make_shared<Runner>(app, directory,
                                          contrast ? ContrastScenes() : set == "keyboard" ? std::vector<Scene>{} : set == "phone" ? PhoneScenes()
-                                         : set == "release" ? ReleaseScenes() : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : MainScenes(),
-                                         !contrast && set != "phone" && set != "easyeffects" && set != "snap" && set != "advanced");
+                                         : set == "release" ? ReleaseScenes() : set == "advanced" ? AdvancedMixScenes() : set == "easyeffects" ? EasyEffectsScenes() : set == "snap" ? SnapScenes() : set == "files" ? FileScenes() : MainScenes(),
+                                         !contrast && set != "phone" && set != "easyeffects" && set != "snap" && set != "files" && set != "advanced");
   g_signal_connect_data(app, "activate", G_CALLBACK(+[](GApplication* a, gpointer data) {
     InstallStyle();
     // Still frames: dialogs open at once and the credit holds its first colours.

@@ -4,15 +4,11 @@
     <string name="icon_color_burgundy">عنّابي</string>
     <string name="icon_color_berry">توتي</string>
     <string name="welcome_title_060">أهلًا بك في سُكوت بحلّته الجديدة</string>
-    <string name="welcome_stable_060">صوت أكثر استقرارًا</string>
-    <string name="welcome_stable_body_060">حسّنّا استعادة الصوت بعد الانقطاع وأداء التطبيق عند انشغال الهاتف.</string>
-    <string name="welcome_design_060">مظهر جديد</string>
-    <string name="welcome_design_body_060">اكتشف الشاشة الرئيسية الجديدة واختر لونًا لخلفية أيقونة التطبيق.</string>
     <string name="welcome_recommended_060">الأداء الموصى به</string>
     <string name="welcome_recommended_body_060">يضبط الوضع الذكي التخزين المؤقت واستهلاك المعالج بما يناسب هاتفك.</string>
     <string name="welcome_louder_060">صوت أعلى</string>
     <string name="welcome_louder_body_060">ضخّم الصوت حتى ‎+20 dB، دائمًا أو عند إيقاف مؤثرات الهاتف فقط.</string>
     <string name="welcome_continue_060">متابعة</string>
-    <string name="welcome_rate_060">ادعم سُكوت بتقييمه على Google Play</string>
-    <string name="welcome_failed_060">تعذّر فتح Google Play.</string>
+    <string name="welcome_rate_061">قيّم سُكوت</string>
+    <string name="welcome_failed_061">تعذّر فتح Google Play.</string>
 </resources>

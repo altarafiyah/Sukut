@@ -84,9 +84,16 @@ struct TrayPopupTests {
   static void Run(const std::filesystem::path& output) {
     if(!output.empty())std::filesystem::create_directories(output);
     Geometry();std::string selected;
-    TrayPopup popup(GetModuleHandleW(nullptr),{[](int){},[]{},[](int){},[](const auto&){},[&](const auto& id){selected=id;}});
+    TrayPopup popup(GetModuleHandleW(nullptr),{[](int){},[]{},[](const auto&){},[&](const auto& id){selected=id;}});
     int refreshes=0;popup.actions_.refresh_apps=[&]{++refreshes;};
-    Check(std::wstring(popup.BufferGlyph(0))!=popup.BufferGlyph(1) && std::wstring(popup.BufferGlyph(1))!=popup.BufferGlyph(2),"buffering icon does not follow all three levels");
+    // The power button stands exactly in the middle, and every control keeps the same distance to both edges.
+    for(UINT dpi:{96U,120U,144U,192U}) {
+      Open(popup,true,false,3,dpi);RECT whole{},power{};GetClientRect(popup.hwnd_,&whole);
+      GetWindowRect(popup.buttons_[0],&power);MapWindowPoints(nullptr,popup.hwnd_,reinterpret_cast<POINT*>(&power),2);
+      Check(std::abs(power.left-(whole.right-power.right))<=1,"power button is not in the middle");
+      for(int n:{4,5,6}){RECT row{};GetWindowRect(popup.buttons_[n],&row);MapWindowPoints(nullptr,popup.hwnd_,reinterpret_cast<POINT*>(&row),2);Check(std::abs(row.left-(whole.right-row.right))<=1,"a row is not in the middle");}
+      popup.Close();
+    }
     int background_commits=0,last_background=0;
     popup.actions_.set_background=[&](int value){++background_commits;last_background=value;};
     for(bool dark:{false,true})for(bool arabic:{false,true})for(UINT dpi:{96U,144U,192U}) {
@@ -150,7 +157,7 @@ struct TrayPopupTests {
       for(const Look look:{Look{true,false,3,false,"flyout-dark-ltr-on"},Look{true,false,2,false,"flyout-dark-ltr-optimized"},Look{true,true,0,false,"flyout-dark-rtl-off"},
                            Look{false,false,1,true,"flyout-light-ltr-standby"},Look{false,true,2,false,"flyout-light-rtl-on"}}) {
         Open(popup,look.dark,look.arabic,3);popup.model_.mode=look.mode;popup.model_.preferred=2;popup.model_.standby=look.standby;
-        popup.model_.status=look.mode==0?L"Off":look.standby?L"Standby · nothing playing":L"Active";popup.model_.buffering=1;
+        popup.model_.status=look.mode==0?L"Off":look.standby?L"Standby · nothing playing":L"Active";
         popup.model_.outputs.push_back({"spk",L"Speakers (Realtek(R) Audio)"});popup.model_.output="spk";
         popup.ApplyTexts();popup.Layout();popup.Position();RenderWhole(popup,output/(std::string(look.name)+".bmp"));popup.Close();
       }
@@ -166,7 +173,7 @@ struct TrayPopupTests {
     Check(GetGuiResources(GetCurrentProcess(),GR_USEROBJECTS)==user,"popup USER handles accumulate");
     Check(final<=before+8*1024*1024 && final<=after+2*1024*1024,"popup private memory keeps growing");
     std::cout<<"PASS slim scrollbar: dark/light, RTL/LTR, 100/150/200% DPI, wheel, page click, keyboard selection and all rows reachable\n";
-    std::cout<<"PASS buffering glyphs, native Optimized slider -20..+10 dB, no commands during drag, one release commit and resource cleanup\n";
+    std::cout<<"PASS centred controls, native Optimized slider -20..+10 dB, no commands during drag, one release commit and resource cleanup\n";
     std::cout<<"PASS 120 open/render/close cycles; GDI="<<gdi<<", USER="<<user<<", private bytes before="<<before<<", after60="<<after<<", after120="<<final<<"\n";
   }
 };

@@ -1,5 +1,5 @@
 <UserControl x:Class="Sukut.ShellView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:Sukut" xmlns:toolkit="using:CommunityToolkit.WinUI.Controls" FontFamily="{StaticResource ContentControlThemeFontFamily}" FontSize="14">
- <Grid x:Name="Viewport" SizeChanged="Density_SizeChanged"><Grid x:Name="Root" HorizontalAlignment="Left" VerticalAlignment="Top" KeyboardAcceleratorPlacementMode="Hidden" SizeChanged="PageViewport_SizeChanged" UseLayoutRounding="True" Background="Transparent">
+ <Grid x:Name="Viewport"><Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" SizeChanged="PageViewport_SizeChanged" UseLayoutRounding="True" Background="Transparent">
   <Grid.KeyboardAccelerators>
    <KeyboardAccelerator Key="Escape" Invoked="DesktopBack_Invoked"/>
    <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="DesktopBack_Invoked"/>
@@ -23,10 +23,16 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Stretch">
      <Grid RowSpacing="12">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <StackPanel Spacing="5">
+      <StackPanel x:Name="RailTop" Spacing="5">
       <Button x:Name="DesktopHomeItem" Tag="0" Style="{StaticResource RailLink}" AutomationProperties.AutomationId="HomePage" Click="Navigation_Click">
        <Grid ColumnSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M3 10V14 M7 6V18 M12 2V22 M17 6V18 M21 10V14" Stroke="{Binding Foreground,ElementName=DesktopHomeItem}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
+        <TextBlock Grid.Column="1" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+       </Grid>
+      </Button>
+      <Button x:Name="FilesNav" Tag="6" Style="{StaticResource RailLink}" AutomationProperties.AutomationId="FilesNav" Click="Navigation_Click">
+       <Grid ColumnSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M2 7Q2 5 4 5H9L11.5 7.5H20Q22 7.5 22 9.5V18Q22 20 20 20H4Q2 20 2 18Z" Stroke="{Binding Foreground,ElementName=FilesNav}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
         <TextBlock Grid.Column="1" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
        </Grid>
       </Button>
@@ -43,7 +49,7 @@
        </Grid>
       </Button>
       </StackPanel>
-      <StackPanel Grid.Row="1" Spacing="5" VerticalAlignment="Bottom" Margin="0,0,0,14">
+      <StackPanel x:Name="RailBottom" Grid.Row="1" Spacing="5" VerticalAlignment="Bottom" Margin="0,0,0,14">
       <Button x:Name="NewsNav" Tag="2" Style="{StaticResource RailLink}" AutomationProperties.AutomationId="NewsNav" Click="Navigation_Click">
        <Grid ColumnSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Data="M10 5L12.5 12L20 14L12.5 16L10 23L8 16L1 14L8 12Z M18 1V9 M14 5H22" Stroke="{Binding Foreground,ElementName=NewsNav}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox>
@@ -67,7 +73,7 @@
     </ScrollViewer>
    </Grid>
    <Grid Grid.Column="1" x:Name="DesktopContent" SizeChanged="PageViewport_SizeChanged">
-  <Grid x:Name="PageHost" Margin="24,16,24,0" HorizontalAlignment="Center">
+  <Grid x:Name="PageHost" Margin="0,16,0,0">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <Grid x:Name="SubPageHeader" Visibility="Collapsed" ColumnSpacing="10" Margin="0,0,0,22">
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -78,15 +84,12 @@
    </Grid>
    <Grid x:Name="PageBody" Grid.Row="1">
 
-<ScrollViewer x:Name="HomePanel" Margin="0,0,-18,0" x:Load="{x:Bind View.HomeLoaded, Mode=OneWay}" Loaded="HomePanel_Loaded" Unloaded="Home_Unloaded" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
- <StackPanel x:Name="HomeLayout" Spacing="18" Padding="0,0,18,20" SizeChanged="HomeLayout_SizeChanged">
+<ScrollViewer x:Name="HomePanel" x:Load="{x:Bind View.HomeLoaded, Mode=OneWay}" Loaded="HomePanel_Loaded" Unloaded="Home_Unloaded" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+ <StackPanel x:Name="HomeLayout" Spacing="18" Padding="0,0,0,20" SizeChanged="HomeLayout_SizeChanged">
   <Grid ColumnSpacing="8">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <TextBlock x:Name="HomeTitle" FontSize="33" FontWeight="Bold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1"/>
    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-    <Button x:Name="PerformanceHelp" Width="32" Height="32" MinWidth="30" MinHeight="30" Padding="0" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="{ThemeResource SecondaryText}" Style="{StaticResource ToolbarIconButton}" Click="PerformanceHelp_Click" AutomationProperties.AutomationId="PerformanceHelp">
-     <FontIcon Glyph="&#xE9CE;" FontSize="18"/>
-    </Button>
    <Button Style="{StaticResource SoftCard}" x:Name="PerformanceButton" MinHeight="42" Click="Performance_Click" CornerRadius="22" Padding="14,9" AutomationProperties.AutomationId="Performance">
     <StackPanel Orientation="Horizontal" Spacing="9"><Viewbox x:Name="BrainIcon" Width="22" Height="22" FlowDirection="LeftToRight"><Canvas Width="32" Height="32"><Path Data="M16,7 C16,2 9,2 8,7 C4,7.8 3,11 4.5,14 C1.5,16 2,21 5.6,22 C5.6,25 8,26.5 10,26.4 C12,30 16,28 16,25 Z M16,7 C16,2 23,2 24,7 C28,7.8 29,11 27.5,14 C30.5,16 30,21 26.4,22 C26.4,25 24,26.5 22,26.4 C20,30 16,28 16,25 M8,7 Q8,10 11,10 M4.5,14 Q8,13 9,17 M5.6,22 Q8,21.8 9,20.5 M16,13 Q12,13 12,16 M16,21 Q12,20 11,23 M16,11 H21 V8.5 M16,16 H24 M16,21 H21 V23.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="2.1"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Offset="0" Color="#00B8AC"/><GradientStop Offset=".28" Color="#00A5D8"/><GradientStop Offset=".53" Color="#3382F6"/><GradientStop Offset=".78" Color="#5862EB"/><GradientStop Offset="1" Color="#7852DC"/></LinearGradientBrush></Path.Stroke></Path><Path Data="M19,9a2,2 0,1 0,4 0a2,2 0,1 0,-4 0 M22,16a2,2 0,1 0,4 0a2,2 0,1 0,-4 0 M19,23a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" Fill="#6664EF"/></Canvas></Viewbox><TextBlock x:Name="PerformanceLabel" VerticalAlignment="Center" Foreground="{ThemeResource Spectrum}" FontWeight="Medium"/><FontIcon Glyph="&#xE76C;" FontSize="12" MirroredWhenRightToLeft="True"/></StackPanel>
    </Button>
@@ -94,7 +97,7 @@
   </Grid>
   <Border x:Name="PowerCard" CornerRadius="20" Height="212" BorderThickness="1" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}">
    <Grid>
-    <Viewbox x:Name="WaveHost" Stretch="Fill" IsHitTestVisible="False" FlowDirection="LeftToRight"><Grid Width="900" Height="232"><Canvas x:Name="WaveCanvas" Width="900" Height="232"/><Line x:Name="RestLine" X2="900" Y1="98" Y2="98" StrokeThickness="1.6"/></Grid></Viewbox>
+    <Grid x:Name="WaveHost" IsHitTestVisible="False" FlowDirection="LeftToRight"><Grid.RowDefinitions><RowDefinition Height="98*"/><RowDefinition Height="134*"/></Grid.RowDefinitions><Canvas x:Name="WaveCanvas" Grid.RowSpan="2"/><Line x:Name="RestLine" Grid.Row="1" X2="1" Stretch="Fill" Height="1.6" Margin="0,-0.8,0,0" VerticalAlignment="Top" StrokeThickness="1.6"/></Grid>
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,10">
      <Grid HorizontalAlignment="Center" Padding="16">
       <Ellipse x:Name="OuterRing" Margin="-16" Opacity="0.06"/>
@@ -176,8 +179,8 @@
   </StackPanel>
  </StackPanel>
 </ScrollViewer>
-    <ScrollViewer x:Name="SettingsPanel" Margin="0,0,-18,0" AutomationProperties.AutomationId="SettingsPanel" x:Load="{x:Bind View.SettingsLoaded, Mode=OneWay}" Loaded="SettingsPanel_Loaded" ViewChanged="SettingsPanel_ViewChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-     <StackPanel Spacing="14" Padding="0,0,18,16">
+    <ScrollViewer x:Name="SettingsPanel" AutomationProperties.AutomationId="SettingsPanel" x:Load="{x:Bind View.SettingsLoaded, Mode=OneWay}" Loaded="SettingsPanel_Loaded" ViewChanged="SettingsPanel_ViewChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+     <StackPanel x:Name="SettingsLayout" Spacing="14" Padding="0,0,0,16">
       <TextBlock Loaded="Typography_Loaded" x:Name="SettingsHeading" Visibility="Collapsed" Style="{StaticResource TitleTextBlockStyle}"/>
       <StackPanel x:Name="AppearanceGroup" Spacing="12">
        <TextBlock Loaded="Typography_Loaded" x:Name="GeneralSettingsHeading" FontSize="18" FontWeight="SemiBold"/>
@@ -189,7 +192,7 @@
          <RadioButton x:Name="SystemTheme" Style="{StaticResource Segment}"/><RadioButton x:Name="LightTheme" Style="{StaticResource Segment}"/><RadioButton x:Name="DarkTheme" Style="{StaticResource Segment}"/>
         </RadioButtons></toolkit:SettingsCard>
         <toolkit:SettingsCard x:Name="BackgroundCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE793;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><StackPanel Orientation="Horizontal" Spacing="18">
-         <Button x:Name="TintButton" Click="TintButton_Click" Visibility="Collapsed" Padding="13,8">
+         <Button x:Name="TintButton" Style="{StaticResource SoftCard}" CornerRadius="10" MinHeight="38" Click="TintButton_Click" Visibility="Collapsed" Padding="13,8">
           <StackPanel Orientation="Horizontal" Spacing="9"><Ellipse x:Name="TintDot" Width="18" Height="18" Stroke="{ThemeResource SecondaryText}"/><TextBlock x:Name="PickColorLabel"/></StackPanel>
          </Button>
          <ToggleSwitch x:Name="TintSwitch" Toggled="Tint_Toggled" VerticalAlignment="Center"/>
@@ -201,7 +204,7 @@
            <TextBlock x:Name="AppIconHeading" FontSize="16" FontWeight="SemiBold"/>
            <TextBlock x:Name="AppIconNote" TextWrapping="Wrap" Foreground="{ThemeResource SecondaryText}"/>
           </StackPanel>
-          <Button x:Name="ChangeIcon" Grid.Column="2" Click="ChangeIcon_Click" VerticalAlignment="Center"/>
+          <Button x:Name="ChangeIcon" Style="{StaticResource SoftCard}" CornerRadius="10" MinHeight="38" FontWeight="SemiBold" Grid.Column="2" Click="ChangeIcon_Click" VerticalAlignment="Center"/>
          </Grid>
         </Border>
        </StackPanel>
@@ -209,21 +212,22 @@
       <StackPanel x:Name="AudioGroup" Spacing="12">
        <TextBlock Loaded="Typography_Loaded" x:Name="AudioSettingsHeading" FontSize="18" FontWeight="SemiBold"/>
        <Border Padding="18,16" CornerRadius="14" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" BorderThickness="1"><StackPanel Spacing="6">
-        <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><FontIcon Glyph="&#xE994;" FontSize="20" Foreground="{ThemeResource ModeOptimizedBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="AmplificationHeading" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/><StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12"><TextBlock VerticalAlignment="Center" x:Name="AmplificationValue"  Grid.Column="2" Foreground="{ThemeResource ModeOptimizedBrush}" FontWeight="SemiBold" FlowDirection="LeftToRight"/><ToggleSwitch x:Name="GainSwitch" Toggled="Gain_Toggled" OnContent="" OffContent="" MinWidth="42"/></StackPanel></Grid>
+        <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><FontIcon Glyph="&#xE994;" FontSize="20" Foreground="{ThemeResource ModeOptimizedBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="AmplificationHeading" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"/><StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12"><TextBlock VerticalAlignment="Center" x:Name="AmplificationValue" Foreground="{ThemeResource ModeOptimizedBrush}" FontWeight="SemiBold" FlowDirection="LeftToRight"/><ToggleSwitch x:Name="GainSwitch" Toggled="Gain_Toggled" OnContent="" OffContent="" MinWidth="42"/></StackPanel></Grid>
         <local:ReleasedSlider Style="{StaticResource LevelSlider}" x:Name="AmplificationSlider" Minimum="1" Maximum="20" StepFrequency="1" Value="6" ValueChanged="Amplification_Changed" ValueCommitted="Amplification_Committed" IsThumbToolTipEnabled="True"/>
         <TextBlock Loaded="Typography_Loaded" x:Name="AmplificationNote" FontSize="14" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SecondaryText}"/>
        </StackPanel></Border>
         <TextBlock x:Name="AppSectionTitle" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,0"/>
-        <toolkit:SettingsCard x:Name="CompactCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE740;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><ToggleSwitch x:Name="CompactSwitch" Toggled="Compact_Toggled"/></toolkit:SettingsCard>
+        <toolkit:SettingsCard x:Name="SizeCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE740;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><ComboBox x:Name="SizeChoice" MinWidth="150" SelectionChanged="Size_Changed" AutomationProperties.AutomationId="InterfaceSize"/></toolkit:SettingsCard>
+        <toolkit:SettingsCard x:Name="StartupCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7E8;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><ToggleSwitch x:Name="StartupSwitch" Toggled="Startup_Toggled" AutomationProperties.AutomationId="StartWithWindows"/></toolkit:SettingsCard>
         <toolkit:SettingsCard x:Name="TrayCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE73F;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><ToggleSwitch x:Name="TraySwitch" IsOn="True" Toggled="TraySwitch_Toggled"/></toolkit:SettingsCard>
-       <toolkit:SettingsCard x:Name="SetupCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A5;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><Button x:Name="RunSetupButton" Click="RunSetup_Click"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE768;" FontSize="16"/><TextBlock Loaded="Typography_Loaded" x:Name="RunSetupLabel"/></StackPanel></Button></toolkit:SettingsCard>
+       <toolkit:SettingsCard x:Name="SetupCard" MinHeight="72" Padding="18,12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14"><toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8A5;" FontSize="16"/></toolkit:SettingsCard.HeaderIcon><Button x:Name="RunSetupButton" Style="{StaticResource SoftCard}" CornerRadius="10" MinHeight="38" FontWeight="SemiBold" Click="RunSetup_Click"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE768;" FontSize="16"/><TextBlock Loaded="Typography_Loaded" x:Name="RunSetupLabel"/></StackPanel></Button></toolkit:SettingsCard>
       </StackPanel>
       <StackPanel x:Name="HelpGroup" Spacing="12">
-       <Button x:Name="HelpModes" Click="ModeHelp_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,14" CornerRadius="12"/>
+       <Button x:Name="HelpModes" Style="{StaticResource SoftCard}" FontWeight="SemiBold" Click="ModeHelp_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,14" CornerRadius="12"/>
        <TextBlock Loaded="Typography_Loaded" x:Name="HelpSettingsHeading" Style="{StaticResource SectionLabel}"/>
        <Border Style="{StaticResource SetupGuideCard}" Padding="8"><Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Button x:Name="CablePanelButton" Click="OpenCablePanel_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40"><StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE713;" FontSize="18" Foreground="{ThemeResource ModeOptimizedBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="CablePanelLabel" VerticalAlignment="Center"/></StackPanel></Button>
-        <Button x:Name="SoundSettingsButton" Grid.Column="1" Click="OpenSoundSettings_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40"><StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE767;" FontSize="18" Foreground="{ThemeResource ModeHalalBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="SoundSettingsLabel" VerticalAlignment="Center"/></StackPanel></Button>
+        <Button x:Name="CablePanelButton" Style="{StaticResource SoftCard}" Click="OpenCablePanel_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40"><StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE713;" FontSize="18" Foreground="{ThemeResource ModeOptimizedBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="CablePanelLabel" VerticalAlignment="Center"/></StackPanel></Button>
+        <Button x:Name="SoundSettingsButton" Style="{StaticResource SoftCard}" Grid.Column="1" Click="OpenSoundSettings_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="40"><StackPanel Orientation="Horizontal" Spacing="10"><FontIcon Glyph="&#xE767;" FontSize="18" Foreground="{ThemeResource ModeHalalBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="SoundSettingsLabel" VerticalAlignment="Center"/></StackPanel></Button>
        </Grid></Border>
        <Border x:Name="EffectsHelp" Style="{StaticResource SetupGuideCard}" Padding="12,10"><Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <FontIcon Glyph="&#xE7F6;" FontSize="20" Foreground="{ThemeResource ModeHalalBrush}" VerticalAlignment="Top"/>
@@ -268,6 +272,7 @@
       </StackPanel>
      </StackPanel>
     </ScrollViewer>
+    <ContentControl x:Name="FilePanel" Visibility="Collapsed" IsTabStop="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
     <UserControl x:Name="PhonePanel" x:Load="{x:Bind View.PhoneLoaded, Mode=OneWay}" Loaded="PhonePanel_Loaded" Unloaded="PhonePanel_Unloaded"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><ScrollViewer x:Name="PhoneScroll" Margin="0,0,-18,0" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PhoneContent" Spacing="16" Padding="0,0,18,12"/></ScrollViewer><Border x:Name="PhoneFooter" Grid.Row="2" Padding="0,12,0,12" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource PanelStroke}"/></Grid></UserControl>
    </Grid>
   </Grid>
@@ -332,7 +337,7 @@
                         </StackPanel>
                         <StackPanel x:Name="SetupReadyPage" Visibility="Collapsed" Spacing="16">
                             <TextBlock Loaded="Typography_Loaded" x:Name="SetupReadyTitle" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <Border Style="{StaticResource SetupGuideCard}"><Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><FontIcon Glyph="&#xE708;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="SetupRestHint" Grid.Column="1" TextWrapping="Wrap"/></Grid></Border>
+                            <Border Style="{StaticResource SetupGuideCard}"><Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><FontIcon Glyph="&#xE8B2;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/><TextBlock Loaded="Typography_Loaded" x:Name="SetupRestHint" Grid.Column="1" TextWrapping="Wrap"/></Grid></Border>
                             <TextBlock Loaded="Typography_Loaded" x:Name="SetupReadyDevice" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Loaded="Typography_Loaded" x:Name="SetupRoutingHint" TextWrapping="Wrap" Foreground="{ThemeResource SecondaryText}" />
                             <Border Style="{StaticResource SetupGuideCard}">

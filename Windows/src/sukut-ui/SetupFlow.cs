@@ -17,7 +17,8 @@ public sealed partial class ShellView
         _setupVisible = true; _setupStep = 0; _skipCableStep = CableReady; StopBrand();
         bool previous = _applying; _applying = true;
         DesktopNavigation.Visibility = Visibility.Collapsed;
-        View.HomeLoaded = View.SettingsLoaded = View.PhoneLoaded = false;
+        LetGoOfPages();
+        ShowFilePage(false);
         View.SetupLoaded = true;
         _applying = previous;
     }
@@ -51,12 +52,12 @@ public sealed partial class ShellView
         RenderHeadphoneEffects(SetupEffectsText);
         SetupPhysicalHint.Text = L("Choose the speakers or headphones you listen through. Sukut also follows the output you choose in Windows.", "اختر سماعاتك الفعلية هنا. يتولى سُكوت التوجيه عبر VB-CABLE تلقائيًا عند اختيار وضع.");
         SetupReadyTitle.Text = L("You’re ready", "أنت جاهز");
-        SetupRestHint.Text = L("When nothing is playing, Sukut rests to save power. You can leave it on in the background.", "عندما لا يُشغَّل أي صوت، يرتاح سُكوت لتوفير الطاقة. يمكنك تركه يعمل في الخلفية.");
-        SetupRoutingHint.Text = L("Choose a mode on Home. Sukut routes audio automatically.", "اختر وضعًا من الرئيسية. يحوّل سُكوت الصوت إلى VB-CABLE تلقائيًا.");
-        SetupHalalHint.Text = L("Music Filter — removes music and improves speech clarity.", "مرشّح الموسيقى — يزيل الموسيقى ويحسّن وضوح الكلام.");
-        SetupStrictHint.Text = L("Strict — the strongest music removal, muting music and background. Some sound effects may be removed too.", "صارم — أقوى إزالة للموسيقى مع كتم الموسيقى والخلفية. قد تختفي بعض المؤثرات الصوتية أيضًا.");
-        SetupOptimizedHint.Text = L("Custom Mix — mutes music. Adjust background sounds with its Home slider.", "مزج مخصّص — يكتم الموسيقى. اضبط أصوات الخلفية من شريطه في الرئيسية.");
-        SetupOffHint.Text = L("OFF — stops processing and uses your selected playback device.", "إيقاف — يوقف المعالجة ويستخدم جهاز التشغيل المختار.");
+        SetupRestHint.Text = L("Filter your files too. Open “Filter a file” in the side menu and drop a video or a recording there.", "رشّح ملفاتك أيضًا. افتح «ترشيح ملف» من القائمة الجانبية وأفلت فيه مقطعًا أو تسجيلًا.");
+        SetupRoutingHint.Text = L("Choose a mode on Home to begin.", "اختر وضعًا من الرئيسية لتبدأ.");
+        SetupHalalHint.Text = L("Music Filter: the music goes, everything else stays.", "مرشّح الموسيقى: تختفي الموسيقى ويبقى ما سواها.");
+        SetupStrictHint.Text = L("Strict: only speech.", "صارم: الكلام وحده.");
+        SetupOptimizedHint.Text = L("Custom Mix: you set the background level.", "مزج مخصّص: تحدّد أنت مستوى الخلفية.");
+        SetupOffHint.Text = L("Off: your sound as it is.", "متوقف: صوتك كما هو.");
         SetupTrayHint.Text = _preferences.CloseToTray ? L("Closing keeps Sukut in the tray. Use its menu to open, stop, or exit.", "يبقى سُكوت في منطقة الإشعارات عند الإغلاق. من قائمته يمكنك الفتح أو الإيقاف أو الخروج.") : L("Closing exits Sukut and restores normal audio.", "يخرج إغلاق النافذة من سُكوت ويعيد الصوت العادي.");
         SetupReadyVolumeHint.Text = L("Use Windows Sound to switch speakers or headphones.", "\u0627\u0633\u062a\u062e\u062f\u0645 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0635\u0648\u062a \u0648\u064a\u0646\u062f\u0648\u0632 \u0644\u062a\u0628\u062f\u064a\u0644 \u0627\u0644\u0633\u0645\u0627\u0639\u0627\u062a \u0623\u0648 \u0645\u0643\u0628\u0651\u0631 \u0627\u0644\u0635\u0648\u062a.");
         SetupBackButton.Content = L("Back", "السابق");

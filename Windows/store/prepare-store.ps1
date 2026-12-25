@@ -38,9 +38,13 @@ New-Item -ItemType Directory -Force -Path $inputRoot,(Join-Path $inputRoot 'logo
 # Standard Windows resource generation from the existing approved app icon.
 # This preserves the design; no new or generative icon replaces the brand.
 Add-Type -AssemblyName System.Drawing
-$ico = [Drawing.Icon]::new((Join-Path $windowsRoot 'src\sukut-ui\Assets\AppIcons\blue-black.ico'),256,256)
-$sourceIcon = $ico.ToBitmap()
-$ico.Dispose()
+# Read the largest picture straight from the icon file. Drawing.Icon cannot
+# convert the PNG-compressed 256-pixel picture on every system.
+$iconBytes = [IO.File]::ReadAllBytes((Join-Path $windowsRoot 'src\sukut-ui\Assets\AppIcons\blue-black.ico'))
+$entry = 0..([BitConverter]::ToUInt16($iconBytes,4)-1) | ForEach-Object { 6+16*$_ } | Where-Object { $iconBytes[$_] -eq 0 } | Select-Object -First 1
+if ($null -eq $entry) { throw 'The app icon has no 256-pixel picture.' }
+$iconStream = [IO.MemoryStream]::new($iconBytes,[BitConverter]::ToInt32($iconBytes,$entry+12),[BitConverter]::ToInt32($iconBytes,$entry+8))
+$sourceIcon = [Drawing.Bitmap]::new($iconStream)
 $logoDirectory = Join-Path $inputRoot 'logos'
 $resources = [ordered]@{
     'Square44x44Logo.png'=44; 'Square150x150Logo.png'=150; 'StoreLogo.png'=50; 'AppTile-300.png'=300; 'AppIcon-512.png'=512

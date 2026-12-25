@@ -13,7 +13,7 @@
 
 <a id="download"></a>
 
-**ويندوز 0.6.0** متاح الآن كنسخة محمولة عبر الرابط أدناه. قد يعرض متجر مايكروسوفت إصدارًا أقدم. يضبط الوضع الذكي الأداء تلقائيًا، ويمكنك اختيار الإعدادات يدويًا.
+**ويندوز 0.6.1** متاح الآن كنسخة محمولة عبر الرابط أدناه. قد يعرض متجر مايكروسوفت إصدارًا أقدم. يضبط الوضع الذكي الأداء تلقائيًا، ويمكنك اختيار الإعدادات يدويًا.
 
 ## التنزيل
 
@@ -26,15 +26,15 @@
 
 | المنصة | التنزيل | المتطلبات |
 | --- | --- | --- |
-| ويندوز | [ZIP 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
-| أندرويد | [APK 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-code103-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
-| لينكس | [Flatpak 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-x86_64.flatpak) · [.deb 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.6.0-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
+| ويندوز | [ZIP 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
+| أندرويد | [APK 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-code104-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
+| لينكس | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/sukut_0.6.1-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
 [اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md) · [تفعيل أندرويد بالكمبيوتر وحل مشاكل الاتصال](docs/Android-activation.md) · [دليل بناء إصدار أندرويد](docs/Android-release-builds.md)
 
-للحصول على الإصدار 0.6.0، استخدم حزمة Flatpak أو حزمة DEB لأوبونتو 26.04 فأحدث. قد تعرض قناة سناب المستقرة إصدارًا أقدم.
+للحصول على الإصدار 0.6.1، استخدم حزمة Flatpak أو حزمة DEB لأوبونتو 26.04 فأحدث. قد تعرض قناة سناب المستقرة إصدارًا أقدم.
 
-[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid)
+[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/SukutToggle-2.2.3.plasmoid)
 [أحدث إصدار وبصمات التحقق](https://github.com/altarafiyah/Sukut/releases/latest) · [الإصدارات السابقة](https://github.com/altarafiyah/Sukut/releases).
 
 
@@ -66,7 +66,7 @@
 </div>
 
 ```bash
-flatpak install --user ./Sukut-0.6.0-x86_64.flatpak
+flatpak install --user ./Sukut-0.6.1-x86_64.flatpak
 ```
 
 <div lang="ar" dir="rtl">

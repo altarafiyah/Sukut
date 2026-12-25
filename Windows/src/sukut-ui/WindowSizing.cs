@@ -10,12 +10,12 @@ internal static class WindowSizing
     private sealed class DpiState { internal uint Value; internal int WorkWidth, WorkHeight; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, DpiState> States = new();
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
-    internal static void Initialize(Window window)
+    internal static void Initialize(Window window, double size)
     {
         IntPtr handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
         double scale = GetDpiForWindow(handle) / 96.0;
         // Leave the window frame outside the 1300 × 856 design surface.
-        int width = (int)Math.Round(1316 * scale), height = (int)Math.Round(865 * scale);
+        int width = (int)Math.Round(1316 * size * scale), height = (int)Math.Round(865 * size * scale);
         UpdateMinimum(window);
         var work = DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
         width=Math.Min(width, Math.Max((int)(420*scale), work.Width-(int)(40*scale)));

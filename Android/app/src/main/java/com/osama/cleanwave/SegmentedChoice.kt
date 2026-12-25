@@ -75,7 +75,10 @@ internal class SegmentedChoice(
         }
         if (width > 0 && segments.isNotEmpty()) {
             val cell = (width - paddingLeft - paddingRight).toFloat() / segments.size
-            val fits = segments.all { it.paint.measureText(it.text.toString()) + it.compoundPaddingLeft + it.compoundPaddingRight <= cell }
+            val fits = segments.all {
+                val picture = it.compoundDrawablesRelative[0]?.let { icon -> icon.bounds.width() + it.compoundDrawablePadding } ?: 0
+                it.paint.measureText(it.text.toString()) + picture + ui.dp(12) <= cell
+            }
             val next = if (ui.compact || !fits) VERTICAL else HORIZONTAL
             if (orientation != next) {
                 orientation = next
@@ -83,6 +86,15 @@ internal class SegmentedChoice(
             }
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        // A picture stands beside its name, and both are in the middle together.
+        var moved = false
+        for (segment in segments) {
+            val picture = segment.compoundDrawablesRelative[0] ?: continue
+            val content = picture.bounds.width() + segment.compoundDrawablePadding + ceil(segment.paint.measureText(segment.text.toString())).toInt()
+            val side = maxOf(ui.dp(6), (segment.measuredWidth - content) / 2)
+            if (segment.paddingLeft != side || segment.paddingRight != side) { segment.setPadding(side, segment.paddingTop, side, segment.paddingBottom); moved = true }
+        }
+        if (moved) super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun select(index: Int) {

@@ -31,6 +31,7 @@ namespace {
 constexpr const char* kConfiguredSink = "default.configured.audio.sink";
 constexpr const char* kEffectiveSink = "default.audio.sink";
 constexpr const char* kTargetObject = "target.object";
+constexpr const char* kFilePreviewName = "sukut-file-preview";  // media/MediaFile.h
 constexpr const char* kTargetNode = "target.node";
 constexpr const char* kPlaybackName = "sukut_playback";
 constexpr std::uint32_t kRingFrames = 16384;  // ~341 ms
@@ -490,6 +491,7 @@ bool PipeWireBridge::IsSourceStream(const Node& node) const {
 // playing half of a filter or loopback (whose client also owns a sink).
 bool PipeWireBridge::IsAppStream(std::uint32_t, const Node& node) const {
   if (node.media_class != "Stream/Output/Audio" || node.name == kPlaybackName) return false;
+  if (node.name == kFilePreviewName) return false;  // "Filter a file" plays past Sukut on purpose
   if (ProcessOf(node) == static_cast<std::uint32_t>(::getpid()) || OwnsSink(node.client)) return false;
   return Lower(node.app).find("easyeffects") == std::string::npos && Lower(node.app) != "easy effects";
 }

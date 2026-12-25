@@ -11,7 +11,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The launcher icon chooser: a preview, the designs three in a row and the colours four in a row. */
+/** The launcher icon chooser: a preview, the designs three in a row and the colours four in a row. Pictures say enough; the names are for screen readers. */
 internal object AppIconPicker {
     fun name(context: Context) = context.getString(AppIcon.markName(AppIcon.mark(context))) + (if (context.resources.configuration.locales[0].language == "ar") "، " else ", ") +
         context.getString(AppIcon.colorName(AppIcon.color(context)))
@@ -19,7 +19,6 @@ internal object AppIconPicker {
     fun show(activity: Activity, onChange: () -> Unit): Dialog {
         val ui = MobileUi(activity)
         val preview = ImageView(activity).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        val current = ui.text("", 14f, color = ui.secondary).apply { tag = "app_icon_current" }
         val marks = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; tag = "app_icon_marks" }
         val colors = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; tag = "app_icon_colors" }
         fun fill() {
@@ -28,10 +27,10 @@ internal object AppIconPicker {
                 if (newMark == mark && newColor == color) return
                 AppIcon.choose(activity, newMark, newColor); fill(); onChange()
             }
-            preview.setImageDrawable(AppIcon.tile(activity)); current.text = name(activity)
+            preview.setImageDrawable(AppIcon.tile(activity))
             grid(ui, marks, AppIcon.MARKS, 3) { key ->
                 val art = ImageView(activity).apply { setImageDrawable(AppIcon.tile(activity, key, color)) }
-                option(ui, art, 60, AppIcon.markName(key), key == mark) { choose(key, color) }
+                option(ui, art, 64, AppIcon.markName(key), key == mark) { choose(key, color) }
             }
             // A visible ring keeps the dark colours readable on a dark sheet.
             val ring = ThemeColors.mix(ui.cardColor, ui.primary, .38f)
@@ -43,7 +42,7 @@ internal object AppIconPicker {
                         setImageResource(R.drawable.ic_check); setColorFilter(Color.WHITE)
                     }
                 }
-                option(ui, dot, 42, AppIcon.colorName(key), key == color) { choose(mark, key) }
+                option(ui, dot, 46, AppIcon.colorName(key), key == color) { choose(mark, key) }
             }
         }
         fill()
@@ -53,11 +52,7 @@ internal object AppIconPicker {
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(preview, LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)))
-                addView(LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(ui.text(R.string.app_icon, 23f, true).apply { isAccessibilityHeading = true })
-                    addView(current, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(4) })
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(18) })
+                addView(ui.text(R.string.app_icon, 23f, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(18) })
             })
             addView(heading(ui, R.string.app_icon_design)); addView(marks)
             addView(heading(ui, R.string.app_icon_color)); addView(colors)
@@ -80,23 +75,19 @@ internal object AppIconPicker {
                 line.forEachIndexed { i, item ->
                     addView(cell(item), LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = ui.dp(8) })
                 }
-            }, LinearLayout.LayoutParams(-1, -2).apply { if (row > 0) topMargin = ui.dp(4) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { if (row > 0) topMargin = ui.dp(8) })
         }
         SukutTypography.apply(into)
     }
 
     private fun option(ui: MobileUi, art: View, size: Int, name: Int, chosen: Boolean, onClick: () -> Unit) =
         LinearLayout(art.context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(ui.dp(4), ui.dp(9), ui.dp(4), ui.dp(8))
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(ui.dp(4), ui.dp(11), ui.dp(4), ui.dp(11))
             background = ui.rounded(if (chosen) ui.palette.accentContainer else Color.TRANSPARENT, 18).apply {
                 if (chosen) setStroke(ui.dp(2), ui.accent)
             }
             addView(art.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(ui.dp(size), ui.dp(size)))
-            addView(ui.text(name, 13f, color = if (chosen) ui.palette.onAccentContainer else ui.secondary).apply {
-                gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
             contentDescription = context.getString(name); isSelected = chosen; isFocusable = true
             ui.springPress(this)
             setOnClickListener { ui.tap(this); onClick() }

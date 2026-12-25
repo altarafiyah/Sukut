@@ -11,8 +11,9 @@
 
 namespace sukut::host {
 
-// Native flyout in the phone layout: title/status with a round power button, three mode
-// tiles, playback rows (buffering, output, source app) and Open Sukut. Built on demand and destroyed on
+// Native flyout: a round power button in the middle with the status below it, three mode
+// tiles, playback rows (output, source app) and Open Sukut. Smart Mode manages the buffering,
+// so that has no row here. Corners follow Windows 11: 8 for the flyout, 4 for its controls. Built on demand and destroyed on
 // close (window, Direct2D and DirectWrite objects included), so nothing of it
 // stays in memory while Sukut runs in the tray. Real BUTTON children keep
 // keyboard navigation and screen-reader names; Direct2D only paints them.
@@ -29,7 +30,6 @@ class TrayPopup {
     int preferred = 1;         // Mode the power button turns on (last used, 1-3)
     std::wstring status;       // e.g. "Active · Music Filter"
     bool attention = false, standby = false;
-    int buffering = 0;
     int optimized_background_db = 0;
   bool advanced_optimized = false;
     std::string output, source_pid = "0";
@@ -39,7 +39,6 @@ class TrayPopup {
   struct Actions {
     std::function<void(int)> select_mode;
     std::function<void()> open_window;
-    std::function<void(int)> set_buffering;
     std::function<void(const std::string&)> set_output, set_source;
     std::function<void()> closed;  // after the flyout and its graphics are released
     std::function<void()> refresh_apps;  // explicit expansion, no idle scan
@@ -74,8 +73,7 @@ class TrayPopup {
   void Paint();
   void PaintToDc(HDC dc);
   void PaintSlider(HDC dc);
-  static const wchar_t* BufferGlyph(int level);
-  static UINT32 BufferColor(int level, bool dark);
+  void DrawPower(float x, float y, float radius, UINT32 color, float alpha);
   void DrawButton(const DRAWITEMSTRUCT& item);
   void ApplyTexts();
   void Position(bool animate = false);
@@ -98,15 +96,14 @@ class TrayPopup {
   Actions actions_;
   Model model_;
   HWND hwnd_ = nullptr;
-  HWND buttons_[8]{}, list_ = nullptr;
+  HWND buttons_[7]{}, list_ = nullptr;
   HWND background_slider_ = nullptr;
   bool background_tracking_ = false, background_hover_ = false;
   int background_preview_ = 0;
   float background_top_ = 0;
-  std::vector<Choice> buffering_choices_;
   RECT anchor_{};
   int expanded_ = -1;
-  float height_ = 414, expansion_height_ = 0, playback_top_ = 216, modes_top_ = 108;
+  float height_ = 0, expansion_height_ = 0, modes_top_ = 0;
   int final_x_ = 0, final_y_ = 0;
   HBRUSH background_brush_ = nullptr;
   int hover_ = -1;

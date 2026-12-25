@@ -22,7 +22,7 @@ internal object TextAccents {
             "التصحيح اللاسلكي" to blue,"تصحيح USB" to blue,"رمز الإقران" to palette.warning,"تفعيل" to blue,"جاهز" to ModeStyle.buffer(0,palette.dark),
             "CPU savings" to blue, "تخفيف حمل المعالج" to blue,
             "Sukut" to gold, "سُكوت" to gold, "Dolby" to blue, "دولبي" to blue,
-            "internet" to blue, "الإنترنت" to blue, "Without the music" to gold, "بلا موسيقى" to gold,
+            "internet" to blue, "الإنترنت" to blue, "in real time" to blue, "مباشرةً" to blue, "without activation" to blue, "دون تفعيل" to blue, "Without the music" to gold, "بلا موسيقى" to gold,
             context.getString(R.string.voice) to green, context.getString(R.string.music) to gold,
             "Music muted" to gold, "Music and background muted" to gold, "الموسيقى مكتومة" to gold, "الموسيقى والخلفية مكتومتان" to gold, "delay" to gold, "تأخير" to gold, "faster" to blue, "أسرع" to blue, "steadier" to green, "أثبت" to green, "phone effects" to blue, "مؤثرات الهاتف" to blue, "Bluetooth" to blue, "بلوتوث" to blue, "Recommended" to green, "موصى به" to green).forEach { (word, color) ->
             var start = plain.indexOf(word, ignoreCase = true)

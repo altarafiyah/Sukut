@@ -1,16 +1,12 @@
-Sukut 0.6.0 beta 2 for Windows x64
+﻿Sukut 0.6.1 for Windows x64
 
-1. Extract the entire ZIP to a new folder.
-2. Restart Windows if Test Mode was just enabled.
-3. Open Install Sukut Cable.exe and approve the Windows administrator prompt.
-4. When setup reports both audio endpoints, open Sukut.exe.
-5. Play audio in the app you want to filter. In Sukut, choose that Source app
-   and press Start. Choose your speakers or headphones with Windows Sound.
+1. Exit an older Sukut from the notification area.
+2. Extract the entire ZIP to a new folder and open Sukut.exe.
+3. To filter what the computer plays, install VB-CABLE once: https://vb-audio.com/Cable/
+4. On Audio, choose the source and your speakers or headphones, then press the round button.
+5. Filter a file works without VB-CABLE: add videos or recordings and choose a mode for each.
 
-This beta filters a selected source app through Sukut Virtual Cable.
-The driver uses a test signature. Windows boots to its normal desktop,
-with Test Mode enabled for the driver trial.
+Keep the app and assets folders together. Your settings are stored in the runtime folder.
 
-Check Sukut Cable.exe checks driver signatures, current Test Mode and device status.
-To remove the test driver, exit Sukut from the tray and open Uninstall Sukut Cable.exe.
-Your application settings are stored in the portable folder.
+أغلق النسخة القديمة من منطقة الإعلام، ثم فك ضغط الملف بالكامل وافتح Sukut.exe.
+لترشيح ما يشغّله الكمبيوتر ثبّت VB-CABLE مرة واحدة. أما «ترشيح ملف» فيعمل بدونه.

@@ -137,11 +137,6 @@ class SukutTabletPerformanceTest {
                     footer(setup, R.string.next); screenshot("setup-$language-1")
                     click(setup, R.string.next); SystemClock.sleep(400); footer(setup, R.string.next); screenshot("setup-$language-2")
                     click(setup, R.string.next); SystemClock.sleep(400); footer(setup, R.string.next); screenshot("setup-$language-3")
-                    setOption(setup.window.decorView, "audio_buffering", 2)
-                    SystemClock.sleep(300); assertEquals(EnginePerformanceConfig.CUSTOM, EnginePerformance.selected(context))
-                    ins.runOnMainSync { views(setup.window.decorView).filterIsInstance<ScrollView>().first().fullScroll(View.FOCUS_DOWN) }
-                    SystemClock.sleep(250)
-                    footer(setup, R.string.next); screenshot("setup-$language-custom")
                     while (views(setup.window.decorView).filterIsInstance<TextView>().none { it.isShown && it.text == setup.getString(R.string.finish_setup) }) {
                         click(setup, R.string.next); SystemClock.sleep(400)
                     }

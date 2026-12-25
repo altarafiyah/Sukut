@@ -152,6 +152,29 @@ SukutWindow::SukutWindow(AdwApplication* app, HostLink* link) : app_(app), link_
       if (gdk_toplevel_get_state(GDK_TOPLEVEL(s)) & GDK_TOPLEVEL_STATE_MINIMIZED) malloc_trim(0);
     }), nullptr);
   }, nullptr);
+  FilePage::Host files;
+  files.engine = DataDir() / "engine";
+  files.levels = [this] {
+    FilePage::Levels levels;
+    levels.mode = std::clamp(selected_mode_, 1, 3);
+    levels.background = state_.background_db;
+    levels.advanced = state_.advanced_optimized;
+    levels.stems[0] = state_.advanced_voice_db;
+    levels.stems[1] = state_.advanced_music_db;
+    levels.stems[2] = state_.advanced_background_db;
+    return levels;
+  };
+  files.live_output = [this] { return state_.mode != 0 ? state_.output : std::string(); };
+  files.keep_note = link_ != nullptr;
+  files_ = std::make_unique<FilePage>(std::move(files));
+  // A copy that is being saved needs this window, so closing asks first.
+  Connect(window_, "close-request", +[](GtkWindow* w, gpointer self) -> gboolean {
+    auto& page = static_cast<SukutWindow*>(self)->Files();
+    if (!page.Saving()) return FALSE;
+    static_cast<SukutWindow*>(self)->ShowPage(Page::Files);
+    page.AskToStop([w] { gtk_window_close(w); });
+    return TRUE;
+  }, this);
   Build();
 }
 
@@ -218,6 +241,7 @@ void SukutWindow::Build() {
   pages_ = gtk_stack_new();
   gtk_stack_set_transition_type(GTK_STACK(pages_), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
   gtk_stack_add_named(GTK_STACK(pages_), BuildAudio(), "audio");
+  gtk_stack_add_named(GTK_STACK(pages_), files_->Build(Ar()), "files");
   gtk_stack_add_named(GTK_STACK(pages_), BuildPhone(), "phone");
   gtk_stack_add_named(GTK_STACK(pages_), BuildSettings(), "settings");
   gtk_stack_add_named(GTK_STACK(pages_),appearance_page_,"appearance");
@@ -309,6 +333,8 @@ GtkWidget* SukutWindow::BuildSidebar() {
   gtk_widget_add_css_class(nav_top_, "navigation-sidebar");
   audio_row_ = row("io.github.altarafiya.Sukut-music-filter-symbolic", L("Audio", "الصوت"));
   gtk_list_box_append(GTK_LIST_BOX(nav_top_), audio_row_);
+  files_row_ = row("folder-symbolic", L("Filter a file", "ترشيح ملف"));
+  gtk_list_box_append(GTK_LIST_BOX(nav_top_), files_row_);
   phone_row_ = row("phone-symbolic", L("Phone", "الهاتف"));
   gtk_list_box_append(GTK_LIST_BOX(nav_top_), phone_row_);
   nav_bottom_ = gtk_list_box_new();
@@ -330,7 +356,7 @@ GtkWidget* SukutWindow::BuildSidebar() {
       auto* s = static_cast<SukutWindow*>(self);
       auto* w=GTK_WIDGET(r);
       if(w==s->help_row_){s->ShowPage(s->page_);s->OpenHelp();}
-      else s->ShowPage(w==s->settings_row_?Page::Settings:w==s->phone_row_?Page::Phone:w==s->appearance_row_?Page::Appearance:w==s->news_row_?Page::News:Page::Audio);
+      else s->ShowPage(w==s->settings_row_?Page::Settings:w==s->phone_row_?Page::Phone:w==s->files_row_?Page::Files:w==s->appearance_row_?Page::Appearance:w==s->news_row_?Page::News:Page::Audio);
       // A floating sidebar closes once a page is chosen; a docked one stays.
       if (adw_overlay_split_view_get_collapsed(ADW_OVERLAY_SPLIT_VIEW(s->split_)))
         adw_overlay_split_view_set_show_sidebar(ADW_OVERLAY_SPLIT_VIEW(s->split_), FALSE);
@@ -972,6 +998,7 @@ GtkWidget* SukutWindow::BuildSettings() {
   GtkWidget* list=gtk_box_new(GTK_ORIENTATION_VERTICAL,14);
   AddClasses(list,{"card","about-card"});
   const char* items[][2]={
+    {"Filter your own videos and recordings, several at once. Each has its own mode and amplification.","رشّح مقاطعك وتسجيلاتك، عدة ملفات معًا. لكل ملف وضعه وتضخيمه."},
     {"Smart Mode adapts buffering and CPU saving to your computer.","يضبط الوضع الذكي التخزين المؤقت وتوفير المعالج حسب أداء جهازك."},
     {"Choose from four buffering levels and four CPU settings in manual mode.","اختر من أربعة مستويات للتخزين المؤقت وأربعة إعدادات للمعالج في الوضع اليدوي."},
     {"Custom Mix replaces Optimized. Advanced controls can mute each channel.","حلّ المزج المخصّص محل المحسّن، ويمكن كتم كل مسار في المزج المتقدم."},
@@ -998,16 +1025,19 @@ GtkWidget* SukutWindow::BuildSettings() {
 // ----- navigation ----------------------------------------------------------
 
 void SukutWindow::ShowPage(Page page) {
+  if (page_ == Page::Files && page != Page::Files) files_->Leave();
+  if (page == Page::Files) files_->Enter();
   page_ = page;
   bool phone=page==Page::Phone;
+  bool files=page==Page::Files;
   bool audio=page==Page::Audio;
   bool settings=page==Page::Settings;
   bool appearance=page==Page::Appearance;
-  gtk_stack_set_visible_child_name(GTK_STACK(pages_),audio?"audio":phone?"phone":settings?"settings":appearance?"appearance":"news");
+  gtk_stack_set_visible_child_name(GTK_STACK(pages_),audio?"audio":files?"files":phone?"phone":settings?"settings":appearance?"appearance":"news");
   gtk_widget_set_visible(help_button_,audio);
   gtk_widget_set_visible(performance_,audio);
-  adw_window_title_set_title(ADW_WINDOW_TITLE(content_title_),audio?L("Audio","الصوت"):phone?L("Phone","الهاتف"):settings?L("Settings","الإعدادات"):appearance?L("Appearance","المظهر"):L("What’s New","الجديد"));
-  gtk_list_box_select_row(GTK_LIST_BOX(nav_top_),audio?GTK_LIST_BOX_ROW(audio_row_):phone?GTK_LIST_BOX_ROW(phone_row_):appearance?GTK_LIST_BOX_ROW(appearance_row_):nullptr);
+  adw_window_title_set_title(ADW_WINDOW_TITLE(content_title_),audio?L("Audio","الصوت"):files?L("Filter a file","ترشيح ملف"):phone?L("Phone","الهاتف"):settings?L("Settings","الإعدادات"):appearance?L("Appearance","المظهر"):L("What’s New","الجديد"));
+  gtk_list_box_select_row(GTK_LIST_BOX(nav_top_),audio?GTK_LIST_BOX_ROW(audio_row_):files?GTK_LIST_BOX_ROW(files_row_):phone?GTK_LIST_BOX_ROW(phone_row_):appearance?GTK_LIST_BOX_ROW(appearance_row_):nullptr);
   gtk_list_box_select_row(GTK_LIST_BOX(nav_bottom_),settings?GTK_LIST_BOX_ROW(settings_row_):page==Page::News?GTK_LIST_BOX_ROW(news_row_):nullptr);
   if(settings||audio)RefreshCatalog();
 
@@ -1026,16 +1056,16 @@ void SukutWindow::ScrollSettings(bool to_end) {
 void SukutWindow::Welcome060(bool upgrading) {
   if (!link_) return; // captures must never write a user's upgrade state
   auto folder=std::filesystem::path(g_get_user_config_dir())/"sukut";
-  auto marker=folder/"welcome-060";
+  auto marker=folder/"welcome-061";
   if (g_file_test(marker.c_str(),G_FILE_TEST_EXISTS)) return;
   if (!upgrading) {
     if (g_mkdir_with_parents(folder.c_str(),0700)==0)
-      g_file_set_contents(marker.c_str(),"060",3,nullptr);
+      g_file_set_contents(marker.c_str(),"061",3,nullptr);
     return;
   }
-  auto* dialog=adw_alert_dialog_new(L("Welcome to Sukut 0.6","مرحبًا بك في سُكوت 0.6"),
-      L("Smart Mode adapts to your computer. Try the new audio controls and Custom Mix. Your previous settings are still here.",
-        "يتكيّف الوضع الذكي مع أداء جهازك. جرّب أدوات الصوت الجديدة والمزيج المخصّص. احتفظنا بإعداداتك السابقة."));
+  auto* dialog=adw_alert_dialog_new(L("Welcome to Sukut 0.6.1","مرحبًا بك في سُكوت 0.6.1"),
+      L("Filter your own videos and recordings, too. Open Filter a file, add one file or many, and choose a mode for each. Your previous settings are still here.",
+        "رشّح مقاطعك وتسجيلاتك أيضًا. افتح «ترشيح ملف» وأضف ملفًا أو عدة ملفات، ثم اختر وضعًا لكل منها. احتفظنا بإعداداتك السابقة."));
   auto* mark=gtk_image_new_from_icon_name(kAppId);
   gtk_image_set_pixel_size(GTK_IMAGE(mark),72);
   adw_alert_dialog_set_extra_child(ADW_ALERT_DIALOG(dialog),mark);

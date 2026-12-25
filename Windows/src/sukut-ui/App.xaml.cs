@@ -22,6 +22,9 @@ public partial class App : Application
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int MessageBox(IntPtr hwnd, string text, string caption, uint flags);
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+#if SUKUT_TIMING
+        if (WaveBench.On) { _window = new MainWindow(); _window.AppWindow.Show(false); return; }
+#endif
         _instance = new Mutex(false, @"Local\SukutWinUI");
         try { _ownsInstance = _instance.WaitOne(0); }
         catch (AbandonedMutexException) { _ownsInstance = true; }

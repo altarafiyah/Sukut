@@ -4,15 +4,11 @@
     <string name="icon_color_burgundy">Burgundy</string>
     <string name="icon_color_berry">Mulberry</string>
     <string name="welcome_title_060">Welcome to the new Sukut</string>
-    <string name="welcome_stable_060">More reliable playback</string>
-    <string name="welcome_stable_body_060">Improved audio recovery and smoother performance when your phone is busy.</string>
-    <string name="welcome_design_060">A fresh look</string>
-    <string name="welcome_design_body_060">Try the redesigned Home screen and new app icon colours.</string>
     <string name="welcome_recommended_060">Recommended performance</string>
     <string name="welcome_recommended_body_060">Smart Mode tunes buffering and CPU use for your phone.</string>
     <string name="welcome_louder_060">Louder sound</string>
     <string name="welcome_louder_body_060">Amplify audio by up to +20 dB, always or only without phone effects.</string>
     <string name="welcome_continue_060">Continue</string>
-    <string name="welcome_rate_060">Support Sukut · Rate on Google Play</string>
-    <string name="welcome_failed_060">Google Play could not open.</string>
+    <string name="welcome_rate_061">Rate Sukut</string>
+    <string name="welcome_failed_061">Google Play could not open.</string>
 </resources>

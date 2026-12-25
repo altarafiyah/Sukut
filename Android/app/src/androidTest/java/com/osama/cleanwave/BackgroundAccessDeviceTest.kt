@@ -37,24 +37,24 @@ class BackgroundAccessDeviceTest {
     private fun open(page: Int) = ins.startActivitySync(Intent(context, SetupActivity::class.java).putExtra("page", page)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)).also { ins.waitForIdleSync(); SystemClock.sleep(400) }
 
-    @Test fun optionalPageSitsFourthAndNeverBlocksSetup() {
+    @Test fun optionalPageComesAfterActivationAndNeverBlocksSetup() {
         assumeTrue(BackgroundAccess.needed(BackgroundAccess.family(), BackgroundAccess.unrestricted(context)))
         val before = UiPrefs.language(context)
         try {
             for (language in listOf("en", "ar")) {
                 UiPrefs.setLanguage(context, language)
-                val page = open(3)
+                val page = open(4)
                 try {
                     shoot("$language-battery-page")
                     ins.runOnMainSync {
                         assertTrue(labels(page).contains(page.getString(R.string.background_title)))
-                        assertEquals(page.getString(R.string.setup_step, 4, 6), (all(page.window.decorView).first { it.tag == "setup_step_counter" } as TextView).text)
+                        assertEquals(page.getString(R.string.setup_step, 4, 7), (all(page.window.decorView).first { it.tag == "setup_step_counter" } as TextView).text)
                         assertTrue(all(page.window.decorView).first { it.tag == "background_open" }.isShown)
                         val next = all(page.window.decorView).filterIsInstance<TextView>().first { it.isClickable && it.text == page.getString(R.string.next) }
                         assertTrue("Nothing has to be changed to continue", next.isEnabled && next.performClick())
                     }
                     ins.waitForIdleSync(); SystemClock.sleep(400)
-                    ins.runOnMainSync { assertTrue(labels(page).contains(page.getString(R.string.setup_ready_title))) }
+                    ins.runOnMainSync { assertTrue(labels(page).contains(page.getString(R.string.setup_toggles_title))) }
                 } finally { ins.runOnMainSync { page.finish() } }
             }
         } finally { UiPrefs.setLanguage(context, before) }
@@ -103,12 +103,12 @@ class BackgroundAccessDeviceTest {
             for (tone in listOf(UiPrefs.THEME_LIGHT, UiPrefs.THEME_DARK)) for (locale in listOf("en", "ar")) {
                 UiPrefs.setLanguage(context, locale); UiPrefs.setTheme(context, tone)
                 services.forEach { QuickSettingsTiles.mark(context, it, false) }
-                val page = open(9) // Opens the last page.
+                val page = open(5)
                 try {
                     shoot("$locale-$tone-toggles")
                     ins.runOnMainSync {
                         val shown = labels(page)
-                        assertTrue(shown.contains(page.getString(R.string.setup_toggles_title)) && shown.contains(page.getString(R.string.finish_setup)))
+                        assertTrue(shown.contains(page.getString(R.string.setup_toggles_title)) && shown.contains(page.getString(R.string.next)))
                         for (text in listOf(R.string.setup_toggle_power, R.string.setup_toggle_mode, R.string.setup_toggle_developer))
                             assertTrue(shown.contains(page.getString(text)))
                         assertTrue(shown.contains(page.getString(if (DeveloperOptionsControl.usesWireless(page)) R.string.setup_toggle_developer_phone else R.string.setup_toggle_developer_computer)))

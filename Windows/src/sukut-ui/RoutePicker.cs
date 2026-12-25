@@ -27,7 +27,10 @@ public sealed partial class ShellView
             dialog.Resources["ContentDialogTopOverlay"]=Ink(0,0);
             dialog.BorderBrush=Ink(Dark?0x363638u:0xd7dbdfu);
         }
-        dialog.Opened+=(_,_)=>{ ArabicTypography.Apply(dialog,Arabic); if(dialog.Content is FrameworkElement page) AnimatePageContent(page); };
+        // Set the fonts before the first frame. After Opened they would resize a
+        // dialog that is already visible. The dialog has its own opening motion.
+        dialog.Loaded+=(_,_)=>ArabicTypography.Apply(dialog,Arabic);
+        dialog.Opened+=(_,_)=>ArabicTypography.Apply(dialog,Arabic);
     }
 
     private ContentDialog NewPicker(string title, FrameworkElement content)
@@ -96,8 +99,11 @@ public sealed partial class ShellView
         header.ColumnDefinitions.Add(new ColumnDefinition { Width=GridLength.Auto });
         header.Children.Add(search); header.Children.Add(refresh); Grid.SetColumn(refresh,1);
         header.Children.Add(new FontIcon { Glyph="\uE721", FontSize=16, Opacity=.7, HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(14,0,0,0),IsHitTestVisible=false });
-        var choices=new StackPanel { Spacing=9 };
-        var scroll=new ScrollViewer { Content=choices, MaxHeight=Math.Clamp(Root.ActualHeight-314,120,345),
+        // The bar sits in the dialog's margin, beside the rows. FlowDirection
+        // mirrors both sides in Arabic.
+        const double gutter=16;
+        var choices=new StackPanel { Spacing=9,Margin=new Thickness(0,0,gutter,0) };
+        var scroll=new ScrollViewer { Content=choices, Margin=new Thickness(0,0,-gutter,0), MaxHeight=Math.Clamp(Root.ActualHeight-314,120,345),
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
         var message=new TextBlock { TextWrapping=TextWrapping.Wrap, FontSize=13, Opacity=.8 };
         var body=new StackPanel { Spacing=16, Width=Math.Clamp(Viewport.ActualWidth-126,220,444) };
@@ -173,20 +179,6 @@ public sealed partial class ShellView
         }
         Save();
         if(!setup && _mode!=0)await ChangeMode(_mode,force:true);
-    }
-
-    private void PerformanceHelp_Click(object sender,RoutedEventArgs args)
-    {
-        if(Root.XamlRoot==null || _pickerOpen)return;
-        var body=BuildBufferingHelp();
-        body.FlowDirection=Root.FlowDirection;
-        body.Language=Root.Language;
-        ArabicTypography.Apply(body,Arabic);
-        var flyout=new Flyout { Content=new ScrollViewer {
-            Content=body, FontFamily=FontFamily, Width=Math.Clamp(Root.XamlRoot.Size.Width-108,200,360),
-            MaxHeight=Math.Clamp(Root.XamlRoot.Size.Height*.65,170,520),
-            Padding=new Thickness(0,0,14,0),FlowDirection=Root.FlowDirection, RequestedTheme=Root.ActualTheme } };
-        flyout.ShowAt(PerformanceHelp);
     }
 
     private async void Performance_Click(object sender,RoutedEventArgs args)

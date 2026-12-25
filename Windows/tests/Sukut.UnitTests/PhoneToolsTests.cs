@@ -51,6 +51,20 @@ public sealed class PhoneToolsTests
         Assert.Equal(1, calls);
         Assert.Equal("unauthorized", Assert.Single(devices).State);
     }
+    [Theory]
+    [InlineData("Xiaomi 14T Pro\n\n\n\n\n\nMy phone\n", "Xiaomi 14T Pro")]
+    [InlineData("\n\n\nOnePlus 12\n\n\nOnePlus\n", "OnePlus 12")]
+    [InlineData("\r\n\r\n\r\n\r\n\r\n\r\nGalaxy S24\r\n", "Galaxy S24")]
+    [InlineData("\n\n\n\n\n\nnull\n", "")]
+    [InlineData("/system/bin/sh: settings: not found\n", "")]
+    public void AModelNumberIsReplacedByTheNameOfThePhone(string answer, string name) => Assert.Equal(name, PhoneTools.FirstName(answer));
+    [Fact]
+    public void TwoPhonesOfTheSameKindCanBeToldApart()
+    {
+        PhoneDevice one = new("AAAA1111", "device", "M1") { Name = "Phone" }, two = new("BBBB2222", "device", "M1") { Name = "Phone" }, other = new("CCCC3333", "unauthorized", "M2");
+        PhoneDevice[] all = [one, two, other];
+        Assert.Equal("Phone · 1111", one.LabelAmong(all)); Assert.Equal("Phone · 2222", two.LabelAmong(all)); Assert.Equal("M2", other.LabelAmong(all)); Assert.Equal("Phone", one.LabelAmong([one, other]));
+    }
     [Fact]
     public void AStaleOfflineWirelessEntryDoesNotHideTheSingleConnectedUsbPhone()
     {

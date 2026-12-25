@@ -104,6 +104,8 @@ public sealed partial class ShellView
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_advancedSliders[i],label);
             if (!_advancedSliders[i].IsInteracting) _advancedSliders[i].Value = values[i];
             _advancedValues[i].Text = AdvancedGainText((int)Math.Round(_advancedSliders[i].Value));
+            ArabicTypography.Text(_advancedValues[i],Arabic);
+            ValueWidth.Reserve(_advancedValues[i],Arabic,"-20 dB","+10 dB",AdvancedGainText(-21));
         }
     }
     private void ShowAdvancedLock(long remaining) {

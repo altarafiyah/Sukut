@@ -1,6 +1,7 @@
 #include "sukut-host/TrayCatalog.h"
 #include <windows.h>
 #include <dwmapi.h>
+#include <tlhelp32.h>
 #include <algorithm>
 #include <cwctype>
 #include <filesystem>
@@ -55,10 +56,35 @@ std::vector<SourceAppChoice> VisibleSourceApps() {
   Scan scan;if(ProcessIdToSessionId(GetCurrentProcessId(),&scan.session))EnumWindows(AddWindow,reinterpret_cast<LPARAM>(&scan));
   return std::move(scan.apps);
 }
-std::vector<SourceAppChoice> MergeSourceApps(const std::vector<SourceAppChoice>& sessions,const std::vector<SourceAppChoice>& windows) {
-  std::unordered_set<std::uint32_t> seen;std::vector<SourceAppChoice> result;
+ProcessTree RunningProcesses() {
+  ProcessTree result;
+  HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+  if(snapshot==INVALID_HANDLE_VALUE)return result;
+  PROCESSENTRY32W entry{};entry.dwSize=sizeof(entry);
+  if(Process32FirstW(snapshot,&entry))do result[entry.th32ProcessID]={entry.th32ParentProcessID,entry.szExeFile};
+  while(Process32NextW(snapshot,&entry));
+  CloseHandle(snapshot);
+  return result;
+}
+namespace {
+std::uint32_t Root(std::uint32_t pid,const ProcessTree& processes) {
+  auto link=processes.find(pid);
+  for(int depth=0;depth<16 && link!=processes.end();++depth) {
+    const auto parent=processes.find(link->second.parent);
+    if(!link->second.parent || link->second.parent==pid || parent==processes.end() || !Equal(parent->second.executable,link->second.executable))break;
+    pid=parent->first;link=parent;
+  }
+  return pid;
+}
+}  // namespace
+std::vector<SourceAppChoice> MergeSourceApps(const std::vector<SourceAppChoice>& sessions,const std::vector<SourceAppChoice>& windows,
+                                             const ProcessTree& processes,std::uint32_t selected) {
+  std::unordered_map<std::uint32_t,std::size_t> seen;std::vector<SourceAppChoice> result;
   for(const auto* list:{&sessions,&windows})for(const auto& app:*list)
-    if(app.pid && !app.name.empty() && !Excluded(app.name) && seen.insert(app.pid).second)result.push_back(app);
+    if(app.pid && !app.name.empty() && !Excluded(app.name) && seen.emplace(Root(app.pid,processes),result.size()).second)
+      result.push_back({app.pid,DisplayName(app.name)});
+  if(selected && processes.contains(selected))
+    if(const auto match=seen.find(Root(selected,processes));match!=seen.end())result[match->second].pid=selected;
   std::sort(result.begin(),result.end(),[](const auto& a,const auto& b){return CompareStringOrdinal(a.name.c_str(),-1,b.name.c_str(),-1,TRUE)==CSTR_LESS_THAN;});
   return result;
 }

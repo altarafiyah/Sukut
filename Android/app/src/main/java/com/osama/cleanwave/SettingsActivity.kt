@@ -215,17 +215,13 @@ class SettingsActivity : Activity() {
         tag = "app_icon_row"; gravity = Gravity.CENTER_VERTICAL
         background = ui.pressable(ui.palette.cardAlt, 16); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
         val tile = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        val value = ui.valueText("")
         fun show() {
-            tile.setImageDrawable(AppIcon.tile(this@SettingsActivity)); value.text = AppIconPicker.name(this@SettingsActivity)
-            contentDescription = getString(R.string.app_icon) + ", " + value.text
+            tile.setImageDrawable(AppIcon.tile(this@SettingsActivity))
+            contentDescription = getString(R.string.app_icon) + ", " + AppIconPicker.name(this@SettingsActivity)
         }
         show()
         addView(tile, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginEnd = ui.dp(14) })
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(ui.text(R.string.app_icon, 16f, true)); addView(value)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(ui.text(R.string.app_icon, 16f, true), LinearLayout.LayoutParams(0, -2, 1f))
         addView(ui.icon(R.drawable.ic_chevron, ui.secondary, 18).apply { alpha = .7f })
         isClickable = true; isFocusable = true
         setOnClickListener {

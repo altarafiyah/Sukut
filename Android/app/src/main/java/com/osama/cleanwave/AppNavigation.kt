@@ -52,8 +52,10 @@ internal object AppNavigation {
                 motion(if (rtl(activity)) R.anim.home_exit_rtl else R.anim.home_exit))
         }
     }
-    fun openToggles(activity: Activity) {
-        activity.startActivity(Intent(activity, TogglesActivity::class.java))
+    fun openToggles(activity: Activity) = openPage(activity, TogglesActivity::class.java)
+    fun openFileFilter(activity: Activity) = openPage(activity, FileFilterActivity::class.java)
+    private fun openPage(activity: Activity, page: Class<out Activity>) {
+        activity.startActivity(Intent(activity, page))
         if (Build.VERSION.SDK_INT < 34) {
             @Suppress("DEPRECATION")
             activity.overridePendingTransition(motion(if (rtl(activity)) R.anim.settings_enter_rtl else R.anim.settings_enter),

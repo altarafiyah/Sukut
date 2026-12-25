@@ -13,6 +13,8 @@ Build-Depends: debhelper-compat (= 13),
                libadwaita-1-dev (>= 1.7),
                libglib2.0-dev,
                libgdk-pixbuf-2.0-dev,
+               libgstreamer1.0-dev (>= 1.24),
+               libgstreamer-plugins-base1.0-dev (>= 1.24),
                python3
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
@@ -27,8 +29,11 @@ Depends: ${shlibs:Depends},
          librsvg2-common,
          adwaita-icon-theme,
          adb,
-         pkexec
-Recommends: rtkit
+         pkexec,
+         gstreamer1.0-plugins-base,
+         gstreamer1.0-plugins-good,
+         gstreamer1.0-pipewire
+Recommends: rtkit, gstreamer1.0-libav, gstreamer1.0-plugins-bad
 Suggests: gnome-shell-extension-appindicator, python3, plasma-workspace
 Description: removes music from your computer's audio
  Sukut filters what your computer plays and removes the music, while

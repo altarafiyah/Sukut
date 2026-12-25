@@ -21,3 +21,9 @@ internal fun android.app.Instrumentation.sukutWindowWith(text: String): android.
     return uiAutomation.windows.mapNotNull { it.root }
         .firstOrNull { it.packageName == targetContext.packageName && it.findAccessibilityNodeInfosByText(text).isNotEmpty() }
 }
+
+/** The engine settings on a page of their own. Setup no longer shows them; Home opens them in a sheet. */
+internal fun android.app.Instrumentation.showPerformanceOn(page: android.app.Activity): android.app.Activity {
+    runOnMainSync { page.setContentView(MobileUi(page).run { scroll(root().apply { addView(EnginePerformance.choices(page)) }) }) }
+    waitForIdleSync(); return page
+}

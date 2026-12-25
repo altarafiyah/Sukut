@@ -122,7 +122,8 @@ add_library(cleanwave_dsp STATIC
     src/dsp/AudioLevel.cpp
     src/dsp/OfflineCleaner.cpp
     src/offline/WavIO.cpp
-    src/offline/OfflinePipeline.cpp)
+    src/offline/OfflinePipeline.cpp
+    src/file/FileCleaner.cpp)
 
 target_include_directories(cleanwave_dsp PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -238,8 +239,21 @@ set_target_properties(CleanWave cleanwave_desktop_verify PROPERTIES RUNTIME_OUTP
 add_custom_target(cleanwave_step8 DEPENDS CleanWave cleanwave_desktop_verify)
 
 # Separate WinUI 3 frontend; the existing Win32 preview remains available.
-add_library(SukutEngine SHARED src/sukut/Bridge.cpp src/sukut/AudioRouting.cpp src/sukut/VolumeGuard.cpp)
-target_link_libraries(SukutEngine PRIVATE cleanwave_desktop_core runtimeobject)
+# Filtering a recording uses Windows' own decoders and MP4 writer.
+add_library(sukut_file STATIC src/file/MediaFile.cpp src/file/Mp4Times.cpp)
+target_link_libraries(sukut_file PUBLIC cleanwave_dsp mf mfplat mfreadwrite mfuuid ole32 propsys)
+target_compile_definitions(sukut_file PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+add_executable(sukut_file_verify src/file_verify/main.cpp)
+target_link_libraries(sukut_file_verify PRIVATE sukut_file)
+target_compile_definitions(sukut_file_verify PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+if(MSVC)
+  target_compile_options(sukut_file PRIVATE /W4 /permissive- /utf-8)
+  target_compile_options(sukut_file_verify PRIVATE /W4 /permissive- /utf-8)
+endif()
+set_target_properties(sukut_file_verify PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
+add_library(SukutEngine SHARED src/sukut/Bridge.cpp src/sukut/FileBridge.cpp src/sukut/AudioRouting.cpp src/sukut/VolumeGuard.cpp)
+target_link_libraries(SukutEngine PRIVATE cleanwave_desktop_core sukut_file runtimeobject)
 target_compile_definitions(SukutEngine PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)
   target_compile_options(SukutEngine PRIVATE /W4 /permissive- /utf-8)
@@ -270,7 +284,7 @@ add_executable(SukutHost WIN32
     src/sukut-host/SukutHost.manifest src/sukut-launcher/resources.rc)
 target_include_directories(SukutHost PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_definitions(SukutHost PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-target_link_libraries(SukutHost PRIVATE shell32 comctl32 dwmapi d2d1 dwrite ole32 advapi32 user32)
+target_link_libraries(SukutHost PRIVATE shell32 comctl32 dwmapi d2d1 dwrite ole32 advapi32 user32 runtimeobject)
 add_executable(sukut_host_routing_tests tests/HostRoutingTests.cpp)
 target_include_directories(sukut_host_routing_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_definitions(sukut_host_routing_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

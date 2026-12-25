@@ -1,4 +1,4 @@
-param([string]$AppDirectory='', [string]$DriverSetupDirectory='', [switch]$NoArchive)
+param([string]$AppDirectory='', [string]$DriverSetupDirectory='', [switch]$NoArchive, [string]$Changelog='')
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $paths=Get-Content -LiteralPath (Join-Path $projectRoot 'local.build.json') -Raw | ConvertFrom-Json
@@ -45,7 +45,7 @@ $crtSource=Get-ChildItem -LiteralPath (Join-Path $visualStudio 'VC\Redist\MSVC')
 if(-not $crtSource){throw 'The x64 Visual C++ redistribution files are missing from Visual Studio Build Tools.'}
 Get-ChildItem -LiteralPath $crtSource -Filter '*.dll' -File | ForEach-Object {Copy-Item -Force -LiteralPath $_.FullName -Destination $packageApp}
 foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.txt')){Copy-Item -Force -LiteralPath (Join-Path (Join-Path $projectRoot 'packaging') $guide) -Destination (Join-Path $packageRoot $guide)}
-Copy-Item -Force -LiteralPath (Join-Path $projectRoot 'CHANGELOG.md') -Destination (Join-Path $packageRoot 'CHANGELOG.md')
+Copy-Item -Force -LiteralPath $(if ($Changelog) { $Changelog } else { Join-Path $projectRoot 'CHANGELOG.md' }) -Destination (Join-Path $packageRoot 'CHANGELOG.md')
 if($DriverSetupDirectory){
     $driverStage=(Resolve-Path -LiteralPath $DriverSetupDirectory).Path
     $setupTarget=Join-Path $packageRoot 'driver'

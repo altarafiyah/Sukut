@@ -10,7 +10,7 @@ description: |
   to copy into Terminal.** Snap apps can't grant themselves access to your audio.
 
   KDE Plasma 6 users can save the optional Sukut Toggle widget from Settings.
-version: 0.6.0
+version: 0.6.1
 base: core26
 grade: stable
 confinement: strict

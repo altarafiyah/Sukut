@@ -104,9 +104,8 @@ class LowCpuPlaybackTest {
         val effects = CleanerPrefs.effectsCompatibility(c)
         val custom = CleanerPrefs.customPerformance(c)
         CleanerPrefs.setCpuLevel(c, 0) // The page must open on Off, or tapping a level asks nothing.
-        val a = ins.startActivitySync(android.content.Intent(c, SetupActivity::class.java)
-            .putExtra("page", 2)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val a = ins.showPerformanceOn(ins.startActivitySync(android.content.Intent(c, SetupActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)))
         var sheet: android.app.Dialog? = null
         try {
             ins.runOnMainSync {
@@ -208,7 +207,7 @@ class LowCpuPlaybackTest {
             // PendingIntent delivery needs a foreground app on newer Android versions.
             val ins = InstrumentationRegistry.getInstrumentation()
             val page = ins.startActivitySync(android.content.Intent(context, SetupActivity::class.java)
-                .putExtra("page", 2).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
                 action.actionIntent.send()
                 assertTrue((1..60).any {

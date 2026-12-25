@@ -12,7 +12,11 @@ public sealed class UiPreferences
     public int Buffering { get; set; } = 3;
     public int CpuSavings { get; set; }
     public int ManualBuffer { get; set; }
+    // Kept for older versions, which know only 100% and 82%.
     public bool Compact { get; set; }
+    internal static readonly int[] InterfaceScales = [100, 90, 82, 74];
+    public int InterfaceScale { get; set; }
+    private int NormalScale => InterfaceScales.Contains(InterfaceScale) ? InterfaceScale : Compact ? 82 : 100;
     public int LastGain { get; set; } = 6;
     public int PreferredMode { get; set; } = 1;
     public int AmplificationDb { get; set; }
@@ -29,7 +33,7 @@ public sealed class UiPreferences
     public UiPreferences Copy() => new()
     {
         Language = Language, Theme = Theme, Output = Output, Source = Source,
-        Compact=Compact, ManualBuffer=ManualBuffer is 1 or 2 or 4 ? ManualBuffer : 0, CpuSavings=Math.Clamp(CpuSavings,0,3), LastGain=Math.Clamp(LastGain,1,20),
+        InterfaceScale=NormalScale, Compact=NormalScale<100, ManualBuffer=ManualBuffer is 1 or 2 or 4 ? ManualBuffer : 0, CpuSavings=Math.Clamp(CpuSavings,0,3), LastGain=Math.Clamp(LastGain,1,20),
         Capture = Capture, SourcePid = SourcePid, Buffering = Math.Clamp(Buffering, 0, 4), AmplificationDb = Math.Clamp(AmplificationDb, 0, 20), SetupCompleted = SetupCompleted, CloseToTray = CloseToTray,
         CableVolumeDisabledConfirmed = CableVolumeDisabledConfirmed,
         HostSettingsVersion = HostSettingsVersion,

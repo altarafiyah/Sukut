@@ -181,7 +181,7 @@ class PerformanceAndActivationUiTest {
             UiPrefs.setTheme(context, theme)
             val name = if (theme == UiPrefs.THEME_DARK) "dark" else "light"
             val page = ins.startActivitySync(Intent(context, SetupActivity::class.java)
-                .putExtra("page", 2).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             var sheet: Dialog? = null
             try {
                 capture("$locale-$name-setup")

@@ -63,7 +63,7 @@ class SukutArabicTypographyTest {
             UiPrefs.setLanguage(context, "ar")
             for (landscape in listOf(false, true)) {
                 val first = ins.startActivitySync(Intent(context, SetupActivity::class.java)
-                    .putExtra("page", 2).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 ins.runOnMainSync { first.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
                 ins.waitForIdleSync(); SystemClock.sleep(600)
                 lateinit var activity: Activity
@@ -80,7 +80,7 @@ class SukutArabicTypographyTest {
                 shot("performance-dialog-$suffix")
                 ins.runOnMainSync { dialog.dismiss(); activity.finish() }
                 ins.waitForIdleSync()
-                val guide = ins.startActivitySync(Intent(context, SetupActivity::class.java).putExtra("page", 1).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val guide = ins.startActivitySync(Intent(context, SetupActivity::class.java).putExtra("page", 3).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 ins.runOnMainSync { guide.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
                 ins.waitForIdleSync(); SystemClock.sleep(600)
                 lateinit var currentGuide: Activity

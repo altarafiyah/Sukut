@@ -88,7 +88,7 @@ class GuidedActivationTest {
         assertEquals(WorkerGuide.WINDOWS, UiPrefs.activationMethod(context))
         preferences.edit().remove("sukut_setup_v1").commit()
         UiPrefs.setLanguage(context, "en")
-        val page = launch(SetupActivity::class.java, 1)
+        val page = launch(SetupActivity::class.java, 3)
         val supportsWireless = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
         try {
             ins.runOnMainSync {
@@ -311,7 +311,7 @@ class GuidedActivationTest {
         UiPrefs.setLanguage(context,"en"); UiPrefs.setActivationMethod(context,WorkerGuide.WINDOWS)
         // First setup must still be open for the launcher to return to it.
         context.getSharedPreferences("cleanwave_ui",Context.MODE_PRIVATE).edit().putBoolean("sukut_setup_v1",false).commit()
-        val page=launch(SetupActivity::class.java,1)
+        val page=launch(SetupActivity::class.java, 3)
         try {
             click(page,R.string.next);click(page,R.string.next)
             // PC setup skips Developer options and USB debugging when already enabled.
@@ -325,8 +325,8 @@ class GuidedActivationTest {
             ins.runOnMainSync {
                 val resumed=ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                 assertTrue(resumed.contains(page))
-                assertEquals(page.getString(R.string.setup_activation_progress,2,(0..9).count { i -> all(page).any { it.tag == "setup_progress_$i" } },expected,5),(byTag(page,"setup_step_counter") as TextView).text.toString())
-                val segments=byTag(page,"setup_progress_1") as ViewGroup
+                assertEquals(page.getString(R.string.setup_activation_progress,3,(0..9).count { i -> all(page).any { it.tag == "setup_progress_$i" } },expected,5),(byTag(page,"setup_step_counter") as TextView).text.toString())
+                val segments=byTag(page,"setup_progress_2") as ViewGroup
                 assertEquals(5,segments.childCount)
                 assertEquals(expected,(0 until segments.childCount).count {segments.getChildAt(it).isSelected})
             }
@@ -484,7 +484,7 @@ class GuidedActivationTest {
         org.junit.Assume.assumeTrue("Phone activation needs Android 11", android.os.Build.VERSION.SDK_INT >= 30)
         assumeFalse(WorkerConnection.ready || LocalActivationState.busy)
         assumeTrue(DeveloperOptionsControl.wifiConnected(context))
-        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE); context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE).edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+        UiPrefs.setActivationMethod(context, WorkerGuide.PHONE); context.getSharedPreferences("cleanwave_ui", Context.MODE_PRIVATE).edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_061_seen", true).commit()
         // Android's own question about adding the toggle would cover Home.
         context.getSharedPreferences("cleanwave_state", Context.MODE_PRIVATE).edit().putBoolean("quick_tile_prompted_v1", true).commit()
         val monitor = ins.addMonitor(ReactivationActivity::class.java.name, null, false)
@@ -593,7 +593,7 @@ class GuidedActivationTest {
         assumeFalse("Use an inactive test installation", LocalActivationState.busy)
         for (language in listOf("en", "ar")) {
             UiPrefs.setLanguage(context, language); UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
-            val page = launch(SetupActivity::class.java, 1)
+            val page = launch(SetupActivity::class.java, 3)
             try {
                 ins.runOnMainSync {
                     // Exercise wrapping with enlarged labels without changing the
@@ -649,7 +649,7 @@ class GuidedActivationTest {
         assumeFalse(LocalActivationState.busy)
         for (language in listOf("en", "ar")) {
             UiPrefs.setLanguage(context, language); UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
-            val page = launch(SetupActivity::class.java, 1)
+            val page = launch(SetupActivity::class.java, 3)
             fun capture(name: String) {
                 ins.waitForIdleSync(); SystemClock.sleep(250)
                 val screenshot = requireNotNull(ins.uiAutomation.takeScreenshot())

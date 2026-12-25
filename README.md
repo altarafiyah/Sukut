@@ -9,7 +9,7 @@
 
 Sukut mutes music from app audio while keeping speech. It works in real time, on your device.
 
-**Windows 0.6.0** is available as a portable ZIP below. The Microsoft Store may still offer an earlier version. Let Smart mode tune performance or choose your own settings.
+**Windows 0.6.1** is available as a portable ZIP below. The Microsoft Store may still offer an earlier version. Let Smart mode tune performance or choose your own settings.
 
 ## Download
 
@@ -22,15 +22,15 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 
 | Platform | Download | Needs |
 | --- | --- | --- |
-| Windows | [ZIP 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
-| Android | [APK 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-code103-Android-arm64.apk) | Android 10+, ARM64 |
-| Linux | [Flatpak 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-x86_64.flatpak) · [.deb 0.6.0](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/sukut_0.6.0-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
+| Windows | [ZIP 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
+| Android | [APK 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-code104-Android-arm64.apk) | Android 10+, ARM64 |
+| Linux | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/sukut_0.6.1-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
 [Android speaker test and playback settings](docs/Android-playback.md) · [Android PC activation and Windows USB troubleshooting](docs/Android-activation.md) · [Android release build guide](docs/Android-release-builds.md)
 
-For Linux 0.6.0, use the Flatpak or the Ubuntu 26.04+ DEB above. The Snap Store stable channel may offer an earlier version.
+For Linux 0.6.1, use the Flatpak or the Ubuntu 26.04+ DEB above. The Snap Store stable channel may offer an earlier version.
 
-[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/SukutToggle-2.2.3.plasmoid)
+[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/SukutToggle-2.2.3.plasmoid)
 [Latest release and checksums](https://github.com/altarafiyah/Sukut/releases/latest) · [Release history](https://github.com/altarafiyah/Sukut/releases).
 
 
@@ -57,7 +57,7 @@ Choose English or Arabic, light or dark themes, and your app icon. Windows and L
 
 - **Windows:** Install from Microsoft Store, or extract the ZIP and open `Sukut.exe`. Install [VB-CABLE](https://vb-audio.com/Cable/), then follow the welcome guide. The ZIP is unsigned.
 - **Android:** Install from [Google Play](https://play.google.com/store/apps/details?id=com.altarafiyah.sukut), or install the APK. Follow the guide to activate through Wireless debugging (Android 11+) or USB from Sukut on Windows or Linux (Android 10+).
-- **Other Linux:** Download the Flatpak above, then run `flatpak install --user ./Sukut-0.6.0-x86_64.flatpak`. Open Sukut from your apps.
+- **Other Linux:** Download the Flatpak above, then run `flatpak install --user ./Sukut-0.6.1-x86_64.flatpak`. Open Sukut from your apps.
 - **Ubuntu:** Run `sudo snap install sukut`, then open Sukut. Follow any audio permission steps shown in the app. For other packages, see the [Linux guide](Linux/README.md#packages).
 
 The GitHub APK and Google Play app have different signatures. Uninstall one before switching to the other.

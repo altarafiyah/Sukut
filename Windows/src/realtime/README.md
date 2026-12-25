@@ -1,3 +1,13 @@
+# Sukut · current status
+
+Windows 0.6.0 R3 is available on GitHub. The 0.6.0.0 Microsoft Store upload is prepared and unsubmitted. Use separate VB-CABLE. The experimental driver is outside this release. Smart mode calibrates buffering, then adjusts recovery and CPU saving under load. Manual profiles are Lowest, Balanced, High and Maximum. Advanced Custom Mix uses −21 as exact mute.
+
+[Version index and next steps](../../../Sukut.md) · [Windows guide](../../../docs/desktop-0.6.0/WINDOWS-0.6.0.md) · [Linux plan](../../../docs/desktop-0.6.0/LINUX-0.6.0.md) · [macOS plan](../../../docs/desktop-0.6.0/MACOS-0.6.0.md)
+
+## Earlier notes and reference material
+
+Version and publication statements below reflect the dates of the original notes.
+
 # Step 5 worker contract
 
 `cleanwave_realtime` contains the Sukut processor, timing-only recovery policy and a bounded capture/process/playback pipeline. The core does not call Windows audio APIs. Step 6 provides `StreamInput` and `StreamOutput` WASAPI adapters under `src/audio/`.

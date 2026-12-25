@@ -44,7 +44,16 @@ class AppIconTest {
                 assertEquals(AppIcon.COLORS.size, colors.size)
                 val touch = 48 * page.resources.displayMetrics.density
                 assertTrue("Every choice is a full touch target", colors.all { it.width >= touch && it.height >= touch })
-                // Every name is readable in full.
+                // Pictures only: the names are left to screen readers.
+                val shown = views(sheet()).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+                assertTrue(AppIcon.MARKS.none { context(AppIcon.markName(it)) in shown } && AppIcon.COLORS.none { context(AppIcon.colorName(it.first)) in shown })
+                // The sheet reaches the edge of the screen, and its button stays clear of the navigation buttons.
+                val screen = android.graphics.Point().also { @Suppress("DEPRECATION") page.windowManager.defaultDisplay.getRealSize(it) }
+                val picker = sheet(); val at = IntArray(2); picker.getLocationOnScreen(at); assertEquals("down to the edge", screen.y, at[1] + picker.height)
+                val bars = page.window.decorView.rootWindowInsets.let { MobileUi.systemBars(it)[3] }; val done = views(picker).single { it.tag == "app_icon_done" }; done.getLocationOnScreen(at)
+                assertTrue("clear of the buttons", at[1] + done.height <= screen.y - bars)
+                val list = views(picker).filterIsInstance<BounceScrollView>().first(); assertTrue("nothing is cut off", list.getChildAt(0).height <= list.height)
+                // Every text is readable in full.
                 for (text in views(sheet()).filterIsInstance<android.widget.TextView>().filter { it.isShown })
                     for (line in 0 until (text.layout?.lineCount ?: 0)) assertEquals("${text.text}", 0, text.layout.getEllipsisCount(line))
                 assertTrue(option("app_icon_marks", R.string.icon_mark_soft).performClick())

@@ -11,7 +11,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** USB activation and sound setup. */
+/**
+ * One small thing at a time: the language, what Sukut sounds like, that it filters files too, and only then the
+ * activation. Modes are heard here, not explained.
+ */
 class SetupActivity : Activity() {
     private lateinit var ui: MobileUi
     private lateinit var setupHeading: LinearLayout
@@ -20,11 +23,15 @@ class SetupActivity : Activity() {
     private lateinit var stepCounter: TextView
     private val progressBars=mutableListOf<LinearLayout>()
     private var progressSignature=""
-    private var page = 0
+    private enum class Page { WELCOME, EXAMPLE, FILES, ACTIVATE, BACKGROUND, TOGGLES, READY }
+    private var page = Page.WELCOME
     private var background = true
     private var backgroundDone = false
-    private val ready get() = if (background) 4 else 3
-    private val last get() = ready + 1
+    // Real time comes first. Files are an extra, so they come near the end.
+    private val steps get() = listOf(Page.WELCOME, Page.EXAMPLE, Page.ACTIVATE, Page.BACKGROUND, Page.TOGGLES, Page.FILES, Page.READY).filter { it != Page.BACKGROUND || background }
+    private val last get() = steps.size - 1
+    private var example: SetupExample? = null
+    private var exampleState = Bundle()
     private var appearance = ""
     private var nextButton: TextView? = null
     private var guide: WorkerGuide.Controller? = null
@@ -41,7 +48,10 @@ class SetupActivity : Activity() {
         AppNavigation.configurePage(this)
         background = state?.getBoolean("background", true)
             ?: BackgroundAccess.needed(BackgroundAccess.family(), BackgroundAccess.unrestricted(this))
-        page = (state?.getInt("page") ?: intent.getIntExtra("page", 0)).coerceIn(0, last)
+        page = Page.entries[(state?.getInt("page", 0) ?: intent.getIntExtra("page", 0)).coerceIn(0, Page.entries.size - 1)]
+        exampleState = state?.getBundle("example") ?: Bundle()
+        // The computer has just opened Sukut to activate it: begin where that can be seen.
+        if (state == null && LocalActivationState.computerPending) page = Page.ACTIVATE
         guideState = state?.getBundle("activation_guide") ?: Bundle()
         appearance = UiPrefs.signature(this)
         ui = MobileUi(this); ui.styleBars()
@@ -86,72 +96,74 @@ class SetupActivity : Activity() {
     override fun onBackPressed() = back()
     override fun onSaveInstanceState(state: Bundle) {
         guide?.save(guideState); state.putBundle("activation_guide", guideState)
-        state.putInt("page", page); state.putBoolean("background", background); activation.save(state); super.onSaveInstanceState(state)
+        example?.save(exampleState); state.putBundle("example", exampleState)
+        state.putInt("page", page.ordinal); state.putBoolean("background", background); activation.save(state); super.onSaveInstanceState(state)
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); refreshConnection() }
     override fun onResume() {
         super.onResume()
         if (appearance != UiPrefs.signature(this)) { recreate(); return }
         activation.resume()
-        if (background && page == 3 && backgroundDone != BackgroundAccess.unrestricted(this)) render()
+        if (page == Page.BACKGROUND && backgroundDone != BackgroundAccess.unrestricted(this)) render()
         refreshConnection()
     }
-    override fun onPause() { activation.pause(); super.onPause() }
+    override fun onPause() { example?.pause(); activation.pause(); super.onPause() }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results); activation.permissionsResult(code, results)
     }
     override fun onDestroy() {
         AppNavigation.unregisterActivationHost(this)
         WorkerConnection.removeListener(received); WorkerConnection.removeListener(dead)
-        activation.destroy(); super.onDestroy()
+        example?.close(); activation.destroy(); super.onDestroy()
     }
     private fun back() {
-        if (page == 1 && guide?.back() == true) return
-        if (page == 1) activation.cancel()
-        if (page > 0) { page--; render(-1) } else AppNavigation.closeSetup(this)
+        if (page == Page.ACTIVATE && guide?.back() == true) return
+        if (page == Page.ACTIVATE) activation.cancel()
+        if (page != Page.WELCOME) go(-1) else AppNavigation.closeSetup(this)
     }
+    private fun go(direction: Int) { page = steps[(steps.indexOf(page) + direction).coerceIn(0, last)]; render(direction) }
 
     private fun render(direction: Int = 0) {
         guide?.save(guideState); guide = null
+        example?.let { it.save(exampleState); it.close() }; example = null
         nextButton = null; notificationAction = null
         setupHeading.visibility=View.VISIBLE
-        stepCounter.text=getString(R.string.setup_step,page+1,last+1)
+        stepCounter.text=getString(R.string.setup_step,steps.indexOf(page)+1,last+1)
         progressSignature=""
         val root = AdaptiveColumn(this, ui.dp(680)).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL; tag = "setup_${page.name.lowercase()}"
             setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(16))
         }
 
-        if (page == 0) {
+        if (page == Page.WELCOME) {
             root.addView(ui.brandIcon(72), LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)).apply { bottomMargin = ui.dp(20) })
         }
-        // The activation guide supplies its own headings. Performance explains each setting inline.
-        if (page != 1) {
-            val title = when (page) {
-                0 -> R.string.setup_welcome
-                2 -> R.string.engine_performance
-                ready -> R.string.setup_ready_title
-                last -> R.string.setup_toggles_title
-                else -> R.string.background_title
-            }
-            root.addView(ui.text(title, 30f, true).apply {
-                isAccessibilityHeading = true; includeFontPadding = true
-            }, LinearLayout.LayoutParams(-1, -2))
-            if (page == 2) root.addView(ui.space(20))
-            else {
-                val body = when (page) {
-                    0 -> R.string.setup_welcome_body
-                    ready -> R.string.setup_ready_body
-                    last -> R.string.setup_toggles_body
-                    else -> R.string.background_body
-                }
-                root.addView(ui.text(TextAccents.color(this, getString(body)), 16f, color = ui.secondary).apply {
-                    setPadding(0, ui.dp(8), 0, ui.dp(24)); setLineSpacing(ui.dp(3).toFloat(), 1f)
-                })
-            }
+        // The activation guide supplies its own headings.
+        val title = when (page) {
+            Page.WELCOME -> R.string.setup_welcome
+            Page.EXAMPLE -> R.string.example_title
+            Page.FILES -> R.string.files_title
+            Page.ACTIVATE -> 0
+            Page.BACKGROUND -> R.string.background_title
+            Page.TOGGLES -> R.string.setup_toggles_title
+            Page.READY -> R.string.setup_done_title
         }
+        val body = when (page) {
+            Page.WELCOME -> R.string.setup_welcome_body
+            Page.EXAMPLE, Page.ACTIVATE -> 0
+            Page.FILES -> R.string.files_body
+            Page.BACKGROUND -> R.string.background_body
+            Page.TOGGLES -> R.string.setup_toggles_body
+            Page.READY -> R.string.setup_done_body
+        }
+        if (title != 0) root.addView(ui.text(title, 30f, true).apply {
+            isAccessibilityHeading = true; includeFontPadding = true
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(if (body == 0) 18 else 0) })
+        if (body != 0) root.addView(ui.text(TextAccents.color(this, getString(body)), 16f, color = ui.secondary).apply {
+            setPadding(0, ui.dp(8), 0, ui.dp(24)); setLineSpacing(ui.dp(3).toFloat(), 1f)
+        })
         when (page) {
-            0 -> root.addView(ui.card(16).apply {
+            Page.WELCOME -> root.addView(ui.card(16).apply {
                 addView(ui.text(R.string.setup_language, 15f, true))
                 val languages = arrayOf(UiPrefs.LANGUAGE_SYSTEM, UiPrefs.LANGUAGE_ENGLISH, UiPrefs.LANGUAGE_ARABIC)
                 addView(SegmentedChoice(this@SetupActivity,
@@ -160,7 +172,9 @@ class SetupActivity : Activity() {
                     UiPrefs.setLanguage(this@SetupActivity, languages[which]); recreate()
                 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
             })
-            1 -> root.addView(LinearLayout(this).apply {
+            Page.EXAMPLE -> root.addView(SetupExample(this, ui, exampleState).also { example = it }.view(), LinearLayout.LayoutParams(-1, -2))
+            Page.FILES -> root.addView(filesPage(), LinearLayout.LayoutParams(-1, -2))
+            Page.ACTIVATE -> root.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 notificationAction = activation.notificationButton(ui).also { addView(it) }
                 addView(ui.space(12))
@@ -169,52 +183,33 @@ class SetupActivity : Activity() {
                     cancelPair = { activation.cancel() }, changed = { refreshConnection() })
                 addView(guide!!.view)
             })
-            2 -> root.addView(EnginePerformance.choices(this))
-            last -> root.addView(SetupToggles.page(this, ui))
-            ready -> {
-                // Sukut rests by itself when nothing plays; say it once here instead of showing a Standby state.
-                root.addView(ui.card(14).apply {
-                    tag = "setup_rest_note"
-                    addView(LinearLayout(this@SetupActivity).apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(ui.icon(R.drawable.ic_sleep, ui.accent, 22))
-                        addView(ui.text(R.string.setup_rest_note, 14f, color = ui.secondary), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(12) })
-                    })
-                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
-                root.addView(AudioHelp.modeCards(this))
-                root.addView(ui.text("ادعوا لخالي بالرَّحمة، ولزوجته بالشِّفاء،\nولجميع المسلمين.", 17f, color = ui.palette.highlight).apply {
-                    textDirection = View.TEXT_DIRECTION_RTL
-                    textAlignment = View.TEXT_ALIGNMENT_CENTER
-                    gravity = Gravity.CENTER
-                    includeFontPadding = true
-                    setPaddingRelative(ui.dp(8), ui.dp(28), ui.dp(8), ui.dp(10))
-                }, LinearLayout.LayoutParams(-1, -2))
-            }
-            else -> {
+            Page.BACKGROUND -> {
                 backgroundDone = BackgroundAccess.unrestricted(this)
                 root.addView(BackgroundAccess.page(this, ui, done = backgroundDone))
             }
+            Page.TOGGLES -> root.addView(SetupToggles.page(this, ui))
+            Page.READY -> root.addView(readyPage(), LinearLayout.LayoutParams(-1, -2))
         }
         val navigation = AdaptiveColumn(this, ui.dp(680)).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(10))
-            if (page > 0) addView(ui.button(R.string.back, 0, MobileUi.Tone.PLAIN) { back() },
+            if (page != Page.WELCOME) addView(ui.button(R.string.back, 0, MobileUi.Tone.PLAIN) { back() }.apply { tag = "setup_back" },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
-            nextButton = ui.button(if (page == last) R.string.finish_setup else R.string.next, 0, MobileUi.Tone.FILLED) {
-                if (page == last) {
+            nextButton = ui.button(if (page == Page.READY) R.string.finish_setup else R.string.next, 0, MobileUi.Tone.FILLED) {
+                if (page == Page.READY) {
                     UiPrefs.finishSetup(this@SetupActivity)
                     // This page has just offered the toggles, so Home does not ask about them again.
                     getSharedPreferences("cleanwave_state", MODE_PRIVATE).edit().putBoolean("quick_tile_prompted_v1", true).apply()
                     AppNavigation.finishActivation(this@SetupActivity)
                 } else {
-                    if (page == 1) {
+                    if (page == Page.ACTIVATE) {
                         if (guide?.next() != true) { refreshConnection(); return@button }
                         activation.cancel()
                     }
-                    page++; render(1)
+                    go(1)
                 }
-            }
-            addView(nextButton, LinearLayout.LayoutParams(0, -2, if (page > 0) 1.4f else 1f))
+            }.apply { tag = "setup_next" }
+            addView(nextButton, LinearLayout.LayoutParams(0, -2, if (page != Page.WELCOME) 1.4f else 1f))
         }
         navigationHost.removeAllViews()
         navigationHost.addView(navigation,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_HORIZONTAL))
@@ -224,26 +219,73 @@ class SetupActivity : Activity() {
         refreshConnection()
     }
 
+    /** Where file filtering is found: a small picture of Home with its folder, and sharing from other apps. */
+    private fun filesPage() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(ui.card(16).apply {
+            tag = "setup_files_where"; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            fun button(icon: Int, here: Boolean) = ui.icon(icon, if (here) ui.palette.onAccentContainer else ui.secondary, 48).apply {
+                val pad = ui.dp(13); setPadding(pad, pad, pad, pad); if (!here) alpha = .45f
+                background = ui.rounded(if (here) ui.palette.accentContainer else ui.palette.cardAlt, 24).apply { if (here) setStroke(ui.dp(2), ui.accent) }
+            }
+            addView(LinearLayout(this@SetupActivity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(R.string.app_name, 22f, true), LinearLayout.LayoutParams(0, -2, 1f))
+                for ((icon, here) in listOf(R.drawable.home_folder to true, R.drawable.home_help to false, R.drawable.home_settings to false))
+                    addView(button(icon, here), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginStart = ui.dp(8) })
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(PowerButton(this@SetupActivity, ui.palette, 104).apply { isClickable = false; isFocusable = false; alpha = .35f },
+                LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ui.dp(14); bottomMargin = ui.dp(4) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+        addView(ui.group().apply {
+            addView(ui.row(R.drawable.home_folder, getString(R.string.files_home), chevron = false, onClick = null)); addView(ui.rule(60))
+            addView(ui.row(R.drawable.file_share, getString(R.string.files_share), chevron = false, onClick = null))
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+    private fun readyPage() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(ui.card(0).apply {
+            clipToOutline = true; setPadding(0, ui.dp(18), 0, ui.dp(18))
+            addView(FrameLayout(this@SetupActivity).apply {
+                val mode = CleanerPrefs.sourcePreset(this@SetupActivity)
+                addView(WaveView(this@SetupActivity).apply { rest = 1f; show(SoundWaves.mode(mode, true, backgroundDb = CleanerPrefs.optimizedBackground(this@SetupActivity))) }, FrameLayout.LayoutParams(-1, ui.dp(150), Gravity.CENTER))
+                addView(PowerButton(this@SetupActivity, ui.palette, 132).apply { setMode(mode, ModeStyle.audio(mode, ui.dark)); isClickable = false; isFocusable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            }, LinearLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(-1, -2))
+        addView(ui.text("ادعوا لخالي بالرَّحمة، ولزوجته بالشِّفاء،\nولجميع المسلمين.", 20f, color = ui.palette.highlight).apply {
+            tag = "setup_dua"
+            textDirection = View.TEXT_DIRECTION_RTL
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            gravity = Gravity.CENTER
+            includeFontPadding = true
+            setLineSpacing(ui.dp(6).toFloat(), 1f)
+            setPaddingRelative(ui.dp(8), ui.dp(32), ui.dp(8), ui.dp(10))
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun updateProgress() {
-        val count=if(page==1)guide?.progressCount?:1 else 1
+        val at=steps.indexOf(page);val activating=steps.indexOf(Page.ACTIVATE)
+        val count=if(page==Page.ACTIVATE)guide?.progressCount?:1 else 1
         val selected=guide?.progressIndex?:0
         val signature="$page:$count:$selected"
         if(signature==progressSignature)return
         progressSignature=signature
         progressBars.forEachIndexed {index,slot->
             slot.removeAllViews()
-            val parts=if(index==1 && page==1)count else 1
+            val parts=if(index==activating && page==Page.ACTIVATE)count else 1
             repeat(parts) {part->slot.addView(View(this).apply {
                 tag="setup_progress_${index}_$part"
-                isSelected=index<page || index==page && (index!=1 || part<=selected)
+                isSelected=index<at || index==at && (index!=activating || part<=selected)
                 background=ui.rounded(if(isSelected)ui.accent else ui.dividerColor,2)
             },LinearLayout.LayoutParams(0,ui.dp(4),1f).apply {if(part>0)marginStart=ui.dp(3)})}
         }
-        stepCounter.text=if(page==1 && guide!=null)getString(R.string.setup_activation_progress,2,last+1,selected+1,count) else getString(R.string.setup_step,page+1,last+1)
+        stepCounter.text=if(page==Page.ACTIVATE && guide!=null)getString(R.string.setup_activation_progress,at+1,last+1,selected+1,count) else getString(R.string.setup_step,at+1,last+1)
     }
     private fun refreshConnection() {
+        // The computer is activating this phone: show it, from whichever page.
+        if (LocalActivationState.computerPending && !WorkerConnection.ready && page != Page.ACTIVATE) { page = Page.ACTIVATE; render(1); return }
         updateProgress()
-        if (page != 1) return
+        if (page != Page.ACTIVATE) return
         guide?.refresh()
         updateProgress()
         notificationAction?.visibility = if(activation.notificationsBlocked) View.VISIBLE else View.GONE

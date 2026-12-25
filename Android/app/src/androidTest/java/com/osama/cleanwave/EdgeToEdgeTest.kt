@@ -41,7 +41,7 @@ class EdgeToEdgeTest {
             // The recovery page closes itself once a worker is ready, and phone recovery would start one.
             UiPrefs.setActivationMethod(context, WorkerGuide.WINDOWS)
             context.contentResolver.call(android.net.Uri.parse("content://${context.packageName}.worker"), "deactivate", null, null)
-            welcome.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_060_seen", true).commit()
+            welcome.edit().putBoolean("sukut_setup_v1", true).putBoolean("welcome_061_seen", true).commit()
             for ((locale, mode) in listOf("en" to UiPrefs.THEME_LIGHT, "ar" to UiPrefs.THEME_DARK)) {
                 UiPrefs.setLanguage(context, locale); UiPrefs.setTheme(context, mode)
                 for (type in listOf(MainActivity::class.java, SettingsActivity::class.java, SetupActivity::class.java,

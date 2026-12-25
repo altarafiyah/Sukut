@@ -75,6 +75,7 @@ Preferences Preferences::Load(const fs::path& path) {
   p.buffering = std::clamp(static_cast<int>(v.Num("Buffering",3)), 0, 4);
   p.cpu_savings=std::clamp(int(v.Num("CpuSavings")),0,3);
   p.compact=v.Bool("Compact");
+  p.interface_scale=int(v.Num("InterfaceScale"));
   p.manual_buffer=std::clamp(int(v.Num("ManualBuffer")),0,4);
   if(p.manual_buffer==3)p.manual_buffer=0;
   p.last_gain=std::clamp(int(v.Num("LastGain",6)),1,20);
@@ -101,7 +102,7 @@ bool Preferences::Save(const fs::path& path) const {
   o << "{\n  \"Language\": " << s(language) << ",\n  \"Theme\": " << s(theme) << ",\n  \"Output\": " << s(output)
     << ",\n  \"Source\": " << s(source) << ",\n  \"Capture\": " << s(capture) << ",\n  \"SourcePid\": " << source_pid
     << ",\n  \"PreferredMode\": " << preferred_mode << ",\n  \"HostSettingsVersion\": " << settings_version << ",\n  \"Buffering\": " << buffering << ",\n  \"AmplificationDb\": " << amplification_db
-    << ",\n  \"Compact\": " << b(compact) << ",\n  \"ManualBuffer\": " << manual_buffer << ",\n  \"CpuSavings\": " << cpu_savings << ",\n  \"LastGain\": " << last_gain
+    << ",\n  \"Compact\": " << b(compact) << ",\n  \"InterfaceScale\": " << interface_scale << ",\n  \"ManualBuffer\": " << manual_buffer << ",\n  \"CpuSavings\": " << cpu_savings << ",\n  \"LastGain\": " << last_gain
     << ",\n  \"OptimizedBackgroundDb\": " << optimized_background_db << ",\n  \"SetupCompleted\": " << b(setup_completed)
     << ",\n  \"CloseToTray\": " << b(close_to_tray) << ",\n  \"CableVolumeDisabledConfirmed\": " << b(cable_confirmed)
     << ",\n  \"AdvancedOptimized\": " << b(optimized_mix.advanced)

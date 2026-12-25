@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="background_title">Keep Sukut running</string>
-    <string name="background_body">Optional. Your phone is less likely to close Sukut, and phone activation can reconnect by itself.</string>
+    <string name="background_body">Optional. It keeps your phone from closing Sukut.</string>
     <string name="background_battery">Tap Open settings, then Battery.</string>
     <string name="background_unrestricted">Choose Unrestricted. Some phones call it Don’t optimise.</string>
     <string name="background_xiaomi_autostart">Tap Open settings and turn on Autostart.</string>

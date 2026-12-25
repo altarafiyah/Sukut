@@ -25,7 +25,7 @@ class GuideCaptureTest {
         ins.runOnMainSync { PlaybackController.disable(context) }
         UiPrefs.setLanguage(context,if(tutorialOnly)guideLocale else "en")
         val page = ins.startActivitySync(Intent(context, if(tutorialOnly)SetupActivity::class.java else LocalActivationActivity::class.java)
-            .putExtra("page",1).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            .putExtra("page",3).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = buildList {
             if (node != null) { add(node); for (i in 0 until node.childCount) addAll(nodes(node.getChild(i))) }
         }

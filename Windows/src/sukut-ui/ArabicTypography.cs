@@ -11,6 +11,9 @@ internal static class ArabicTypography
     private sealed record Original(FontFamily Face, double Size, Thickness Padding, int Spacing, TextLineBounds Bounds);
     private static readonly ConditionalWeakTable<TextBlock, Original> Originals = new();
 
+    /// <summary>The Tag of a text that keeps one look in both languages, such as a file name.</summary>
+    internal const string AsIs = "as-is";
+
     internal static void Apply(DependencyObject? root, bool arabic)
     {
         if (root == null || root is IconElement) return;
@@ -27,6 +30,7 @@ internal static class ArabicTypography
     internal static void Text(TextBlock text, bool arabic)
     {
         // Leave the wordmark and native symbol fonts intact.
+        if (text.Tag as string == AsIs) return;
         string family = text.FontFamily.Source;
         if (text.Name=="BrandName" || family.Contains("Symbol") || family.Contains("MDL2") || family.Contains("Fluent Icons")) return;
         var original = Originals.GetValue(text, t => new(t.FontFamily, t.FontSize, t.Padding, t.CharacterSpacing, t.TextLineBounds));

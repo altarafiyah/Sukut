@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Sukut for Linux. Stage 1 (Linux/PLAN.md section 12): the engine without audio,
 # built from the same sources as Windows so both platforms run identical code.
-project(SukutLinux VERSION 0.6.0 LANGUAGES C CXX)
+project(SukutLinux VERSION 0.6.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -84,7 +84,8 @@ add_library(cleanwave_dsp STATIC
     "${E}/dsp/AudioLevel.cpp"
     "${E}/dsp/OfflineCleaner.cpp"
     "${E}/offline/WavIO.cpp"
-    "${E}/offline/OfflinePipeline.cpp")
+    "${E}/offline/OfflinePipeline.cpp"
+    "${E}/file/FileCleaner.cpp")
 target_include_directories(cleanwave_dsp PUBLIC "${E}")
 target_link_libraries(cleanwave_dsp PUBLIC cleanwave_model kissfft::kissfft)
 
@@ -154,14 +155,24 @@ option(SUKUT_WINDOW "Build the GTK window" ON)
 if(SUKUT_WINDOW)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(ADW REQUIRED IMPORTED_TARGET libadwaita-1>=1.7 gtk4>=4.18 gio-unix-2.0 fontconfig)
+    # "Filter a file": GStreamer reads and writes, the shared engine filters.
+    pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.24 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-pbutils-1.0)
+    add_library(sukut_media STATIC src/media/MediaFile.cpp src/media/FilterElement.cpp)
+    target_include_directories(sukut_media PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(sukut_media PUBLIC cleanwave_dsp PkgConfig::GST)
+    target_compile_options(sukut_media PRIVATE -Wall -Wextra)
+    if(SUKUT_DEV_TOOLS)
+        add_executable(sukut_file_verify src/tools/FileVerify.cpp)
+        target_link_libraries(sukut_file_verify PRIVATE sukut_media)
+    endif()
     pkg_check_modules(LAYERSHELL QUIET IMPORTED_TARGET gtk4-layer-shell-0>=1.2)
     add_executable(sukut
         src/window/Main.cpp src/window/HostLink.cpp src/window/Style.cpp src/window/Widgets.cpp
         src/window/Window.cpp src/window/Setup.cpp src/window/Capture.cpp
         src/window/PhoneTools.cpp src/window/PhonePage.cpp src/window/AdvancedMix.cpp src/window/TrayPopup.cpp
-        src/window/AppIcon.cpp)
+        src/window/AppIcon.cpp src/window/FilePage.cpp)
     target_include_directories(sukut PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(sukut PRIVATE PkgConfig::ADW)
+    target_link_libraries(sukut PRIVATE PkgConfig::ADW sukut_media)
     if(LAYERSHELL_FOUND)
         # Layer shell must precede Wayland in the link order for its interposition.
         target_link_libraries(sukut PRIVATE PkgConfig::LAYERSHELL)

@@ -18,6 +18,7 @@ sudo apt-get install -y --no-install-recommends \
     pipewire pipewire-bin wireplumber libpipewire-0.3-dev libspa-0.2-dev dbus-user-session \
     libglib2.0-dev libglib2.0-bin python3-gi rtkit \
     libgtk-4-dev libadwaita-1-dev libgtk-4-bin librsvg2-common \
+    libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-pipewire gstreamer1.0-libav \
     adb
 
 echo

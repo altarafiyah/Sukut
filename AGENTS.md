@@ -6,17 +6,17 @@ Don't confuse a published binary with a source-build prerequisite.
 
 ## Current state and layout
 
-- Windows **0.6.0** source (Store candidate 0.6.0.0): C# WinUI 3
+- Windows **0.6.1** source (Store candidate 0.6.1.0): C# WinUI 3
   window, native C++20 tray host (`Sukut.exe`) and CPU audio engine (`SukutEngine.dll`), VB-CABLE routing.
-- Android **0.6.0 / code 103**, package `com.altarafiyah.sukut`, internal namespace
+- Android **0.6.1 / code 104**, package `com.altarafiyah.sukut`, internal namespace
   `com.osama.cleanwave`; Kotlin/Java, framework Views only, ARM64. Sukut runs its own
   ADB-activated audio worker (Wireless debugging on Android 11+, or USB from a PC).
-- Linux **0.6.0**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,
+- Linux **0.6.1**: GTK 4/libadwaita window (`sukut`), `sukut-host` with the engine,
   PipeWire routing, tray (with a layer-shell flyout) and phone tools. Packaging: `Linux/debian`,
   `Linux/flatpak`, `Linux/snap`. See `Linux/README.md` and `Linux/PLAN.md`.
 - Icons: `tools/export-branding.py` writes every platform's resources from
   the five marks in `assets/branding/hand-icon-design-2026-11-13/` (the user picks a mark and a
-  background colour in Settings; default 05 on black. Android 0.6.0 has its own vector marks,
+  background colour in Settings; default 05 on black. Android 0.6.1 has its own vector marks,
   a sixth mark and a white wave as the default; Windows now uses the white wave and its own tray assets. Linux uses six and the white wave default) and `assets/branding/system-glyph/`
   (the original س, tray, Android tile and notification).
 - The Advanced Optimized access code is not in the source: only a salted SHA-256. Tests use a
@@ -51,6 +51,7 @@ or extracted from a release APK, ZIP, MSIX or `.deb`:
 - `Android/app/vendor/boringssl` (pinned upstream source; see `Android/app/vendor/BORINGSSL-PROVENANCE.md`),
   prebuilt `Android/app/src/main/jniLibs`, and the LiteRT runtime AARs (see `LITERT-PROVENANCE.json`);
 - the Android setup-guide images (`Android/app/src/main/assets/setup-guide`);
+- the sounds of the setup example (`Android/app/src/main/res/raw/example_*.ogg`);
 - test fixtures derived from model output, signing keys and passwords, and the signed APK
   that Windows and Linux bundle under `Assets/Phone`.
 

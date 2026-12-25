@@ -30,7 +30,7 @@ public sealed partial class ShellView : UserControl
     private readonly Stack<int> _pageHistory = new();
     private string _status = "Preparing", _statusText = "", _rawError = "";
     private bool _errorOpen;
-    private bool _appearanceQueued;
+    private bool _appearanceQueued, _inUse = true;
     private readonly HostSettingsRevision _hostSettings = new();
     private bool Arabic => _preferences.Language == "ar";
     private string L(string en, string ar) => Arabic ? ar : en;
@@ -81,7 +81,7 @@ public sealed partial class ShellView : UserControl
         // Give high contrast a system backdrop before the first page loads.
         if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
             Root.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
-        WindowSizing.Initialize(_window);
+        WindowSizing.Initialize(_window,1);
         _windowModeIcons=new WindowModeIcons(WinRT.Interop.WindowNative.GetWindowHandle(_window));
         var (mark, color) = AppIcons.Load();
         ApplyAppIcon(mark, color);
@@ -95,10 +95,15 @@ public sealed partial class ShellView : UserControl
             if (_allowExit) return;
             args.Cancel = true;
             if (_quitting) return;
-            DispatcherQueue.TryEnqueue(() => { if (_preferences.CloseToTray) _ = CloseWindow(); else _ = Quit(); });
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                if (_filePage != null && !await _filePage.MayClose()) return;
+                if (_preferences.CloseToTray) _ = CloseWindow(); else _ = Quit();
+            });
         };
         AppWindow.Changed += (_, _) => UpdateLifecycle();
-        _window.Activated += (_, args) => { if (args.WindowActivationState != WindowActivationState.Deactivated && HomePanel != null) _ = RefreshRoutingChoices(includeApps: true); };
+        _window.Activated += (_, args) => { bool used = args.WindowActivationState != WindowActivationState.Deactivated; if (used && !_inUse) StirWaves(); _inUse = used; UpdateWave(); };
+        _window.Activated += (_, args) => { if (args.WindowActivationState != WindowActivationState.Deactivated && HomePanel != null && _page == 0) _ = RefreshRoutingChoices(includeApps: true); };
         Root.ActualThemeChanged += (_, _) => {LocalizeNavigation();UpdateLifecycle();ApplySurfaceColors();RefreshHomeAppearance(refreshIcons:true);if(SettingsPanel!=null)RenderPreferencePages();};
         _poll.Tick += async (_, _) => await Poll();
         ApplyLanguageAndTheme();
@@ -111,6 +116,9 @@ public sealed partial class ShellView : UserControl
             App.DiagnosticStage = "root loaded";
             ApplyLanguageAndTheme();
             if (_preferences.SetupCompleted) Navigate(0); else ShowSetup();
+#if SUKUT_TIMING
+            if (WaveBench.On) { await RunWaveBench(); return; }
+#endif
             App.DiagnosticStage = "engine initializing";
             try
             {
@@ -175,7 +183,6 @@ public sealed partial class ShellView : UserControl
 
     private void ApplyLanguageAndTheme()
     {
-        FitDensity();
         Root.Language = Arabic ? "ar" : "en";
         Root.FlowDirection = Arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources[Arabic ? "SukutArabicFontFamily" : "ContentControlThemeFontFamily"];
@@ -186,8 +193,10 @@ public sealed partial class ShellView : UserControl
         if (HomePanel != null) { ApplyHomeTypography(); RenderHome(); }
         if (SettingsPanel != null) RenderSettings();
         if (AboutPanel != null) RenderAbout();
+        _filePage?.Render();
         if (SetupPanel != null) ApplySetupLanguage();
         RenderStatus(); RenderError();
+        ApplyDensity(); UpdateDesktopChrome();
         QueueTypography();
     }
 
@@ -203,7 +212,7 @@ public sealed partial class ShellView : UserControl
         FitPageViewport(); RenderSettings();
         QueueTypography();
     }
-    private void AboutPanel_Loaded(object sender, RoutedEventArgs args) { RenderAbout(); StartBrand(); QueueTypography(); }
+    private void AboutPanel_Loaded(object sender, RoutedEventArgs args) { RenderAbout(); if (_page == 2) StartBrand(); QueueTypography(); }
     private void SettingsPanel_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => UpdateBrandInView();
     private void AboutPanel_Unloaded(object sender, RoutedEventArgs args) => StopBrand();
 
@@ -249,6 +258,7 @@ public sealed partial class ShellView : UserControl
         bool applying = _applying; _applying = true;
         if (!OptimizedBackgroundSlider.IsInteracting) OptimizedBackgroundSlider.Value = Math.Clamp(_preferences.OptimizedBackgroundDb, -20, 10);
         OptimizedBackgroundValue.Text = Gain((float)OptimizedBackgroundSlider.Value, false);
+        ValueWidth.Reserve(OptimizedBackgroundValue,Arabic,"-20 dB","+10 dB",Gain(-20,false),Gain(10,false));
         RenderAdvancedMix(mode);
         _applying = applying;
     }
@@ -264,11 +274,8 @@ public sealed partial class ShellView : UserControl
         RenderAmplification();
         RenderVolumeTools();
         LanguageCard.Header = L("Language", "اللغة"); ThemeCard.Header = L("App theme", "المظهر");
-        CompactCard.Header = L("Compact mode","الوضع المضغوط");
-        CompactSwitch.OnContent=L("On","مفعّل");
-        CompactSwitch.OffContent=L("Off","متوقف");
-        CompactSwitch.IsOn=_preferences.Compact;
-        AutomationProperties.SetName(CompactSwitch,(string)CompactCard.Header);
+        RenderSizeChoice();
+        RenderStartup(); RefreshStartup();
         TrayCard.Header = L("Close to tray", "الإغلاق إلى منطقة الإشعارات");
         TrayCard.Description = L("Keep filtering when the window closes.", "استمر في الترشيح بعد إغلاق النافذة.");
         if (_page == 4) RenderAppIcons();
@@ -307,7 +314,7 @@ public sealed partial class ShellView : UserControl
     {
         1 => L("Settings", "الإعدادات"), 2 => L("What’s new", "ما الجديد؟"),
         3 => L("Phone", "الهاتف"), 4 => L("Appearance", "المظهر"),
-        5 => L("Help", "المساعدة"), _ => L("Audio", "الصوت")
+        5 => L("Help", "المساعدة"), 6 => L("Filter a file", "ترشيح ملف"), _ => L("Audio", "الصوت")
     };
 
     private void LocalizeNavigation()
@@ -342,29 +349,34 @@ public sealed partial class ShellView : UserControl
 
     private void Navigate(int page, bool remember = true)
     {
+        PageClock.Begin(page);
         bool animate=_loaded && page!=_page;
         if (remember && _loaded && page != _page) _pageHistory.Push(_page);
         if (page != 2) StopBrand();
         bool previous = _applying; _applying = true;
         if (page != 0) StopWave();
         _page = page;
-        View.HomeLoaded = page == 0; View.SettingsLoaded = page is 1 or 2 or 4 or 5; View.PhoneLoaded = page == 3;
+        bool built = ShowPages(page);
+        ShowFilePage(page == 6);
         SubPageHeader.Visibility = page == 0 ? Visibility.Collapsed : Visibility.Visible;
-        // Phone has one Back command in its fixed footer, with setup-step semantics.
-        PageBackButton.Visibility = page == 3 ? Visibility.Collapsed : Visibility.Visible;
-        SubPageHeader.ColumnSpacing = page == 3 ? 0 : 10;
+        // Phone has one Back command in its fixed footer, with setup-step semantics. "Filter a file" is reached from the side menu only.
+        PageBackButton.Visibility = page is 3 or 6 ? Visibility.Collapsed : Visibility.Visible;
+        SubPageHeader.ColumnSpacing = page is 3 or 6 ? 0 : 10;
         FitPageViewport();
         LocalizeNavigation();
-        if (SettingsPanel != null)
+        if (SettingsPanel != null && page is 1 or 2 or 4 or 5)
         {
             RenderSettings();
             SettingsPanel.ChangeView(null,0,null,true);
             if(page==2) DispatcherQueue.TryEnqueue(StartBrand);
         }
+        // Pages keep their shape. Only what was just made has to be fitted to the chosen size.
+        if (built) ApplyDensity(); else if (page is not (0 or 6)) ApplyDensity(page == 3 ? PhonePanel : SettingsPanel);
         _applying = previous;
         if(animate) AnimatePageContent(PageHost);
+        PageClock.Built();
         // Keep keyboard focus useful after a page swap: Back on sub-pages.
-        if (View.SettingsLoaded && _loaded) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => PageBackButton.Focus(FocusState.Programmatic));
+        if (page is 1 or 2 or 4 or 5 && _loaded) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => PageBackButton.Focus(FocusState.Programmatic));
     }
 
     private void GoBack()
@@ -563,7 +575,8 @@ public sealed partial class ShellView : UserControl
     private async Task LoadAppsCore()
     {
         var windows = SourceAppDiscovery.RunningWindows();
-        var apps = SourceAppDiscovery.Merge(await _engine.Apps(), await windows);
+        var processes = Task.Run(SourceAppDiscovery.Processes);
+        var apps = SourceAppDiscovery.Merge(await _engine.Apps(), await windows, await processes, _preferences.SourcePid);
         await _sourceAppIcons.Populate(apps);
         if (_quitting) return;
         _apps = apps; _apps.Insert(0, new SourceApp { Name = L("All system audio", "صوت النظام بالكامل") });
@@ -636,20 +649,28 @@ public sealed partial class ShellView : UserControl
     private void Modes_SizeChanged(object sender,SizeChangedEventArgs args)
     {
         if (ModeChoices == null || args.NewSize.Width < 1) return;
-        int columns = args.NewSize.Width >= 600 ? 3 : 1;
+        FitModes(args.NewSize.Width);
+    }
+    private void FitModes(double room)
+    {
+        if (ModeChoices == null || room < 1) return;
+        int columns = room >= 600 ? 3 : 1;
+        // In the two smallest sizes the picture stands beside the text, which makes the cards low.
+        bool flat = columns == 1 || _preferences.InterfaceScale <= 82;
         ModeChoices.MaxColumns = columns;
-        double width=Math.Max(0,Math.Floor((args.NewSize.Width - (columns-1)*8 - 2)/columns));
+        double width=Math.Max(0,Math.Floor((room - (columns-1)*8 - 2)/columns));
         foreach(var card in new[]{HalalCard,OptimizedCard,StrictCard})
         {
-            card.MinHeight=columns==1?68:Root.ActualHeight>=790?129:110;
+            card.MinHeight=Math.Round((flat?68:Root.ActualHeight>=790?129:110)*Spacing.Height);
             card.Width=Math.Max(0,width-6);
-            card.Padding=columns==1?new Thickness(16,14,16,14):new Thickness(20,17,20,17);
+            card.Padding=flat?new Thickness(16,Math.Round(14*Spacing.Gap),16,Math.Round(14*Spacing.Gap)):new Thickness(20,Math.Round(17*Spacing.Gap),20,Math.Round(17*Spacing.Gap));
         }
         foreach(var content in new[]{HalalContent,OptimizedContent,StrictContent})
         {
-            content.Orientation = columns==1 ? Orientation.Horizontal : Orientation.Vertical;
+            content.Orientation = flat ? Orientation.Horizontal : Orientation.Vertical;
+            content.Spacing = flat ? 14 : Math.Round(14*Spacing.Gap);
             if(content.Children[1] is StackPanel labels)
-                labels.MaxWidth=columns==1?Math.Max(0,width-81):double.PositiveInfinity;
+                labels.MaxWidth=flat?Math.Max(0,width-81):double.PositiveInfinity;
         }
     }
     private async void Modes_SelectionChanged(object sender,SelectionChangedEventArgs args)
@@ -747,6 +768,7 @@ public sealed partial class ShellView : UserControl
         _quitting = true; _poll.Stop(); CancelAutomaticRestart(); StopBrand(); StopWave(); SaveAppearance();
         // Disappear at once; saving and disconnecting finish in the background.
         AppWindow.Hide();
+        if (_filePage != null) { await _filePage.Stop(); CloseFilePage(); }
         // Exit is a teardown command, not another filtering/route-selection
         // request. Old capture faults and a closed source app cannot veto it.
         try { await _settings.Flush(_preferences).WaitAsync(TimeSpan.FromSeconds(2)); }

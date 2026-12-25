@@ -103,7 +103,7 @@ public sealed partial class ShellView
             {
                 var transform=new ScaleTransform();
                 bar.RenderTransform=transform;
-                Motion(tween,transform,"ScaleY",old/h,1,.27);
+                Motion(tween,transform,"ScaleY",old/h,1,.45);
             }
         }
         if(tween.Children.Count>0)tween.Begin();
@@ -149,17 +149,17 @@ public sealed partial class ShellView
         }
     }
 
-    private Storyboard? _wavePulse;
+    private Storyboard? _ringPulse;
     private void StopWave()
     {
         StopStartingBars();
-        EndTransition();
         StopBackdrop();
     }
     private void StopBackdrop()
     {
-        _wavePulse?.Stop();
-        _wavePulse=null;
+        _waves?.Drift(false);
+        _ringPulse?.Stop();
+        _ringPulse=null;
     }
     private void UpdateWave()
     {
@@ -171,85 +171,35 @@ public sealed partial class ShellView
         }
         if (_mode==0 || _status=="Attention")
         {
-            if(!_changingWaves)StopBackdrop();
+            StopBackdrop();
             if(_startingBars) StartStartingBars();
             return;
         }
         StopStartingBars();
-        if (_wavePulse!=null) return;
-        _wavePulse=new Storyboard();
-        int n=0;
-        foreach(var wave in WaveCanvas.Children.OfType<Canvas>())
+        _waves?.Drift(true);
+        if (_ringPulse==null)
         {
-            var transform=new CompositeTransform { CenterY=98,CenterX=450 };
-            wave.RenderTransform=transform;
-            Motion(_wavePulse,transform,"ScaleY",.79+n*.016,1.075,1.7+n*.27,true);
-            Motion(_wavePulse,transform,"TranslateX",n%2==0?-14:16,n%2==0?16:-14,2.3+n*.34,true);
-            n++;
+            _ringPulse=new Storyboard();
+            Motion(_ringPulse,OuterRing,"Opacity",.045,.115,1.55,true);
+            _ringPulse.Begin();
         }
-        Motion(_wavePulse,OuterRing,"Opacity",.045,.115,1.55,true);
-        _wavePulse.Begin();
+        // Behind other windows the waves stand still. Moving them for nobody would only use the processor.
+        bool rest=!_inUse || _wavesCalm;
+        _waves?.Rest(rest);
+        if(rest)_ringPulse.Pause();else _ringPulse.Resume();
     }
 
     private void AddIllustration(Border target)
     {
         var content=new Grid();
         target.Background=new SolidColorBrush(Rgb(0x0e2438));
-        var art=new Canvas { Width=900, Height=196 };
-        RenderTraces(art,1,true);
-        content.Children.Add(new Viewbox { Child=art, Stretch=Stretch.Fill,Opacity=.9,FlowDirection=FlowDirection.LeftToRight });
+        var art=new Canvas { Opacity=.9,FlowDirection=FlowDirection.LeftToRight };
+        new WaveScene(art,15).Show(LookOf(1,true,ModeRgb(1,true),0,default) with { Levels=new(1.08f) },false);
+        content.Children.Add(art);
         var (mark,color)=AppIcons.Load();
         content.Children.Add(AppIcons.Preview(mark,color,76));
         target.Child=content;
     }
-    private static void RenderTraces(Canvas surface,int mode,bool dark)
-    {
-        surface.Children.Clear();
-        var gridInk=Ink(dark ? 0xffffffu : 0x153854u,8);
-        var random=new Random(42);
-        for(int i=0;i<112;i++)
-        {
-            var speck=new Ellipse { Width=1.5,Height=1.5,Fill=Ink(ModeRgb(mode,dark), (byte)random.Next(30,115)) };
-            Canvas.SetLeft(speck,random.Next(8,892)); Canvas.SetTop(speck,random.Next(22,171));
-            surface.Children.Add(speck);
-        }
-        for(int i=0;i<33;i++) surface.Children.Add(new Line { X1=i*28,X2=i*28,Y2=232,Stroke=gridInk });
-        for(int i=0;i<9;i++) surface.Children.Add(new Line { Y1=i*28,Y2=i*28,X2=900,Stroke=gridInk });
-        var inks=TraceColors(mode);
-        for (int side=0;side<2;side++)
-        for (int band=0;band<3;band++)
-        {
-            var layer=new Canvas();
-            surface.Children.Add(layer);
-            var stroke=new LinearGradientBrush { StartPoint=new Point(side,0),EndPoint=new Point(1-side,0) };
-            layer.Tag=stroke;
-            uint primary=inks[(band+side*2)%3], secondary=inks[(band+1)%3];
-            foreach(var (offset,color) in new[]{(0d,Rgb(primary,55)),(.29,Rgb(primary,212)),(.58,Rgb(secondary)),(1d,Rgb(secondary,0))})
-                stroke.GradientStops.Add(new GradientStop { Offset=offset,Color=color });
-            for(int variant=0;variant<(surface.Name=="WaveCanvas"?2:1);variant++)
-            {
-            var pattern=new Canvas { Opacity=variant==0?1:0 };
-            layer.Children.Add(pattern);
-            for(int j=0;j<9;j++)
-            {
-                double q=j/8d;
-                var path=new Polyline { Stroke=stroke,StrokeThickness=j==0?1.25:.8,Opacity=j==0?.92:.065+.19*Math.Pow(1-q,3) };
-                for(int step=-5;step<=96;step++)
-                {
-                    double u=step/96d;
-                    double env=(.13+.87*Math.Pow(Math.Sin(Math.PI*Math.Pow(Math.Max(0,u),1.16)),1.7))*Math.Min(1,(1-u)/.23);
-                    double phase=u*(variant==0?1:1.48)*(band==1?11.6:9.3)+(band==0?.28:band==1?1.82:3.55)+side*.9;
-                    double a=Math.Sin(phase)*(.85+.15*Math.Sin(phase*1.4))+.17*Math.Sin(phase*1.71);
-                    double b=Math.Sin(phase+1.85+.42*Math.Sin(u*6+side))*.52;
-                    double y=env*(side==0?-75:75)*(1-band*.19)*(a*(1-q)+b*q+q*(1-q)*Math.Cos(phase*.63+side)*.82);
-                    path.Points.Add(new Point(side==0?450*u:900-450*u,98+y));
-                }
-                pattern.Children.Add(path);
-            }
-            }
-        }
-    }
-
     private void HomeLayout_SizeChanged(object sender,SizeChangedEventArgs args) => SizeDashboard();
     private void SizeDashboard()
     {
@@ -260,10 +210,11 @@ public sealed partial class ShellView
         Grid.SetColumn(OutputPicker,narrow?0:1);
         Grid.SetRow(OutputPicker,narrow?1:0);
         bool compact=Root.ActualHeight<790;
-        HomeLayout.Spacing=_preferences.Compact?18:compact?15:26;
+        HomeLayout.Spacing=Math.Round((compact?15:26)*Spacing.Gap);
         PowerCard.Margin=new Thickness(0,compact?0:-6,0,0);
         PowerCard.Height=compact ? Math.Clamp(Root.ActualHeight*.275,176,217) : Math.Clamp(Root.ActualHeight*.31,228,324);
-        if(_preferences.Compact)PowerCard.Height=Math.Min(PowerCard.Height,230);
+        // A smaller size also shortens the power area.
+        PowerCard.Height=Math.Min(PowerCard.Height,_preferences.InterfaceScale switch { 90=>200, 82=>176, 74=>156, _=>double.PositiveInfinity });
         PowerButton.Height=PowerButton.Width=Math.Round(PowerCard.Height*.555);
         PillarBox.Width=PowerButton.Width*.54;
         PillarBox.Height=PowerButton.Height*.45;
@@ -276,7 +227,7 @@ public sealed partial class ShellView
         Emphasize(PowerButton,.86,1,.4);
         await ChangeMode(_mode==0?_selectedMode:0);
     }
-    private Button[] NavigationLinks => [DesktopHomeItem,HomeSettingsButton,NewsNav,HomePhoneButton,AppearanceNav,HelpNav];
+    private Button[] NavigationLinks => [DesktopHomeItem,HomeSettingsButton,NewsNav,HomePhoneButton,AppearanceNav,HelpNav,FilesNav];
     private void Navigation_Click(object sender,RoutedEventArgs args)
     {
         if(_applying || _setupVisible || _quitting)return;

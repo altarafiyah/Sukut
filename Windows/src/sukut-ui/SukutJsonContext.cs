@@ -23,4 +23,5 @@ public sealed class PresetConfig
 [JsonSerializable(typeof(List<SourceApp>))]
 [JsonSerializable(typeof(UiPreferences))]
 [JsonSerializable(typeof(PresetConfig))]
+[JsonSerializable(typeof(KeptFiles))]
 internal partial class SukutJsonContext : JsonSerializerContext { }

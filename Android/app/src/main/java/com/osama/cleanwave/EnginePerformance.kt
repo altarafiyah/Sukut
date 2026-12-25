@@ -67,13 +67,10 @@ internal object EnginePerformance {
             contentDescription = activity.getString(R.string.smart_mode)
             isChecked = CleanerPrefs.smart(activity)
         }
-        val status = ui.text("", 14f, true, ui.accent).apply {
-            tag = "calibration_status"
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        val brain = ui.icon(R.drawable.ic_smart_brain,ui.accent,29)
+        val brain = ui.icon(R.drawable.ic_smart_brain,ui.accent,29).apply { imageTintList = null }
         val title = RainbowBrandView(activity).smartLabel(18f,ui.rtl)
         val grey = if (ui.dark) 0xffa4a4a4.toInt() else 0xff666666.toInt()
+        val brainGrey = ui.icon(R.drawable.ic_smart_brain,grey,29)
         val reserve = ui.text("",13f,true)
         val saving = ui.text("",13f,true)
         val readings = LinearLayout(activity).apply {
@@ -97,7 +94,10 @@ internal object EnginePerformance {
         fun updateReadings() {
             val live = CleanerService.liveLevels.takeIf { CleanerService.isAlive &&
                 CleanerPrefs.smart(activity) && CleanerPrefs.status(activity) == "Active" }
-            readings.visibility = if (live == null) View.GONE else View.VISIBLE
+            // Closing details keep their size until they are gone. While audio restarts, the
+            // lines keep their room so the panel does not shrink and grow again.
+            if (!CleanerPrefs.smart(activity)) return
+            readings.visibility = if (live != null) View.VISIBLE else if (CleanerPrefs.isEnabled(activity)) View.INVISIBLE else View.GONE
             if (live != null) {
                 reading(reserve, ModeStyle.bufferIcon(live.buffer), ModeStyle.buffer(live.buffer,ui.dark),
                     activity.getString(R.string.live_buffer,bufferLabel(activity,live.buffer)))
@@ -109,12 +109,11 @@ internal object EnginePerformance {
             orientation = LinearLayout.VERTICAL
             addView(ui.text(R.string.smart_summary, 14f, color = ui.secondary))
             addView(readings)
-            addView(status, LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(12) })
         }
         panel.addView(performanceCard(ui, "smart_card").apply {
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(brain,
+                addView(android.widget.FrameLayout(activity).apply { addView(brainGrey); addView(brain) },
                     LinearLayout.LayoutParams(ui.dp(29),ui.dp(29)).apply { marginEnd = ui.dp(12) })
                 addView(title,LinearLayout.LayoutParams(0,-2,1f))
                 addView(smart)
@@ -181,68 +180,65 @@ internal object EnginePerformance {
             addView(oneRow(levels), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(10) })
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
         var showingSmart: Boolean? = null
-        var slide: android.animation.ValueAnimator? = null
+        // One value moves everything: 1 is Smart mode, 0 shows the manual controls.
+        var manualHeight = 0
+        var detailsHeight = 0
+        fun paint(smartness: Float) {
+            val k = smartness.coerceIn(0f, 1f)
+            fun height(view: View, value: Int) {
+                if (view.layoutParams.height != value) view.layoutParams = view.layoutParams.apply { height = value }
+            }
+            height(details, (detailsHeight * k + .5f).toInt())
+            // The gap above the manual cards opens and closes with them.
+            manual.layoutParams = (manual.layoutParams as LinearLayout.LayoutParams).apply {
+                height = (manualHeight * (1f - k) + .5f).toInt()
+                topMargin = (ui.dp(12) * (1f - k) + .5f).toInt()
+            }
+            // One side fades out before the other fades in.
+            details.alpha = ((k - .35f) / .65f).coerceIn(0f, 1f)
+            manual.alpha = ((.75f - k) / .75f).coerceIn(0f, 1f)
+            brainGrey.alpha = 1f - k
+            brain.alpha = k
+            title.setRainbow(k, grey)
+        }
+        fun settle() {
+            val auto = showingSmart == true
+            details.visibility = if (auto) View.VISIBLE else View.GONE
+            manual.visibility = if (auto) View.GONE else View.VISIBLE
+            details.layoutParams = details.layoutParams.apply { height = -2 }
+            manual.layoutParams = (manual.layoutParams as LinearLayout.LayoutParams).apply { height = -2; topMargin = ui.dp(12) }
+            details.alpha = 1f; manual.alpha = 1f
+            brain.alpha = if (auto) 1f else 0f
+            brainGrey.alpha = 1f - brain.alpha
+            title.setRainbow(brain.alpha, grey)
+        }
+        val motion = SmoothValue(panel, ::paint, ::settle)
         fun swap(auto: Boolean) {
             if (showingSmart == auto) return
             val animate = showingSmart != null && panel.isLaidOut && ui.motion
             showingSmart = auto
-            slide?.cancel()
-            val incoming = if (auto) details else manual
-            val outgoing = if (auto) manual else details
-            fun finish() {
-                outgoing.visibility = View.GONE
-                incoming.visibility = View.VISIBLE
-                for (v in listOf(manual, details)) {
-                    v.layoutParams = v.layoutParams.apply { height = -2 }
-                    v.alpha = 1f
-                    v.translationY = 0f
+            if (!animate) { motion.stop(); settle(); return }
+            if (!motion.running) {
+                fun measure(view: View): Int {
+                    val host = view.parent as View
+                    view.measure(View.MeasureSpec.makeMeasureSpec(host.width - host.paddingLeft - host.paddingRight, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                    return view.measuredHeight
                 }
+                details.visibility = View.VISIBLE; manual.visibility = View.VISIBLE
+                detailsHeight = measure(details); manualHeight = measure(manual)
+                motion.value = if (auto) 0f else 1f
+                paint(motion.value)
             }
-            val host = incoming.parent as View
-            val width = host.width - host.paddingLeft - host.paddingRight
-            if (!animate || width <= 0) { finish(); return }
-            val startHeight = if (incoming.visibility == View.GONE) 0 else incoming.height
-            val endHeight = outgoing.height
-            incoming.visibility = View.VISIBLE
-            incoming.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-            val full = incoming.measuredHeight.coerceAtLeast(1)
-            val fromAlpha = if (startHeight == 0) 0f else incoming.alpha
-            val outAlpha = outgoing.alpha
-            fun frame(t: Float) {
-                incoming.layoutParams = incoming.layoutParams.apply { height = (startHeight + (full-startHeight)*t).toInt() }
-                outgoing.layoutParams = outgoing.layoutParams.apply { height = (endHeight*(1f-t)).toInt() }
-                incoming.alpha = fromAlpha + (1f-fromAlpha)*t*t
-                outgoing.alpha = outAlpha*(1f-t)*(1f-t)
-                incoming.translationY = -ui.dp(8)*(1f-incoming.alpha)
-                outgoing.translationY = -ui.dp(8)*(1f-outgoing.alpha)
-            }
-            frame(0f)
-            slide = android.animation.ValueAnimator.ofFloat(0f,1f).apply {
-                duration = 310
-                interpolator = android.view.animation.PathInterpolator(.32f,0f,.16f,1f)
-                addUpdateListener {
-                    frame(it.animatedFraction)
-                    if (it.animatedFraction >= 1f) finish()
-                }
-                start()
-            }
+            // A quick reversal keeps the current position and speed.
+            motion.to(if (auto) 1f else 0f)
         }
         fun refresh() {
             applying = true
             val auto = CleanerPrefs.smart(activity)
-            title.rainbowEnabled = auto
-            title.setTextColor(if (auto) ui.accent else grey)
-            brain.imageTintList = if (auto) null else ColorStateList.valueOf(grey)
             updateReadings()
             smart.isChecked = auto
 
-            status.setText(when {
-                DeviceCalibration.running -> R.string.smart_measuring
-                DeviceCalibration.failed -> R.string.smart_failed
-                CleanerPrefs.calibrated(activity) -> R.string.smart_ready
-                else -> R.string.smart_auto
-            })
             buffering.select(CleanerPrefs.buffering(activity))
             bufferIcon.setImageResource(ModeStyle.bufferIcon(buffering.selected))
             bufferIcon.imageTintList = android.content.res.ColorStateList.valueOf(ModeStyle.buffer(buffering.selected, ui.dark))
@@ -272,6 +268,7 @@ internal object EnginePerformance {
                 refresh()
             }
             override fun onViewDetachedFromWindow(view: View) {
+                motion.stop(); settle()
                 if (CleanerService.levelsChanged === tuningChanged) CleanerService.levelsChanged = null
                 DeviceCalibration.remove(updateCalibration)
                 CleanerPrefs.unregisterListener(activity,listener)
@@ -309,7 +306,7 @@ internal object EnginePerformance {
             override fun onViewDetachedFromWindow(view: View) { help?.dismiss(); help = null }
         })
         val done = ui.button(R.string.performance_done, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() }
-        return ui.sheet(content, done, sheetColor = ui.background).also { dialog = it }
+        return ui.sheet(content, done, sheetColor = ui.background, resizes = true).also { dialog = it }
     }
 
     private fun effectsCard(activity: Activity, onChanged: () -> Unit): View {

@@ -25,7 +25,6 @@
     <string name="compat_bluetooth">صوت البلوتوث</string>
     <string name="compat_speaker">مكبّر الهاتف</string>
     <string name="error_generic">توقّف الصوت على نحو غير متوقّع. اضغط زر التشغيل للمحاولة مجددًا.</string>
-    <string name="setup_rest_note">عندما لا يُشغَّل أي صوت، يرتاح سُكوت لتوفير البطارية. يمكنك تركه يعمل في الخلفية.</string>
     <string name="phone_wifi_title">ابقَ متصلًا بشبكة Wi-Fi</string>
     <string name="mode_tile_label">وضع سُكوت</string>
 </resources>

@@ -1,10 +1,6 @@
 <resources>
     <string name="smart_mode">الوضع الذكي</string>
     <string name="smart_summary">موصى به. يضبط أداء الترشيح تلقائيًا ليناسب هاتفك.</string>
-    <string name="smart_measuring">جارٍ قياس أداء الجهاز…</string>
-    <string name="smart_ready">تمت المعايرة</string>
-    <string name="smart_failed">تعذّرت المعايرة. سيستمر الضبط تلقائيًا.</string>
-    <string name="smart_auto">ضبط تلقائي</string>
     <string name="smart_help">عند كل تفعيل، يقيس سُكوت سرعة الترشيح وهو متوقف، باستخدام إشارة تجريبية صامتة دون تسجيل أي صوت. يرفع سُكوت التخزين المؤقت أولًا، ثم يخفّف حمل المعالج عند الحاجة. يعيد جودة الترشيح تدريجيًا بعد استقرار الصوت. أوقف الوضع الذكي لاستخدام إعداداتك اليدوية.</string>
     <string name="smart_gaps">يتقطّع الصوت رغم الضبط التلقائي. أغلق التطبيقات الثقيلة.</string>
     <string name="live_buffer">التخزين المؤقت · %1$s</string>

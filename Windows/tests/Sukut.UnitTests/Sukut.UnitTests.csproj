@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
- <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
+ <PropertyGroup><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><IsTestProject>true</IsTestProject><IsPackable>false</IsPackable></PropertyGroup>
  <ItemGroup>
   <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
   <PackageReference Include="xunit" Version="2.9.3" />
@@ -13,6 +13,10 @@
   <Compile Include="../../src/sukut-ui/SettingsStore.cs" Link="SettingsStore.cs" />
   <Compile Include="../../src/sukut-ui/AudioRestartPolicy.cs" Link="AudioRestartPolicy.cs" />
   <Compile Include="../../src/sukut-ui/SourceAppDiscovery.cs" Link="SourceAppDiscovery.cs" />
+  <Compile Include="../../src/sukut-ui/WindowsStartup.cs" Link="WindowsStartup.cs" />
+  <Compile Include="../../src/sukut-ui/FileEngine.cs" Link="FileEngine.cs" />
+  <Compile Include="../../src/sukut-ui/FileQueue.cs" Link="FileQueue.cs" />
+  <Compile Include="../../src/sukut-ui/AppLocations.cs" Link="AppLocations.cs" />
   <Compile Include="../../src/sukut-ui/AdvancedMixAccess.cs" Link="AdvancedMixAccess.cs" />
   <Compile Include="../../src/sukut-ui/PhoneTools.cs" Link="PhoneTools.cs" />
   <Compile Include="../../src/sukut-ui/PhoneWorkerActivation.cs" Link="PhoneWorkerActivation.cs" />

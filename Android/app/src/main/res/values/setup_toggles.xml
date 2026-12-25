@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setup_toggles_title">Add Sukut’s toggles</string>
-    <string name="setup_toggles_body">Optional. Control Sukut from Quick Settings without opening the app.</string>
-    <string name="setup_toggle_power">Turns Sukut on or off from any app.</string>
-    <string name="setup_toggle_mode">Each tap switches to the next audio mode.</string>
-    <string name="setup_toggle_developer">Turns Developer options and debugging on or off together. Turn them off for banking apps.</string>
-    <string name="setup_toggle_developer_phone">Turning it off stops Sukut. Turn it on again and Sukut reconnects by itself.</string>
-    <string name="setup_toggle_developer_computer">Turning it off stops Sukut and turns off USB debugging. To use Sukut again, turn it back on, then activate from your computer.</string>
+    <string name="setup_toggles_body">Optional. Use Sukut from any app.</string>
+    <string name="setup_toggle_power">Turns Sukut on or off.</string>
+    <string name="setup_toggle_mode">Switches to the next mode.</string>
+    <string name="setup_toggle_developer">Turn it off for banking apps.</string>
+    <string name="setup_toggle_developer_phone">Off also stops Sukut. Turn it on again and Sukut reconnects.</string>
+    <string name="setup_toggle_developer_computer">Off also stops Sukut. After that, activate again from your computer.</string>
     <string name="setup_toggle_add">Add toggle</string>
     <string name="setup_toggle_added">Added</string>
     <string name="setup_toggle_add_named">Add toggle: %1$s</string>

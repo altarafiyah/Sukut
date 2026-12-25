@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var heroFill: GradientDrawable
     /** The power card: its fill and a soft glow in the mode colour while Sukut is on. */
     private var heroBackdrop: HeroBackdrop? = null
+    private var fileButton: android.widget.ImageView? = null
     private lateinit var power: PowerButton
     private lateinit var statusText: TextView
     private lateinit var statusDetail: TextView
@@ -139,6 +140,7 @@ class MainActivity : Activity() {
             reviewCpuSavings()
         }
         handler.removeCallbacks(expiry); handler.post(updateUi)
+        FileWork.onWorking = { showFileWork() }; showFileWork()
         if (UiPrefs.needsWelcome(this) && intent.action == Intent.ACTION_MAIN && !AppNavigation.hasActivationHost()) {
             if (welcome == null) welcome = ReleaseWelcome.show(this, ui)
         } else if (UiPrefs.setupCompleted(this)) handler.postDelayed({ if(resumed && welcome?.isShowing != true) offerPermissionsAndTile() }, 700)
@@ -150,7 +152,7 @@ class MainActivity : Activity() {
     }
     override fun onPause() {
         resumed = false
-        heroBackdrop?.pause()
+        heroBackdrop?.pause(); FileWork.onWorking = null
         CleanerPrefs.unregisterListener(this, preferencesListener)
         handler.removeCallbacks(expiry); handler.removeCallbacks(updateUi); handler.removeCallbacks(offerPairing)
         handler.removeCallbacks(applyAppearance)
@@ -197,6 +199,9 @@ class MainActivity : Activity() {
                 workerBadge=ui.text(R.string.worker_ready_short, 13f, color=ui.secondary)
                 addView(workerBadge)
             }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ui.iconButton(R.drawable.home_folder, R.string.file_title) {
+                AppNavigation.openFileFilter(this@MainActivity)
+            }.apply { tag = "home_file"; fileButton = this }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)).apply { marginEnd = ui.dp(8) })
             addView(ui.iconButton(R.drawable.home_help,R.string.performance_help_title) {
                 modeHelpDialog?.dismiss()
                 modeHelpDialog = AudioHelp.showHome(this@MainActivity).also { dialog ->
@@ -228,6 +233,13 @@ class MainActivity : Activity() {
             id = R.id.home_scroll; tag = "home_screen"
             background = HomeGrid(ui.background, if (ui.dark) 0x12FFFFFF else 0x10000000, ui.dp(28), maxOf(1f, ui.dp(1) * .6f))
         }
+    }
+
+    /** Copies go on while the file page is closed. The folder shows it. */
+    private fun showFileWork() {
+        val button = fileButton ?: return
+        button.imageTintList = android.content.res.ColorStateList.valueOf(if (FileWork.working) ui.accent else ui.primary)
+        button.contentDescription = getString(R.string.file_title) + if (FileWork.working) ", " + getString(R.string.file_filtering) else ""
     }
 
     private fun heroCard() {

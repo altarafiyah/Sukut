@@ -40,14 +40,18 @@ public sealed partial class ShellView
             "ModeStrictText" => "ModeStrictBrush", "GainRaised" => "GainRaisedBrush",
             "GainMuted" => "GainMutedBrush", "GainReduced" => "GainReducedBrush", _ => ""
         };
+        return resource.Length != 0 ? ThemeBrush(resource) : new TextBlock { Style = PhoneText(key) }.Foreground;
+    }
+    private Brush ThemeBrush(string resource)
+    {
         string theme = new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast ? "HighContrast"
             : Root.ActualTheme == ElementTheme.Light ? "Light" : "Default";
         var palette = (ResourceDictionary)Application.Current.Resources.ThemeDictionaries[theme];
-        return resource.Length != 0 ? (Brush)palette[resource] : new TextBlock { Style = PhoneText(key) }.Foreground;
+        return (Brush)palette[resource];
     }
     private static TextBlock PhoneBody(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
 
-    private void PhonePanel_Loaded(object sender, RoutedEventArgs args) { FitPageViewport(); RenderPhone(); _=RefreshPhoneQuietly(); }
+    private void PhonePanel_Loaded(object sender, RoutedEventArgs args) { FitPageViewport(); RenderPhone(); if (_page == 3) _=RefreshPhoneQuietly(); }
     private void PhonePanel_Unloaded(object sender, RoutedEventArgs args)
     {
         if (PhonePanel != null && !ReferenceEquals(sender, PhonePanel)) return;
@@ -63,6 +67,7 @@ public sealed partial class ShellView
     private void RenderPhone()
     {
         if (PhoneContent == null) return;
+        _phoneLook = PhoneLook;
         PhonePanel.FontFamily = (FontFamily)Application.Current.Resources[Arabic ? "SukutArabicFontFamily" : "ContentControlThemeFontFamily"];
         PhoneContent.Children.Clear();
         // The shell provides the title; step navigation lives only in the footer.
@@ -424,10 +429,10 @@ public sealed partial class ShellView
             foreach(var phone in _phoneKnown)
             {
                 string detail=phone.State switch {
-                    "device"=>L("Connected via USB","متصل عبر USB"),
+                    "device"=>L("Connected via USB","متصل عبر USB")+(phone.Model!=phone.Label.Replace('_',' ')?" · \u2066"+phone.Model+"\u2069":""),
                     "unauthorized"=>L("Approve USB debugging on this phone","وافق على تصحيح USB في هذا الهاتف"),
                     _=>L("Offline · check cable","غير متصل · تحقّق من الكابل") };
-                var button=PickerRow(phone.Label,"\uE8EA",_phoneSelected?.Serial==phone.Serial,null,detail);
+                var button=PickerRow(phone.LabelAmong(_phoneKnown),"\uE8EA",_phoneSelected?.Serial==phone.Serial,null,detail);
                 button.Click+=(_,_)=>{selected=phone;dialog.Hide();};
                 rows.Children.Add(button);
             }

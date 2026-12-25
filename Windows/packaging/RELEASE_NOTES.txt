@@ -1,8 +1,8 @@
-Sukut 0.6.0 beta 2 for Windows x64
+Sukut 0.6.1 for Windows x64
 
-- Includes one-click install, check and uninstall launchers for the test-signed
-  Sukut Virtual Cable 0.1.1 driver. The app remains portable.
-- Detects the driver by hardware ID and matches both endpoints on one adapter.
-- Filters a single source app through the new driver. Output switching follows
-  the physical playback device chosen in Windows.
-- Includes the signed Android 0.5.11 code73 companion.
+- Filter your own videos and recordings, several at once. Each file has its own
+  mode, amplification and trimming. The list is still there after a restart.
+- Smoother waves that stop when nothing changes, and pages that open at once.
+- A clearer tray icon and a simpler tray window.
+- Missing app icons in Choose audio source are fixed.
+- Includes the signed Android 0.6.1 companion (build 104).

@@ -40,6 +40,24 @@ internal class RainbowBrandView(context: Context) : TextView(context) {
             updateMotion()
             invalidate()
         }
+    /** Blends between a plain colour (0) and the rainbow (1) while Smart mode is switched. */
+    fun setRainbow(amount: Float, plain: Int) {
+        val level = amount.coerceIn(0f, 1f)
+        if (blend == level && plainColor == plain) return
+        blend = level; plainColor = plain
+        setTextColor(plain)
+        rainbowEnabled = level > 0f
+        buildShader()
+        invalidate()
+    }
+    private var blend = 1f
+    private var plainColor = 0
+    private fun buildShader() {
+        if (spanWidth <= 1f) return
+        val shown = if (blend >= 1f) colors else IntArray(colors.size) { ThemeColors.mix(plainColor, colors[it], blend) }
+        shader = LinearGradient(0f, 0f, spanWidth, 0f, shown, null, Shader.TileMode.REPEAT)
+        paint.shader = if (rainbowEnabled) shader else null
+    }
     fun smartLabel(size: Float, rtl: Boolean) = apply {
         tag = "smart_label"
         setText(R.string.smart_mode)
@@ -73,8 +91,7 @@ internal class RainbowBrandView(context: Context) : TextView(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         spanWidth = if (tag == "smart_label") paint.measureText(context.getString(R.string.smart_mode)).coerceAtLeast(1f) else maxOf(1, w).toFloat()
-        shader = LinearGradient(0f, 0f, spanWidth, 0f, colors, null, Shader.TileMode.REPEAT)
-        paint.shader = if (rainbowEnabled) shader else null
+        buildShader()
     }
     override fun onDraw(canvas: Canvas) {
         val phase = if (running) (SystemClock.uptimeMillis() % 7000L) / 7000f else 0f

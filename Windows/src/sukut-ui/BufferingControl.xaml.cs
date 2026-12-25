@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Sukut;
 
@@ -61,8 +62,8 @@ public sealed partial class BufferingControl : UserControl
         ContentStack.SizeChanged+=(_,args)=>ResizeOptions(args.NewSize.Width);
         Render(false, 0);
         Loaded+=(_,_)=>UpdateHint();
-        Unloaded+=(_,_)=>FinishResize();
-        ActualThemeChanged+=(_,_)=>UpdateHint();
+        Unloaded+=(_,_)=>Settle();
+        ActualThemeChanged+=(_,_)=>{ if(_moving)StartNameColor();else UpdateHint(); };
     }
     private void Typography_Loaded(object sender, RoutedEventArgs args)
     {
@@ -113,62 +114,102 @@ public sealed partial class BufferingControl : UserControl
     private TextBlock[] CpuLabels => [CpuLabel0,CpuLabel1,CpuLabel2,CpuLabel3];
     private void UpdateHint(bool animate=false)
     {
-        bool smart=_level==3;
-        SmartIcon.Visibility=smart?Visibility.Visible:Visibility.Collapsed;
-        OffBrain.Visibility=smart?Visibility.Collapsed:Visibility.Visible;
-        SmartName.Foreground=smart?SpectrumBrush():SmartSummary.Foreground;
         SmartSummary.Visibility=SmartSummary.Text.Length!=0?Visibility.Visible:Visibility.Collapsed;
-        if (animate) ResizeManual(!smart);
-        else if (!_resizing) FinishResize();
+        if (animate) MoveTo(_level==3?1:0);
+        else if (_moving) _target=_level==3?1:0;
+        else Settle();
     }
 
-    private bool _resizing;
-    private long _resizeTime;
-    private double _fromHeight,_toHeight,_fromOpacity,_detailsFrom,_detailsTo;
-    private void ResizeManual(bool open)
+    // One value drives everything: 0 shows the manual controls, 1 is Smart mode.
+    // A spring keeps its speed when the switch is flipped halfway, so a quick
+    // reversal continues from what is on screen.
+    private const double Pace=23;
+    private bool _moving;
+    private double _smart,_speed,_target,_manualHeight,_detailsHeight;
+    private long _lastFrame;
+    private LinearGradientBrush? _nameBrush;
+    private Windows.UI.Color[] _nameSmart=[];
+    private Windows.UI.Color _nameManual;
+
+    private void MoveTo(double target)
     {
+        _target=target;
         if(!IsLoaded || ActualWidth<=0 || !new Windows.UI.ViewManagement.UISettings().AnimationsEnabled ||
             new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
-        { FinishResize();return; }
-        _detailsFrom=SmartDetails.Visibility==Visibility.Collapsed ? 0 : SmartDetails.ActualHeight;
-        SmartDetails.Visibility=Visibility.Visible;
-        SmartDetails.ClearValue(HeightProperty);
-        SmartDetails.Measure(new Windows.Foundation.Size(Math.Max(60,SmartName.ActualWidth),double.PositiveInfinity));
-        _detailsTo=open?0:SmartDetails.DesiredSize.Height;
-        SmartDetails.Height=_detailsFrom;
-        _fromHeight=ManualClip.Visibility==Visibility.Collapsed ? 0 : ManualClip.ActualHeight;
-        _fromOpacity=_fromHeight==0 ? 0 : ManualControls.Opacity;
-        ManualClip.Visibility=Visibility.Visible;
-        ManualClip.IsHitTestVisible=open;
-        ManualControls.Measure(new Windows.Foundation.Size(ContentStack.ActualWidth,double.PositiveInfinity));
-        _toHeight=open?ManualControls.DesiredSize.Height:0;
-        ManualClip.Height=_fromHeight;
-        ManualControls.Opacity=_fromOpacity;
-        _resizeTime=Environment.TickCount64;
-        if(_resizing)return;
-        _resizing=true;
-        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering+=ResizeFrame;
+        { Settle();return; }
+        if(!_moving)
+        {
+            _smart=1-target;_speed=0;
+            ManualClip.Visibility=SmartDetails.Visibility=Visibility.Visible;
+            ManualClip.ClearValue(HeightProperty);SmartDetails.ClearValue(HeightProperty);
+            // Measure both once. Their contents keep this size while the space opens or closes.
+            ManualControls.Measure(new Windows.Foundation.Size(ContentStack.ActualWidth,double.PositiveInfinity));
+            _manualHeight=ManualControls.DesiredSize.Height;
+            SmartDetails.Measure(new Windows.Foundation.Size(Math.Max(60,((FrameworkElement)SmartDetails.Parent).ActualWidth),double.PositiveInfinity));
+            _detailsHeight=SmartDetails.DesiredSize.Height;
+            ManualControls.Height=_manualHeight;
+            StartNameColor();
+            _moving=true;
+            _lastFrame=System.Diagnostics.Stopwatch.GetTimestamp();
+            CompositionTarget.Rendering+=MoveFrame;
+        }
+        ManualClip.IsHitTestVisible=target==0;
+        PaintMove();
     }
-    private void ResizeFrame(object? sender,object args)
+    private void MoveFrame(object? sender,object args)
     {
-        double t=(Environment.TickCount64-_resizeTime)/240d;
-        if(t>=1 || !IsLoaded){FinishResize();return;}
-        double k=t*t*(3-2*t);
-        SmartDetails.Height=_detailsFrom+(_detailsTo-_detailsFrom)*k;
-        SmartDetails.Opacity=_level==3?k:1-k;
-        ManualClip.Height=_fromHeight+(_toHeight-_fromHeight)*k;
-        ManualControls.Opacity=_fromOpacity+((_level==3?0:1)-_fromOpacity)*k;
+        long now=System.Diagnostics.Stopwatch.GetTimestamp();
+        // A stalled frame continues the motion instead of skipping to the end.
+        double dt=Math.Min((now-_lastFrame)/(double)System.Diagnostics.Stopwatch.Frequency,.034);
+        _lastFrame=now;
+        double offset=_smart-_target,push=_speed+Pace*offset,decay=Math.Exp(-Pace*dt);
+        _smart=_target+(offset+push*dt)*decay;
+        _speed=(_speed-Pace*push*dt)*decay;
+        if(!IsLoaded || Math.Abs(_smart-_target)<.002 && Math.Abs(_speed)<.06){Settle();return;}
+        PaintMove();
     }
-    private void FinishResize()
+    private void PaintMove()
     {
-        if (_resizing) Microsoft.UI.Xaml.Media.CompositionTarget.Rendering-=ResizeFrame;
-        _resizing=false;
+        double k=Math.Clamp(_smart,0,1);
+        SmartDetails.Height=_detailsHeight*k;
+        ManualClip.Height=_manualHeight*(1-k);
+        // Each side fades out before the other fades in.
+        SmartDetails.Opacity=Math.Clamp((k-.35)/.65,0,1);
+        ManualControls.Opacity=Math.Clamp((.75-k)/.75,0,1);
+        SmartIcon.Opacity=k;OffBrain.Opacity=1-k;
+        if(_nameBrush==null)return;
+        for(int i=0;i<_nameSmart.Length;i++)
+        {
+            var from=_nameManual;var to=_nameSmart[i];
+            byte Mix(byte a,byte b)=>(byte)Math.Round(a+(b-a)*k);
+            _nameBrush.GradientStops[i].Color=Windows.UI.Color.FromArgb(Mix(from.A,to.A),Mix(from.R,to.R),Mix(from.G,to.G),Mix(from.B,to.B));
+        }
+    }
+    private void StartNameColor()
+    {
+        _nameBrush=null;
+        if(SpectrumBrush() is not LinearGradientBrush smart || SmartDescription.Foreground is not SolidColorBrush manual)return;
+        _nameManual=manual.Color;
+        _nameSmart=smart.GradientStops.Select(stop=>stop.Color).ToArray();
+        _nameBrush=new LinearGradientBrush { StartPoint=smart.StartPoint,EndPoint=smart.EndPoint };
+        foreach(var stop in smart.GradientStops)_nameBrush.GradientStops.Add(new GradientStop { Offset=stop.Offset,Color=stop.Color });
+        SmartName.Foreground=_nameBrush;
+    }
+    private void Settle()
+    {
+        if(_moving) CompositionTarget.Rendering-=MoveFrame;
+        _moving=false;_nameBrush=null;_speed=0;
+        bool smart=_level==3;
+        _smart=_target=smart?1:0;
+        SmartIcon.Opacity=smart?1:0;OffBrain.Opacity=smart?0:1;
+        SmartName.Foreground=smart?SpectrumBrush():SmartDescription.Foreground;
         SmartDetails.Opacity=1;
-        SmartDetails.Height=double.NaN;
-        SmartDetails.Visibility=_level==3?Visibility.Visible:Visibility.Collapsed;
-        ManualClip.Visibility=_level==3?Visibility.Collapsed:Visibility.Visible;
-        ManualClip.IsHitTestVisible=_level!=3;
-        ManualClip.Height=double.NaN;
+        SmartDetails.ClearValue(HeightProperty);
+        SmartDetails.Visibility=smart?Visibility.Visible:Visibility.Collapsed;
+        ManualClip.Visibility=smart?Visibility.Collapsed:Visibility.Visible;
+        ManualClip.IsHitTestVisible=!smart;
+        ManualClip.ClearValue(HeightProperty);
+        ManualControls.ClearValue(HeightProperty);
         ManualControls.Opacity=1;
     }
     private Microsoft.UI.Xaml.Media.Brush SpectrumBrush()

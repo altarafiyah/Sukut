@@ -78,7 +78,9 @@ object UiPrefs {
             .coerceIn(WorkerGuide.PHONE, WorkerGuide.WINDOWS)
     }
     fun setActivationMethod(context: Context, method: Int) { prefs(context).edit().putInt("activation_method",method.coerceIn(0,1)).apply() }
-    private const val WELCOME = "welcome_060_seen"
+    private const val WELCOME = "welcome_061_seen"
+    /** This phone already had 0.6.0, so the welcome must not change what was chosen there. */
+    fun knew060(context: Context) = prefs(context).getBoolean("welcome_060_seen", false)
     fun needsWelcome(context: Context) = setupCompleted(context) && !prefs(context).getBoolean(WELCOME, false)
     fun dismissWelcome(context: Context) = prefs(context).edit().putBoolean(WELCOME, true).apply()
     fun finishSetup(context: Context) {

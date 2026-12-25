@@ -1,6 +1,6 @@
-# Sukut for Windows 0.6.0
+# Sukut for Windows 0.6.1
 
-[Download the unsigned x64 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Windows-x64.zip) · [Release history](CHANGELOG.md)
+[Download the unsigned x64 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Windows-x64.zip) · [Release history](CHANGELOG.md)
 
 Exit the old copy from the notification area. Extract the entire ZIP into a new folder and open Sukut.exe at its root. Keep the app and assets folders together. Install [VB-CABLE](https://vb-audio.com/Cable/) separately. No test driver or Windows Test Mode is needed.
 
@@ -29,7 +29,7 @@ Advanced Custom Mix opens the access-code dialog on five quick clicks of Custom 
 
 ## Windows integration
 
-The USB guide uses a fixed 228 × 354 device illustration with a selectable device name and status. Use the phone itself to switch or rescan. Google Play handles normal installs. If the Play request cannot open, USB installation of the bundled Android 0.6.0 build 103 requires explicit confirmation. PC activation still needs USB authorization on the phone. The desktop audio route still uses the separate VB-CABLE dependency. No driver is packaged.
+The USB guide uses a fixed 228 × 354 device illustration with a selectable device name and status. Use the phone itself to switch or rescan. Google Play handles normal installs. If the Play request cannot open, USB installation of the bundled Android 0.6.1 build 103 requires explicit confirmation. PC activation still needs USB authorization on the phone. The desktop audio route still uses the separate VB-CABLE dependency. No driver is packaged.
 
 The five power-button bars move during startup with the same speed, phase and smoothing used on Android. During playback they settle into the selected mode. The trace stays anchored at both ends. Strict blends into shorter, lower waves. Custom Mix uses the individual mix levels to shape the three components. This is a visualization of the settings, not a live audio meter. The off-state line ends at the button. Windows reduced motion and high contrast disable animation.
 

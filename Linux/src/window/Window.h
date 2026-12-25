@@ -15,6 +15,7 @@
 
 #include <adwaita.h>
 
+#include "window/FilePage.h"
 #include "window/HostLink.h"
 #include "window/Model.h"
 #include "window/PhoneTools.h"
@@ -23,7 +24,7 @@ namespace sukut::window {
 
 class SukutWindow {
  public:
-  enum class Page { Audio, Phone, Settings, Appearance, News };
+  enum class Page { Audio, Files, Phone, Settings, Appearance, News };
   // The Phone page's flows, as on Windows (PhoneSetup.cs).
   enum class PhoneTask { Choices, FullSetup, UsbHelp, Activate, Install };
   enum class Severity { None, Info, Success, Warning };
@@ -59,6 +60,7 @@ class SukutWindow {
   void ScrollSettings(bool to_end);
   GtkWidget* FocusStart() const { return setup_step_ < 0 ? audio_row_ : setup_step_ == 0 ? setup_language_ : setup_next_; }
   const HostState& State() const { return state_; }
+  FilePage& Files() { return *files_; }
   GtkWidget* HelpDialog() const { return help_; }
 
   // Phone page (also set directly by the --capture test, which has no adb).
@@ -231,6 +233,8 @@ class SukutWindow {
   std::optional<PhoneInfo> phone_info_;
   Severity phone_severity_ = Severity::None;
   GtkWidget* phone_row_ = nullptr;
+  GtkWidget* files_row_ = nullptr;
+  std::unique_ptr<FilePage> files_;
   GtkWidget* phone_content_ = nullptr;
   GtkWidget* phone_scroll_ = nullptr;
   GtkWidget* phone_footer_ = nullptr;

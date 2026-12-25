@@ -5,13 +5,13 @@ namespace Sukut;
 
 public sealed partial class ShellView
 {
-    private static string WelcomeMarker => Path.Combine(AppLocations.RuntimeDirectory,"welcome-060");
+    private static string WelcomeMarker => Path.Combine(AppLocations.RuntimeDirectory,"welcome-061");
     private static void MarkUpdateSeen()
     {
         try
         {
             Directory.CreateDirectory(AppLocations.RuntimeDirectory);
-            File.WriteAllText(WelcomeMarker,"0.6.0");
+            File.WriteAllText(WelcomeMarker,"0.6.1");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -22,11 +22,11 @@ public sealed partial class ShellView
         var banner=new Border { Height=118,CornerRadius=new CornerRadius(16) };
         AddIllustration(banner);
         body.Children.Add(banner);
-        body.Children.Add(new TextBlock { Text=L("A new look, smoother controls and a smarter audio engine.",
-            "تصميم جديد وتحكّم أسهل ومحرّك صوت أذكى."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
-        body.Children.Add(new TextBlock { Text=L("Your settings are saved. Try Smart mode in Engine performance to adapt to slowdowns, or fine-tune four buffering levels yourself.",
-            "احتفظنا بإعداداتك. جرّب الوضع الذكي في أداء المحرّك للتكيّف مع ضغط المعالجة، أو اختر أحد مستويات التخزين المؤقت الأربعة."),TextWrapping=TextWrapping.Wrap });
-        var dialog=NewPicker(L("Welcome to Sukut 0.6.0","أهلًا بك في سُكوت ‎0.6.0"),body);
+        body.Children.Add(new TextBlock { Text=L("Now for your own videos and recordings, too.",
+            "والآن لمقاطعك وتسجيلاتك أيضًا."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text=L("Open Filter a file, add one file or many, and choose a mode for each. Your settings are saved.",
+            "افتح «ترشيح ملف» وأضف ملفًا أو عدة ملفات، ثم اختر وضعًا لكل منها. احتفظنا بإعداداتك."),TextWrapping=TextWrapping.Wrap });
+        var dialog=NewPicker(L("Welcome to Sukut 0.6.1","أهلًا بك في سُكوت ‎0.6.1"),body);
         dialog.PrimaryButtonText=L("Continue","متابعة");
         dialog.SecondaryButtonText=L("Rate on Microsoft Store","قيّمنا في متجر مايكروسوفت");
         dialog.SecondaryButtonStyle=dialog.CloseButtonStyle;
@@ -49,6 +49,10 @@ public sealed partial class ShellView
         ChangelogHeader.Children.Add(new TextBlock { Text=ReleaseVersion, Language="en-US", FlowDirection=FlowDirection.LeftToRight,
             FontSize=19, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, Foreground=PhoneBrush("AccentText") });
         string[] changes = [
+            L("Filter your own videos and recordings, several at once. Each has its own mode and amplification.",
+              "رشّح مقاطعك وتسجيلاتك، عدة ملفات معًا. لكل ملف وضعه وتضخيمه."),
+            L("Smoother waves that rest when nothing changes, pages that open at once, and a clearer tray icon.",
+              "موجات أكثر سلاسة تهدأ عندما لا يتغيّر شيء، وصفحات تُفتح فورًا، وأيقونة أوضح قرب الساعة."),
             L("Smart mode measures engine speed, adapts to slowdowns and restores quality when load drops.",
               "يقيس الوضع الذكي سرعة المحرّك ويتكيّف مع الضغط ويستعيد الجودة عند انخفاضه."),
             L("Choose Lowest, Balanced, High or Maximum buffering. CPU saving is available for persistent dropouts.",

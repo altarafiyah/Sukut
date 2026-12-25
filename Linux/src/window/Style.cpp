@@ -66,6 +66,13 @@ window.sukut.arabic { font-family: "IBM Plex Sans Arabic", sans-serif; font-size
 .status-pill { padding: 3px 12px; border-radius: 999px; font-size: 0.85em; font-weight: 600; background-color: alpha(currentColor, 0.14); }
 .feature-card { padding: 18px 20px; border-radius: 18px; }
 .tool-card { padding: 16px; border-radius: 16px; }
+.file-drop { padding: 34px 24px 30px; border: 2px dashed alpha(var(--accent-color), 0.45); border-radius: 16px; background-color: var(--card-bg-color); }
+.file-page:drop(active) { box-shadow: inset 0 0 0 3px var(--accent-bg-color); }
+.file-badge { border-radius: 12px; background-color: alpha(var(--accent-color), 0.14); }
+.file-thumb { border-radius: 8px; }
+.file-list { background: none; } .file-list > row { border-radius: 12px; border: 1px solid transparent; margin: 2px 0; }
+.file-list > row.file-chosen { background-color: alpha(var(--accent-color), 0.14); border-color: var(--accent-color); }
+.file-failed .subtitle { color: var(--warning-color); opacity: 1; } .file-ready .subtitle { color: var(--success-color); opacity: 1; }
 .tool-icon { -gtk-icon-size: 28px; }
 .tool-title { font-weight: 700; font-size: 1.05em; }
 .icon-choice { padding: 4px; border-radius: 16px; }

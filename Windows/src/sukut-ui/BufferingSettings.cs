@@ -21,9 +21,6 @@ public sealed partial class ShellView
             var palette = (ResourceDictionary)Application.Current.Resources.ThemeDictionaries[_accessibility.HighContrast ? "HighContrast" : Dark ? "Default" : "Light"];
             PerformanceLabel.Foreground = smart ? (Microsoft.UI.Xaml.Media.Brush)palette["Spectrum"] : PhoneBrush("ModeOffText");
             BrainIcon.Opacity = smart ? 1 : .55;
-            string help=L("About engine performance","شرح إعدادات الأداء");
-            AutomationProperties.SetName(PerformanceHelp,help);
-            ToolTipService.SetToolTip(PerformanceHelp,help);
             AutomationProperties.SetName(PerformanceButton,L("Engine performance","أداء المحرّك"));
             ToolTipService.SetToolTip(PerformanceButton,L("Engine performance","أداء المحرّك"));
         }

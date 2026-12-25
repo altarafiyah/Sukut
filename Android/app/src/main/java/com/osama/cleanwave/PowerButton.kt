@@ -46,7 +46,7 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
             animator?.cancel()
             modeColor = color
             if (motion && isAttachedToWindow && isShown) {
-                blend(look, target(state))
+                blend(look, target(state), 420) // together with the waves around it
             } else {
                 look = target(state)
                 apply(look)
@@ -78,10 +78,10 @@ internal class PowerButton(context: Context, private val palette: UiPalette, pri
         blend(from, to)
     }
 
-    private fun blend(from: Look, to: Look) {
+    private fun blend(from: Look, to: Look, time: Long = 260) {
         val colors = ArgbEvaluator()
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 260
+            duration = time
             addUpdateListener {
                 val f = it.animatedFraction
                 fun mix(a: Int, b: Int) = colors.evaluate(f, a, b) as Int

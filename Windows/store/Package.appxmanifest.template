@@ -2,7 +2,8 @@
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
- IgnorableNamespaces="uap rescap">
+ xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+ IgnorableNamespaces="uap rescap desktop">
  <Identity Name="{{PACKAGE_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
  <Properties>
   <DisplayName>{{DISPLAY_NAME}}</DisplayName>
@@ -15,6 +16,11 @@
   <Application Id="Sukut" Executable="Sukut.exe" EntryPoint="Windows.FullTrustApplication">
    <uap:VisualElements DisplayName="{{DISPLAY_NAME}}" Description="Filter music from your PC audio."
     BackgroundColor="transparent" Square150x150Logo="StoreAssets\Square150x150Logo.png" Square44x44Logo="StoreAssets\Square44x44Logo.png" />
+   <Extensions>
+    <desktop:Extension Category="windows.startupTask" Executable="Sukut.exe" EntryPoint="Windows.FullTrustApplication">
+     <desktop:StartupTask TaskId="SukutStartup" Enabled="false" DisplayName="{{DISPLAY_NAME}}" />
+    </desktop:Extension>
+   </Extensions>
   </Application>
  </Applications>
  <Capabilities><rescap:Capability Name="runFullTrust" /><Capability Name="internetClient" /></Capabilities>

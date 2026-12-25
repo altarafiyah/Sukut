@@ -27,8 +27,8 @@ modules:
       - install -Dm755 sukut-adb ${FLATPAK_DEST}/bin/sukut-adb
     sources:
       - type: archive
-        url: https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-20/Sukut-0.6.0-Flatpak-x86_64.tar.xz
-        sha256: e89d68fe3bb9d781cdb7634c46a52a716f04527c72d99b9b35640703d54579c4
+        url: https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Flatpak-x86_64.tar.xz
+        sha256: ca89d6715a8d8f673db52093d33fdf5adbf6865a7000b68004567b0bfa5bca2b
         strip-components: 0
       - type: file
         path: sukut-adb

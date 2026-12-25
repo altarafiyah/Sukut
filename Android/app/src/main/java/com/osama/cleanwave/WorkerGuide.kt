@@ -42,6 +42,8 @@ internal object WorkerGuide {
         val progressCount get()=steps.size+1 // Choosing a method belongs inside Activation too.
         val progressIndex get()=if(step<0)0 else steps.indexOf(step)+1
         private var snapshot=""
+        /** The computer is activating this phone, or has just done it: a picture of that instead of the steps. */
+        private var arrival:ComputerArrival?=null
         val canNext get() = when {
             step<0 -> true
             method == PHONE && step == PHONE_WIRELESS -> WorkerConnection.ready || DeveloperOptionsControl.wirelessEnabled(activity)
@@ -56,6 +58,7 @@ internal object WorkerGuide {
         fun save(state:Bundle) {state.putInt("guide_method",method);state.putInt("guide_step",step)}
         fun back():Boolean {
             if(step<0)return false
+            if(arrival!=null) {arrival=null;LocalActivationState.computerReady()}
             cancelPair();val at=steps.indexOf(step);step=if(at>0)steps[at-1] else -1;render(direction=-1);return true
         }
         fun next():Boolean {
@@ -78,6 +81,13 @@ internal object WorkerGuide {
             val at=steps.indexOf(step);step=steps.getOrElse(at+1){steps.last()};render(direction=1);return false
         }
         fun refresh() {
+            if(LocalActivationState.computerPending && !WorkerConnection.ready && arrival==null) {
+                // First remembered, then told: cancelling reports back here at once.
+                arrival=ComputerArrival(activity,ui);method=WINDOWS;UiPrefs.setActivationMethod(activity,WINDOWS);step=steps.last();cancelPair();render(direction=1);return
+            }
+            arrival?.let {shown->
+                if(WorkerConnection.ready) shown.done() else if(!LocalActivationState.computerPending) {arrival=null;render()}
+            }
             val now="${WorkerConnection.ready}:${WorkerConnection.debuggingTethered}:${DeveloperOptionsControl.available(activity)}:${DeveloperOptionsControl.developerEnabled(activity)}:${DeveloperOptionsControl.usbEnabled(activity)}:${DeveloperOptionsControl.wirelessEnabled(activity)}:${DeveloperOptionsControl.tileAdded(activity)}:${LocalActivationState.message}:${LocalActivationState.busy}"
             if(now!=snapshot) {snapshot=now;render()}
         }
@@ -142,9 +152,13 @@ internal object WorkerGuide {
             content=LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL}
             view.tag=if(method==WINDOWS)"guide_windows" else "guide_phone"
             progress()
-            if(step<0) {
+            val arriving=arrival
+            if(arriving!=null) {
+                (arriving.view.parent as? android.view.ViewGroup)?.removeView(arriving.view)
+                content.addView(arriving.view,LinearLayout.LayoutParams(-1,-2))
+            } else if(step<0) {
                 title(R.string.guide_choose_title,R.drawable.ic_worker)
-                content.addView(ui.space(16))
+                body(R.string.guide_why)
                 if (supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_phone_benefit, R.drawable.ic_phone)
                 choice(WINDOWS, R.string.guide_method_windows, R.string.guide_computer_benefit, R.drawable.ic_setup_pc)
                 if (!supportsPhoneActivation) choice(PHONE, R.string.guide_method_phone, R.string.guide_wireless_min_api, R.drawable.ic_phone)
@@ -266,5 +280,25 @@ internal object WorkerGuide {
                 }
             }
         }}
+    }
+}
+
+/** The same connecting button as on Home while the computer starts Sukut, and then that it worked. */
+internal class ComputerArrival(activity:Activity,private val ui:MobileUi) {
+    private var finished=false
+    private val power=PowerButton(activity,ui.palette,170).apply {isClickable=false;isFocusable=false;setMode(CleanerPrefs.sourcePreset(activity),ui.accent)}
+    private val title=ui.text(R.string.auto_title,25f,true).apply {isAccessibilityHeading=true;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER}
+    private val detail=ui.text(R.string.pc_auto_step,16f,color=ui.secondary).apply {gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setPadding(0,ui.dp(8),0,ui.dp(18));minLines=2}
+    val view=ui.card(20).apply {
+        tag="computer_arrival";gravity=Gravity.CENTER_HORIZONTAL
+        addView(power,LinearLayout.LayoutParams(-2,-2).apply {topMargin=ui.dp(18);bottomMargin=ui.dp(10)})
+        addView(title,LinearLayout.LayoutParams(-1,-2));addView(detail,LinearLayout.LayoutParams(-1,-2))
+    }
+    init {power.show(PowerButton.State.CONNECTING,activity.getString(R.string.auto_title))}
+    fun done() {
+        if(finished)return
+        finished=true
+        power.setMode(CleanerPrefs.SOURCE_MUSIC_FILTER,ui.readyColor);power.show(PowerButton.State.OFF,ui.activity.getString(R.string.guide_phone_ready_title))
+        title.setText(R.string.guide_phone_ready_title);title.setTextColor(ui.readyColor);detail.setText(R.string.pc_auto_ready_detail)
     }
 }

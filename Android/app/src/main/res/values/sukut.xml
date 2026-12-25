@@ -41,13 +41,11 @@
  <string name="setup_language">Choose a language</string>
  <string name="setup_worker_title">Activate Sukut</string>
  <string name="setup_worker_body">Use one method. Already have Sukut on your computer? USB is quicker.</string>
- <string name="setup_ready_title">Choose a mode on Home</string>
- <string name="setup_ready_body">Press Start after making your choice. The Quick Settings tile remembers your mode.</string>
  <string name="next">Next</string>
  <string name="finish_setup">Get started</string>
  <string name="developed_by">Developed by</string>
  <string name="watch_phone_tutorial">Watch activation video</string>
- <string name="sukut_changelog_latest">0.6.0\n• Smart Mode adapts buffering and CPU use to your device. Updated phones can turn on the recommended performance from the welcome screen.\n• Amplify audio by up to +20 dB, always or only while Dolby and phone effects are off.\n• Hide Sukut’s notification from Settings or the last setup page.\n• New setup pages help keep Sukut running and add its Quick Settings toggles.\n• After a restart, Sukut turns Wireless debugging back on and reconnects when you open it.\n• Fixed a crash after restarting phones with Android 15 or later.\n• Better recovery when audio is interrupted.\n• Redesigned Home, new app icon colours, and the white wave as the default icon.\n• Pages now bounce softly at the end of a scroll. Background options moved under More appearance settings.</string>
+ <string name="sukut_changelog_latest">0.6.1\n• Filter your own videos and recordings, several at once. Each has its own mode and amplification. Tap the folder on Home, or share a video to Sukut.\n• Setup lets you hear each mode, and stays open when a computer activates your phone.\n• The file list and its settings are still there when you come back.\n\n0.6.0\n• Smart Mode adapts buffering and CPU use to your device. Updated phones can turn on the recommended performance from the welcome screen.\n• Amplify audio by up to +20 dB, always or only while Dolby and phone effects are off.\n• Hide Sukut’s notification from Settings or the last setup page.\n• New setup pages help keep Sukut running and add its Quick Settings toggles.\n• After a restart, Sukut turns Wireless debugging back on and reconnects when you open it.\n• Fixed a crash after restarting phones with Android 15 or later.\n• Better recovery when audio is interrupted.\n• Redesigned Home, new app icon colours, and the white wave as the default icon.\n• Pages now bounce softly at the end of a scroll. Background options moved under More appearance settings.</string>
  <string name="notification_mode">Audio Mode: %1$s</string>
  <string name="home_tap_to_start">Tap to start · %1$s</string>
  <string name="power_turn_on">Turn Sukut on</string>

@@ -33,13 +33,14 @@ class Release04UiTest {
                 header=views(page.window.decorView).first { it.tag=="setup_progress_header" }
                 slides=views(page.window.decorView).first { it.tag=="setup_pages" }
                 assertFalse(views(slides).contains(header))
-                views(page.window.decorView).filterIsInstance<TextView>().first { it.text==page.getString(R.string.next) }.performClick()
+                // Welcome, the demo, and then the activation. Files come near the end.
+                repeat(2) { views(page.window.decorView).filterIsInstance<TextView>().first { it.text==page.getString(R.string.next) }.performClick() }
                 assertSame(header,views(page.window.decorView).first { it.tag=="setup_progress_header" })
                 assertEquals(0f,header.translationX); assertEquals(1f,header.alpha)
                 // The counter names the setup page and the activation step inside it.
                 val all=views(page.window.decorView); val pages=(0..9).count { i -> all.any { it.tag=="setup_progress_$i" } }
-                val steps=(all.first { it.tag=="setup_progress_1" } as ViewGroup).childCount
-                assertEquals(page.getString(R.string.setup_activation_progress,2,pages,1,steps),(all.first { it.tag=="setup_step_counter" } as TextView).text)
+                val steps=(all.first { it.tag=="setup_progress_2" } as ViewGroup).childCount
+                assertEquals(page.getString(R.string.setup_activation_progress,3,pages,1,steps),(all.first { it.tag=="setup_step_counter" } as TextView).text)
                 assertFalse(views(page.window.decorView).any { it.tag=="guide_more_options" })
                 assertTrue(views(page.window.decorView).first { it.tag=="guide_choose_phone" }.isSelected)
                 assertFalse(views(page.window.decorView).any { it.tag=="guide_step_counter" })

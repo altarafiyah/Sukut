@@ -26,13 +26,13 @@ internal object ReleaseWelcome {
             layoutDirection = if (ui.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         scroll.addView(body)
-        body.addView(Cover(activity), LinearLayout.LayoutParams(-1,ui.dp(if (ui.short) 108 else 142)))
+        body.addView(Cover(activity), LinearLayout.LayoutParams(-1,ui.dp(if (ui.short) 80 else 104)))
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(22),ui.dp(16),ui.dp(22),ui.dp(14))
         }
         body.addView(content)
-        content.addView(ui.text(R.string.welcome_title_060,23f,true).apply {
+        content.addView(ui.text(R.string.welcome_title_060,21f,true).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             isAccessibilityHeading = true
@@ -53,12 +53,16 @@ internal object ReleaseWelcome {
             },LinearLayout.LayoutParams(0,-2,1f))
             content.addView(row,LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(14) })
         }
+        // Someone who already has 0.6.0 only sees what is new since then.
+        val news = UiPrefs.knew060(activity)
+        feature(R.drawable.home_folder,R.string.welcome_files_060,R.string.welcome_files_body_060,ui.accent)
+        if (!news) feature(R.drawable.ic_amplify,R.string.welcome_louder_060,R.string.welcome_louder_body_060,ui.accent)
         // On unless the user says otherwise: Continue applies it.
         val smart = SukutSwitch(activity).apply {
             tag = "welcome_smart"; isChecked = true
             contentDescription = activity.getString(R.string.welcome_recommended_060)
         }
-        content.addView(LinearLayout(activity).apply {
+        if (!news) content.addView(LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = ui.rounded(ui.palette.accentContainer,18)
             setPaddingRelative(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12))
@@ -73,25 +77,19 @@ internal object ReleaseWelcome {
             setOnClickListener { smart.toggle() }
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         },LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(16) })
-        feature(R.drawable.home_filter,R.string.welcome_stable_060,R.string.welcome_stable_body_060,ModeStyle.audio(CleanerPrefs.SOURCE_OPTIMIZED,ui.dark))
-        feature(R.drawable.ic_palette,R.string.welcome_design_060,R.string.welcome_design_body_060,ModeStyle.audio(CleanerPrefs.SOURCE_STRICT,ui.dark))
-        feature(R.drawable.ic_amplify,R.string.welcome_louder_060,R.string.welcome_louder_body_060,ui.accent)
         fun done() {
-            CleanerPrefs.setSmart(activity,smart.isChecked)
-            if (smart.isChecked) DeviceCalibration.start(activity)
+            if (!news) { CleanerPrefs.setSmart(activity,smart.isChecked); if (smart.isChecked) DeviceCalibration.start(activity) }
             UiPrefs.dismissWelcome(activity); dialog.dismiss()
         }
         content.addView(ui.button(R.string.welcome_continue_060,0,MobileUi.Tone.FILLED) { done() },
-            LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.dp(20) })
-        content.addView(ui.button(R.string.welcome_rate_060,R.drawable.ic_rate_sukut,MobileUi.Tone.PLAIN) {
+            LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.dp(18) })
+        content.addView(ui.button(R.string.welcome_rate_061,R.drawable.ic_rate_sukut,MobileUi.Tone.PLAIN) {
             val link=Uri.parse("https://play.google.com/store/apps/details?id="+activity.packageName)
-            fun launch(pkg:String?):Boolean = try {
-                activity.startActivity(Intent(Intent.ACTION_VIEW,link).setPackage(pkg))
-                true
-            } catch (_: android.content.ActivityNotFoundException) { false }
+            fun launch(pkg:String?):Boolean = try { activity.startActivity(Intent(Intent.ACTION_VIEW,link).setPackage(pkg)); true }
+                catch (_: android.content.ActivityNotFoundException) { false }
             if (launch("com.android.vending") || launch(null)) done()
-            else Toast.makeText(activity,R.string.welcome_failed_060,Toast.LENGTH_SHORT).show()
-        }.apply { isSingleLine=false; maxLines=3 },LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.actionGapPx })
+            else Toast.makeText(activity,R.string.welcome_failed_061,Toast.LENGTH_SHORT).show()
+        }.apply { tag = "welcome_rate" },LinearLayout.LayoutParams(-1,-2).apply { topMargin=ui.actionGapPx })
         dialog.setContentView(scroll)
         dialog.setCanceledOnTouchOutside(false)
         dialog.setOnCancelListener { UiPrefs.dismissWelcome(activity) }

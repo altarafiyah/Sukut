@@ -1,10 +1,6 @@
 <resources>
     <string name="smart_mode">Smart mode</string>
     <string name="smart_summary">Recommended. Optimizes filtering for your phone.</string>
-    <string name="smart_measuring">Calibrating this device…</string>
-    <string name="smart_ready">Calibrated</string>
-    <string name="smart_failed">Calibration failed. Automatic tuning is still on.</string>
-    <string name="smart_auto">Automatic tuning</string>
     <string name="smart_help">Each time Sukut is activated, it times the filter with a silent, synthetic test while it is off. No audio is recorded. Smart mode increases buffering first, then saves CPU only if gaps continue. It gradually restores full filtering when playback stabilizes. Turn it off to use your manual settings.</string>
     <string name="smart_gaps">Audio still has gaps. Try closing heavy apps.</string>
     <string name="live_buffer">Buffering · %1$s</string>

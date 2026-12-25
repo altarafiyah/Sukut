@@ -13,7 +13,7 @@ VERSION_LABEL := $(shell dpkg-parsechangelog -SVersion | sed -e 's/-[^-]*$$//' -
 
 # Release, as in the stage 1 parity build; developer tools left out.
 override_dh_auto_configure:
-	dh_auto_configure -- -DCMAKE_BUILD_TYPE=Release -DSUKUT_DEV_TOOLS=OFF \
+	dh_auto_configure -- -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DSUKUT_DEV_TOOLS=OFF \
 		-DSUKUT_DEPS_DIR=$(SUKUT_DEPS_DIR) -DSUKUT_VERSION_LABEL=$(VERSION_LABEL)
 
 # The engine's checks run in development (Linux/scripts); nothing to test here.

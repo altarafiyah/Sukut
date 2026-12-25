@@ -59,6 +59,7 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.1" date="2026-12-25" type="stable"><description><p>Filter your own videos and recordings, several at once, each with its own mode and amplification. A simpler tray window and a clearer tray icon.</p></description></release>
     <release version="0.6.0" date="2026-12-21" type="stable"><description><p>New audio controls with adaptive buffering, CPU saving and Custom Mix.</p></description></release>
     <release version="0.5.14" date="2026-12-11" type="stable"><description><p>Restore the original Plasma status pill with just the left power button.</p></description></release>
     <release version="0.5.13" date="2026-12-10" type="stable"><description><p>Start and stop filtering from the single left button in the Plasma widget.</p></description></release>

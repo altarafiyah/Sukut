@@ -1,3 +1,17 @@
+## Windows, Android and Linux 0.6.1
+
+- **Filter your own videos and recordings.** Add several at once and give each its own mode, amplification and trimming. Results are saved as new files, and your originals stay as they are.
+- **Android:** Setup lets you hear Music Filter, Strict and phone effects before you turn anything on. It stays open when a computer activates the phone. You can also share a video from another app to Sukut.
+- **Windows:** Smoother waves that rest when nothing changes, pages that open at once, app icons that were missing in Choose audio source, and a simpler tray window.
+- **Windows and Linux:** A clearer س in the tray, the same letter as Android's quick toggle.
+
+## ويندوز وأندرويد ولينكس 0.6.1
+
+- **رشّح مقاطعك وتسجيلاتك.** أضف عدة ملفات معًا، واختر لكل ملف وضعه وتضخيمه وقصّه. تُحفظ النتائج في ملفات جديدة وتبقى ملفاتك الأصلية كما هي.
+- **أندرويد:** يتيح لك الإعداد سماع ترشيح الموسيقى والوضع الصارم ومؤثرات الهاتف قبل تشغيل أي شيء، ويبقى مفتوحًا عندما يفعّل الكمبيوتر الهاتف. ويمكنك مشاركة مقطع من تطبيق آخر إلى سُكوت.
+- **ويندوز:** موجات أكثر سلاسة تتوقف عند عدم وجود تغيير، وصفحات تفتح فورًا، وظهور أيقونات التطبيقات التي كانت ناقصة في اختيار مصدر الصوت، ونافذة أبسط قرب الساعة.
+- **ويندوز ولينكس:** حرف س أوضح قرب الساعة، وهو نفسه حرف زر أندرويد السريع.
+
 ## Windows 0.6.0
 
 - Smart mode measures processing speed and adapts buffering and CPU saving as the workload changes. Manual mode offers four buffering levels.

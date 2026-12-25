@@ -100,8 +100,8 @@ class SmartSetupTest {
         state.edit().remove(CleanerPrefs.SMART).remove(DeviceCalibration.RESULT).putInt("buffering",0)
             .putBoolean("effects_compatibility",true).putBoolean(CleanerPrefs.LOW_CPU_MODE,true)
             .putInt(CleanerPrefs.CPU_LEVEL,2).commit()
-        val page=ins.openQaScreen(Intent(ctx,SetupActivity::class.java).putExtra("page",2)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val page=ins.showPerformanceOn(ins.openQaScreen(Intent(ctx,SetupActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)))
         val root=page.window.decorView
         try {
             val limit=SystemClock.elapsedRealtime()+30000
@@ -117,7 +117,7 @@ class SmartSetupTest {
                 val manual = root.findViewWithTag<View>("manual_performance")
                 check(toggle.isChecked && manual.visibility == View.GONE)
                 check(effects.isShown && effects.isChecked)
-                check(root.findViewWithTag<TextView>("calibration_status").text == page.getString(R.string.smart_ready))
+                check(root.findViewWithTag<View>("calibration_status") == null)
                 check(root.findViewWithTag<View>("calibrate_device") == null)
                 toggle.performClick()
             }

@@ -73,7 +73,7 @@ public sealed class Engine : IAsyncDisposable
     }
 
     // The host lives beside the window (MSIX) or one folder up (portable).
-    private static string? HostExecutable()
+    internal static string? HostExecutable()
     {
         foreach (var candidate in new[] { Path.Combine(AppContext.BaseDirectory, "Sukut.exe"), Path.Combine(AppContext.BaseDirectory, "..", "Sukut.exe") })
             if (File.Exists(candidate)) return Path.GetFullPath(candidate);

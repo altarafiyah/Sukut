@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="example_title">Hear the difference</string>
+    <string name="example_power">Turn the filter on or off</string>
+    <string name="example_effects">Off by default. Adds a little delay.</string>
+    <string name="files_title">A little extra</string>
+    <string name="files_body">Sukut can also make a copy of a saved video without its music. This works without activation.</string>
+    <string name="files_home">Tap the folder on Home</string>
+    <string name="files_share">Or share it to Sukut from any app</string>
+    <string name="setup_done_title">Sukut is ready</string>
+    <string name="setup_done_body">Tap the power button on Home to begin.</string>
+    <string name="guide_why">This lets Sukut filter the sound of other apps.</string>
+    <string name="welcome_files_060">Filter your files</string>
+    <string name="welcome_files_body_060">Tap the folder on Home, or share a video to Sukut.</string>
+    <string name="demo_play">Play the demo</string>
+    <string name="demo_again">Watch again</string>
+    <string name="demo_ready">Turn your sound on</string>
+    <string name="demo_ready_body">Hear a video with Sukut and without it.</string>
+    <string name="demo_without">Without Sukut</string>
+    <string name="demo_without_body">The music plays over the voice.</string>
+    <string name="demo_filter_body">Removes the music. Keeps the voice and the background.</string>
+    <string name="demo_strict_body">Removes the background too. Only the voice stays.</string>
+    <string name="demo_effects_body">Adds your phone’s own sound effects.</string>
+    <string name="demo_mix_body">Choose how much of the background you hear.</string>
+    <string name="demo_done">In real time, completely offline</string>
+    <string name="demo_done_body">No internet needed. Now try it yourself.</string>
+</resources>

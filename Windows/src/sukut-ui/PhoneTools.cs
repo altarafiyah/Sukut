@@ -8,7 +8,12 @@ namespace Sukut;
 
 internal sealed record PhoneDevice(string Serial, string State, string Model)
 {
-    public string Label => Model+" · "+(Serial.Length>4?Serial[^4..]:Serial);
+    /** What the phone is sold as, or what its owner calls it. */
+    public string? Name { get; init; }
+    public string Label => string.IsNullOrEmpty(Name) ? Model : Name;
+    /** Two phones of the same kind need something to tell them apart. */
+    public string LabelAmong(IEnumerable<PhoneDevice> phones) => phones.Count(phone=>phone.Label==Label)<2 ? Label
+        : Label+" · "+(Serial.Length>4?Serial[^4..]:Serial);
 }
 internal sealed record PhoneConnectionInfo(string Name, string Android, string? SukutVersion, long? SukutCode, bool WorkerReady);
 internal sealed record PhoneTransfer(string Item, long Received, long? Total);
@@ -151,7 +156,39 @@ internal sealed partial class PhoneTools
         if (online.Count == 1) return online[0];
         return previous ?? (devices.Count == 1 ? devices[0] : null);
     }
-    public Task<List<PhoneDevice>> Devices() => DiscoverDevices(() => Run(["devices", "-l"]));
+    public async Task<List<PhoneDevice>> Devices()
+    {
+        var devices=await DiscoverDevices(() => Run(["devices", "-l"]));
+        var named=await Task.WhenAll(devices.Select(async device=>device with { Name=await PhoneName(device) }));
+        return [.. named];
+    }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string,string> _names=new();
+    // Each maker keeps the name on the box in a place of its own. The last line is the
+    // name shown in the phone's own settings.
+    private const string NameQuery="getprop ro.product.marketname; getprop ro.product.vendor.marketname; getprop ro.config.marketing_name; "
+        +"getprop ro.vendor.oplus.market.name; getprop ro.oppo.market.name; getprop ro.vivo.market.name; settings get global device_name";
+    private async Task<string?> PhoneName(PhoneDevice device)
+    {
+        if(device.State!="device")return _names.GetValueOrDefault(device.Serial);
+        if(_names.TryGetValue(device.Serial,out var known))return known;
+        try
+        {
+            string name=FirstName(await Run(["-s",device.Serial,"shell",NameQuery],6,true));
+            if(name.Length>0)return _names[device.Serial]=name;
+        }
+        catch(Exception error) when(error is IOException or OperationCanceledException) { }
+        return null;
+    }
+    internal static string FirstName(string lines)
+    {
+        foreach(string line in lines.Split('\n'))
+        {
+            string name=line.Trim();
+            if(name.Length is >1 and <=60 && name!="null" && !name.Contains("not found",StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("Exception",StringComparison.Ordinal) && !name.StartsWith("cmd:",StringComparison.Ordinal))return name;
+        }
+        return "";
+    }
     internal static string AndroidProperty(string properties,string key)
         =>Regex.Match(properties,@"(?m)^\["+Regex.Escape(key)+@"\]: \[([^\r\n]*)\]\s*$").Groups[1].Value;
     internal static PhoneConnectionInfo ParsePhoneInfo(PhoneDevice device,string properties,string sukut, bool ready = false)
@@ -170,7 +207,8 @@ internal sealed partial class PhoneTools
         string sukut=await Run(["-s",device.Serial,"shell","dumpsys","package",SukutPackage]);
         int user = await CurrentUser(device);
         string state = await WorkerState(device, user);
-        return ParsePhoneInfo(device,properties,sukut,WorkerIsReady(state,ParseVersionCode(sukut) ?? 0));
+        var info=ParsePhoneInfo(device,properties,sukut,WorkerIsReady(state,ParseVersionCode(sukut) ?? 0));
+        return string.IsNullOrEmpty(device.Name) ? info : info with { Name=device.Name };
     }
     internal static long? ParseVersionCode(string output)
     {
