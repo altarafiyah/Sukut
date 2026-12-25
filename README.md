@@ -9,7 +9,7 @@
 
 Sukut mutes music from app audio while keeping speech. It works in real time, on your device.
 
-**Windows 0.6.1** is available as a portable ZIP below. The Microsoft Store may still offer an earlier version. Let Smart mode tune performance or choose your own settings.
+**Windows 0.6.1** is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NL67C3CS7QR) and as a portable ZIP below. Let Smart mode tune performance or choose your own settings.
 
 ## Download
 
