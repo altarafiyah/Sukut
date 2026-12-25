@@ -42,7 +42,7 @@
 
 | ويندوز | أندرويد | لينكس |
 | :---: | :---: | :---: |
-| [<img src="docs/screenshots/windows-060.png" width="380" alt="ويندوز">](docs/screenshots/windows-060.png) | [<img src="docs/screenshots/android-060.png" width="132" alt="أندرويد">](docs/screenshots/android-060.png) | [<img src="docs/screenshots/linux-audio-dark.png" width="380" alt="لينكس">](docs/screenshots/linux-audio-dark.png) |
+| [<img src="docs/screenshots/windows-061.png" width="380" alt="ويندوز">](docs/screenshots/windows-061.png) | [<img src="docs/screenshots/android-061.png" width="132" alt="أندرويد">](docs/screenshots/android-061.png) | [<img src="docs/screenshots/linux-061.png" width="380" alt="لينكس">](docs/screenshots/linux-061.png) |
 
 ## أوضاع الصوت
 

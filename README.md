@@ -38,7 +38,7 @@ For Linux 0.6.1, use the [Snap Store](https://snapcraft.io/sukut), or the Flatpa
 
 | Windows | Android | Linux |
 | :---: | :---: | :---: |
-| [<img src="docs/screenshots/windows-060.png" width="380" alt="Windows">](docs/screenshots/windows-060.png) | [<img src="docs/screenshots/android-060.png" width="132" alt="Android">](docs/screenshots/android-060.png) | [<img src="docs/screenshots/linux-audio-dark.png" width="380" alt="Linux">](docs/screenshots/linux-audio-dark.png) |
+| [<img src="docs/screenshots/windows-061.png" width="380" alt="Windows">](docs/screenshots/windows-061.png) | [<img src="docs/screenshots/android-061.png" width="132" alt="Android">](docs/screenshots/android-061.png) | [<img src="docs/screenshots/linux-061.png" width="380" alt="Linux">](docs/screenshots/linux-061.png) |
 
 ## Audio modes
 
