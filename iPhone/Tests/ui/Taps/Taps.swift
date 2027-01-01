@@ -7,10 +7,11 @@ class Taps: XCTestCase {
     func T(_ english: String, _ arabicText: String) -> String { arabic ? arabicText : english }
     let page = "http://127.0.0.1:8765/index.html?kind=webm"
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = false; XCUIDevice.shared.orientation = .portrait }
 
-    func start(_ more: [String] = []) {
-        app.launchArguments = ["-AppleLanguages", arabic ? "(ar)" : "(en)", "-AppleLocale", arabic ? "ar_SA" : "en_US", "-introSeen", "YES"] + more
+    /// `on: false` leaves Sukut as it was the last time, to test what it remembers.
+    func start(_ more: [String] = [], on: Bool = true) {
+        app.launchArguments = ["-AppleLanguages", arabic ? "(ar)" : "(en)", "-AppleLocale", arabic ? "ar_SA" : "en_US", "-introSeen", "YES", "-hintSeen", "YES"] + (on ? ["-on", "YES"] : []) + more
         app.launch()
     }
     func picture(_ name: String) {
@@ -22,11 +23,10 @@ class Taps: XCTestCase {
     func wait(_ element: XCUIElement, _ seconds: Double = 8, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: seconds), "missing: \(element)", file: file, line: line)
     }
-    /// Home scrolls below the bar at the bottom, where a tap would reach the bar.
-    func showOnHome(_ tile: XCUIElement, line: UInt = #line) {
-        wait(tile, line: line)
-        for _ in 0..<4 where tile.frame.maxY > app.frame.height - 100 { app.swipeUp(velocity: .slow); usleep(600_000) }
-        XCTAssertLessThan(tile.frame.maxY, app.frame.height - 100, "stays below the bar", line: line)
+    /// Settings and long lists scroll below the bar, where a tap would reach the bar.
+    func reveal(_ element: XCUIElement, line: UInt = #line) {
+        for _ in 0..<8 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 100) { app.swipeUp(velocity: .slow); usleep(400_000) }
+        XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", line: line)
     }
     /// Waits until something becomes true, because sound states change by themselves.
     func until(_ what: String, _ seconds: Double = 15, file: StaticString = #filePath, line: UInt = #line, _ test: () -> Bool) {
@@ -35,9 +35,29 @@ class Taps: XCTestCase {
         XCTFail("never happened: \(what)", file: file, line: line)
     }
     var sukut: XCUIElement { app.buttons["sukut-button"] }
-    func type(_ address: String) {
-        let field = app.textFields["address-field"].exists ? app.textFields["address-field"] : app.descendants(matching: .any)["address-field"]
-        wait(field)
+    var home: XCUIElement { app.buttons["tab-home"] }
+    var back: XCUIElement { app.buttons["app-back"] }
+    var strict: XCUIElement { app.buttons[T("Strict", "صارم")] }
+    var off: XCUIElement { app.buttons[T("Off", "إيقاف")] }
+    var closePanel: XCUIElement { app.buttons["close-panel"] }
+    let filtering = ProcessInfo.processInfo.environment["SUKUT_LANGUAGE"] == "ar" ? "تُزال الموسيقى الآن" : "Music is being removed"
+    /// What the س says about the sound.
+    func says(_ text: String) -> Bool { (sukut.value as? String)?.contains(text) == true }
+
+    /// Leaves the app in front, and opens a website through "Add".
+    func visit(_ address: String, line: UInt = #line) {
+        if app.buttons["app-home"].exists { app.buttons["app-home"].tap() }
+        let add = app.buttons["add-website"], field = app.textFields["website-field"]
+        until("Home") { add.exists && add.isHittable }
+        add.tap()
+        wait(field, line: line)
+        field.tap()
         field.typeText(address + "\n")
+        wait(sukut, line: line)
+    }
+    /// An installation without choices. Needs a Debug build.
+    func startFresh() {
+        app.launchArguments = ["-AppleLanguages", arabic ? "(ar)" : "(en)", "-AppleLocale", arabic ? "ar_SA" : "en_US", "-fresh", "YES"]
+        app.launch()
     }
 }

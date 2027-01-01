@@ -23,7 +23,6 @@ import WebKit
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         filter.web = web
         web.allowsBackForwardNavigationGestures = true
-        web.isFindInteractionEnabled = true
         web.underPageBackgroundColor = Theme.page
         #if DEBUG
         web.isInspectable = true
@@ -47,16 +46,13 @@ import WebKit
 /// The saved ad blocking choices, for screens without a page. Every page reads the same ones.
 @MainActor enum AdRules { static let shared = AdBlocker() }
 
-/// One tab. It shows Home until a page opens. Its web view exists only while it is needed.
-@MainActor @Observable final class BrowserTab: Identifiable {
+/// One page of an app. Its web view exists only while it is needed.
+@MainActor @Observable final class AppPage: Identifiable {
     nonisolated let id = UUID()
-    var showsHome = true
-    private(set) var title = ""
     private(set) var url: URL?
     private(set) var progress = 0.0
     private(set) var loading = false
     private(set) var canGoBack = false
-    private(set) var canGoForward = false
     private(set) var state = SoundState.idle
     /// Whether the page is dark, so that the clock above it stays readable. Nothing until the page has a color.
     private(set) var darkPage: Bool? { didSet { browser?.colorPage() } }
@@ -64,14 +60,15 @@ import WebKit
     private(set) var problem: PageProblem? { didSet { if (problem == nil) != (oldValue == nil) { problemChanged() } } }
     /// The address that did not open. The web view itself still holds the page before it.
     @ObservationIgnored private var wanted: URL?
-    /// Kept in memory only, for the tab overview.
-    var picture: UIImage?
     @ObservationIgnored private(set) var live: LivePage?
     @ObservationIgnored private var watching: [NSKeyValueObservation] = []
+    /// Where the page was, with the pages before it and how far it was scrolled.
     @ObservationIgnored private var kept: Any?
+    /// Where to begin when nothing is kept, or when it can't be used any more.
+    @ObservationIgnored private let start: URL?
     @ObservationIgnored weak var browser: BrowserController?
     @ObservationIgnored var lastShown = Date()
-    @ObservationIgnored private var hidden = false
+    @ObservationIgnored private(set) var hidden = true
     /// Questions this page has asked, and whether the person stopped them.
     @ObservationIgnored var questions = 0
     @ObservationIgnored var silenced = false
@@ -80,14 +77,16 @@ import WebKit
     @ObservationIgnored private var topIsDark: Bool?
     @ObservationIgnored private var pageIsDark: Bool?
 
-    init(browser: BrowserController?) { self.browser = browser }
+    init(browser: BrowserController?, start: URL? = nil, kept: Data? = nil) {
+        self.browser = browser
+        self.start = start
+        self.kept = kept
+        url = start
+    }
 
     var hasPage: Bool { url != nil }
     var host: String { url?.host()?.replacing(/^(www|m|mobile)\./, with: "") ?? "" }
     var isSecure: Bool { url?.scheme == "https" }
-    /// A page that did not open has no title yet, only the one of the page before it.
-    var name: String { showsHome ? L("Home", "الرئيسية") : title.isEmpty || (problem != nil && wanted != nil) ? host : title }
-
     /// The web view, made when it is first needed.
     @discardableResult func page(_ configuration: WKWebViewConfiguration? = nil) -> LivePage {
         if let live { return live }
@@ -98,14 +97,17 @@ import WebKit
         page.filter.onState = { [weak self] state in self?.heard(SoundState(state)) }
         state = Sukut.shared.isOn ? .idle : .off
         watching = [
-            web.observe(\.title) { [weak self] web, _ in MainActor.assumeIsolated { self?.title = web.title ?? "" } },
             web.observe(\.url) { [weak self] web, _ in MainActor.assumeIsolated { if let self, self.problem == nil, let url = web.url { self.url = url; self.lookAtTop() } } },
             web.observe(\.estimatedProgress) { [weak self] web, _ in MainActor.assumeIsolated { self?.progress = web.estimatedProgress } },
             web.observe(\.isLoading) { [weak self] web, _ in MainActor.assumeIsolated { self?.loading = web.isLoading; self?.lookAtTop() } },
             web.observe(\.canGoBack) { [weak self] web, _ in MainActor.assumeIsolated { self?.canGoBack = web.canGoBack } },
-            web.observe(\.canGoForward) { [weak self] web, _ in MainActor.assumeIsolated { self?.canGoForward = web.canGoForward } },
             web.observe(\.underPageBackgroundColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.readColor() } }]
-        if let kept { web.interactionState = kept; self.kept = nil } else if let url { web.load(URLRequest(url: url)) }
+        if let kept {
+            web.interactionState = kept
+            self.kept = nil
+            // Another version of iOS may have written it. Then the app begins at its first page.
+            if web.backForwardList.currentItem == nil, let url { web.load(URLRequest(url: url)) }
+        } else if let url { web.load(URLRequest(url: url)) }
         return page
     }
     /// The strip behind the clock takes the page's own color once the page is there.
@@ -127,7 +129,7 @@ import WebKit
     /// a few times, because pages build their bars after they have arrived. The tiny picture is not kept.
     func lookAtTop() {
         looking?.cancel()
-        guard !hidden, !showsHome else { return }
+        guard !hidden else { return }
         looking = Task { [weak self] in
             for pause in [0.25, 1, 2.5] {
                 try? await Task.sleep(for: .seconds(pause))
@@ -146,7 +148,6 @@ import WebKit
 
     func load(_ address: URL) {
         problem = nil
-        showsHome = false
         kept = nil
         let page = live ?? { url = nil; return self.page() }()
         url = address
@@ -159,7 +160,7 @@ import WebKit
         if live.web.url == nil, let url { live.web.load(URLRequest(url: url)) } else { live.web.reload() }
     }
 
-    /// A tab that is not on screen makes no sound and cannot start any.
+    /// A page that is not on screen makes no sound and cannot start any.
     func setHidden(_ hidden: Bool) {
         self.hidden = hidden
         quieten()
@@ -169,7 +170,7 @@ import WebKit
     private func quieten() {
         guard let web = live?.web else { return }
         if covered {
-            // Pausing takes a moment. The person may be back on this tab before it ends.
+            // Pausing takes a moment. The person may be back before it ends.
             web.pauseAllMediaPlayback { [weak self, weak web] in if self?.covered == true { web?.setAllMediaPlaybackSuspended(true) {} } }
             web.closeAllMediaPresentations {}
         } else { web.setAllMediaPlaybackSuspended(false) {} }
@@ -196,6 +197,11 @@ import WebKit
         quieten()
         browser?.refreshNotice()
     }
+    /// The place of this page, to be kept for the next time.
+    var place: Data? { (live?.web.interactionState ?? kept) as? Data }
+    /// The first page of the app, or of the website that is shown.
+    func openStart() { if let start { load(start) } else if let url, let first = Sites.site(for: url).flatMap({ URL(string: $0.url) }) { load(first) } }
+
     /// Frees the memory of a hidden page. It opens again at the same place.
     func sleep() {
         guard let live else { return }
@@ -210,9 +216,6 @@ import WebKit
     /// The page's program ended, so nothing plays any more.
     func stopped() { problem = .crashed; loading = false; state = Sukut.shared.isOn ? .idle : .off }
     func close() { looking?.cancel(); watching = []; live?.end(); live = nil }
-    #if DEBUG
-    func title(forTests words: String) { title = words }
-    #endif
 }
 
 struct PageProblem: Equatable {
@@ -226,7 +229,7 @@ struct PageProblem: Equatable {
         case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff:
             (title, detail, symbol) = (L("No internet connection", "لا اتصال بالإنترنت"), L("Check Wi‑Fi or mobile data, then try again.", "تحقّق من Wi‑Fi أو بيانات الهاتف، ثم أعد المحاولة."), "wifi.slash")
         case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed, NSURLErrorBadURL, NSURLErrorUnsupportedURL:
-            (title, detail, symbol) = (L("Website not found", "تعذّر العثور على الموقع"), L("Check the spelling of the address.", "تحقّق من كتابة العنوان."), "questionmark.circle")
+            (title, detail, symbol) = (L("Website not found", "تعذّر العثور على الموقع"), L("Go back and check the spelling of the address.", "ارجع وتحقّق من كتابة العنوان."), "questionmark.circle")
         case NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid, NSURLErrorSecureConnectionFailed, NSURLErrorClientCertificateRejected:
             (title, detail, symbol) = (L("This connection isn’t secure", "هذا الاتصال غير آمن"), L("Someone could read what you send to this website, so Sukut didn’t open it.", "قد يطّلع آخرون على ما ترسله إلى هذا الموقع، لذا لم يفتحه سُكوت."), "lock.slash")
         case NSURLErrorTimedOut, NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost:
@@ -236,56 +239,110 @@ struct PageProblem: Equatable {
         }
     }
     init(title: String, detail: String, symbol: String) { self.title = title; self.detail = detail; self.symbol = symbol }
-    static let crashed = PageProblem(title: L("This page stopped", "توقّفت هذه الصفحة"), detail: L("The website used too much memory or had a fault.", "استهلك الموقع ذاكرة كبيرة أو حدث فيه خلل."), symbol: "exclamationmark.triangle")
+    static let crashed = PageProblem(title: L("This page stopped", "توقّفت هذه الصفحة"), detail: L("The website used too much memory or had a fault. Open it again to go on.", "استهلك الموقع ذاكرة كبيرة أو حدث فيه خلل. أعد فتحه للمتابعة."), symbol: "exclamationmark.triangle")
 }
 
-/// The open tabs. They are never written to the phone's storage.
-@MainActor @Observable final class TabStore {
-    private(set) var tabs: [BrowserTab] = []
-    private(set) var current: BrowserTab
-    @ObservationIgnored weak var browser: BrowserController?
-    /// Hidden pages that stay in memory. Older ones open again when they are chosen.
-    @ObservationIgnored private let awake = 3
+/// An app that was opened: its page, and above it the windows that the page opened itself, for example to sign in.
+@MainActor final class OpenApp: Identifiable {
+    /// The app on Home. Nothing while a website is being looked for.
+    var site: UUID?
+    fileprivate(set) var pages: [AppPage]
+    var page: AppPage { pages[pages.count - 1] }
+    fileprivate var lastShown = Date()
+    fileprivate init(site: UUID?, page: AppPage) { self.site = site; pages = [page] }
+}
 
-    init(browser: BrowserController) {
-        self.browser = browser
-        current = BrowserTab(browser: browser)
-        tabs = [current]
+/// The apps that are open. Only the one in front plays, and few of them stay in memory.
+@MainActor @Observable final class AppStore {
+    private(set) var open: [OpenApp] = []
+    /// The app in front, and its page. Nothing on Home.
+    private(set) var current: OpenApp?
+    private(set) var page: AppPage?
+    @ObservationIgnored weak var browser: BrowserController?
+    /// Hidden apps that keep their page in memory. The others open again at the same place.
+    @ObservationIgnored private let awake = 2
+
+    init(browser: BrowserController) { self.browser = browser }
+
+    var pages: [AppPage] { open.flatMap(\.pages) }
+    func owner(of page: AppPage) -> OpenApp? { open.first { $0.pages.contains { $0 === page } } }
+
+    /// The app of this website on Home, where it was left.
+    func app(for site: Site) -> OpenApp {
+        if let app = open.first(where: { $0.site == site.id }) { return app }
+        let app = OpenApp(site: site.id, page: AppPage(browser: browser, start: URL(string: site.url), kept: AppShelf.read(site.id)))
+        open.append(app)
+        return app
     }
-    @discardableResult func add(after opener: BrowserTab? = nil, select chosen: Bool = true) -> BrowserTab {
-        let tab = BrowserTab(browser: browser)
-        if let opener, let i = tabs.firstIndex(where: { $0 === opener }) { tabs.insert(tab, at: i + 1) } else { tabs.append(tab) }
-        if chosen { select(tab) }
-        return tab
+    /// The place where any website can be opened before it is added to Home.
+    var visitor: OpenApp {
+        if let app = open.first(where: { $0.site == nil }) { return app }
+        let app = OpenApp(site: nil, page: AppPage(browser: browser))
+        open.append(app)
+        return app
     }
-    func select(_ tab: BrowserTab) {
-        guard tabs.contains(where: { $0 === tab }) else { return }
-        current.lastShown = Date()
-        current = tab
-        tab.lastShown = Date()
-        browser?.showCurrent()
+    func show(_ app: OpenApp?) {
+        if let now = current, now !== app { now.lastShown = Date(); keep(now) }
+        current = app
+        page = app?.page
+        app?.lastShown = Date()
+        for other in pages where other !== page { other.setHidden(true) }
+        page?.setHidden(false)
         rest(keeping: awake)
     }
-    func close(_ tab: BrowserTab) {
-        guard let i = tabs.firstIndex(where: { $0 === tab }) else { return }
-        tab.close()
-        tabs.remove(at: i)
-        if tabs.isEmpty { tabs = [BrowserTab(browser: browser)] }
-        if tab === current { current = tabs[min(max(0, i - 1), tabs.count - 1)]; browser?.showCurrent() }
+    /// A window above the page that opened it.
+    func push(_ page: AppPage, on app: OpenApp) {
+        app.pages.append(page)
+        if app === current { show(app) }
     }
-    func closeAll() {
-        tabs.forEach { $0.close() }
-        tabs = [BrowserTab(browser: browser)]
-        current = tabs[0]
-        browser?.showCurrent()
+    func pop(_ page: AppPage) {
+        guard let app = owner(of: page), app.pages.count > 1 else { return }
+        page.close()
+        app.pages.removeAll { $0 === page }
+        if app === current { show(app) }
     }
+    /// The website that was being looked at is on Home now.
+    func adopt(_ site: Site) { visitor.site = site.id; current.map(keep) }
+
+    func close(_ app: OpenApp) {
+        app.pages.forEach { $0.close() }
+        open.removeAll { $0 === app }
+        if current === app { current = nil; page = nil }
+    }
+    func close(_ site: Site) { if let app = open.first(where: { $0.site == site.id }) { close(app) } }
+    func closeAll() { open.forEach(close); AppShelf.clear() }
+
+    /// Writes down where an app is.
+    private func keep(_ app: OpenApp) { if let site = app.site { AppShelf.write(app.pages[0].place, for: site) } }
+    func keepAll() { open.filter { $0.pages[0].live != nil }.forEach(keep) }
     func rest(keeping count: Int) {
-        let hidden = tabs.filter { $0 !== current && $0.live != nil }.sorted { $0.lastShown > $1.lastShown }
-        hidden.dropFirst(count).forEach { $0.sleep() }
-        // The overview shows the website's name instead of an old picture.
-        tabs.filter { $0 !== current && $0.picture != nil }.sorted { $0.lastShown > $1.lastShown }.dropFirst(count == 0 ? 0 : 20).forEach { $0.picture = nil }
+        let hidden = open.filter { $0 !== current && $0.pages.contains { $0.live != nil } }.sorted { $0.lastShown > $1.lastShown }
+        hidden.dropFirst(count).forEach { $0.pages.forEach { $0.sleep() } }
     }
-    func restIfNeeded() { rest(keeping: awake) }
+}
+
+/// Remembers where each app on Home was left: its page, the pages before it and how far it was scrolled. The files stay on
+/// this iPhone, outside its backup, locked with it, and "Sign out of all apps" deletes them.
+@MainActor enum AppShelf {
+    private static let folder = URL.applicationSupportDirectory.appendingPathComponent("Apps", isDirectory: true)
+    private static func file(_ site: UUID) -> URL { folder.appendingPathComponent(site.uuidString) }
+
+    static func read(_ site: UUID) -> Data? { try? Data(contentsOf: file(site)) }
+    static func write(_ place: Data?, for site: UUID) {
+        guard let place else { return }
+        var folder = folder, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? folder.setResourceValues(values)
+        try? place.write(to: file(site), options: [.atomic, .completeFileProtection])
+    }
+    static func remove(_ site: UUID) { try? FileManager.default.removeItem(at: file(site)) }
+    static func clear() { try? FileManager.default.removeItem(at: folder) }
+    /// Apps that are not on Home any more leave nothing behind.
+    static func tidy() {
+        let there = Set(Sites.shared.all.map(\.id.uuidString))
+        for one in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where !there.contains(one.lastPathComponent) { try? FileManager.default.removeItem(at: one) }
+    }
 }
 
 private extension CGImage {

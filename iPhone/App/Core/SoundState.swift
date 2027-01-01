@@ -44,7 +44,7 @@ enum SoundState: Equatable {
     @MainActor func detail(_ sukut: Sukut) -> String {
         switch self {
         case .off: Sukut.offSummary
-        case .idle: L("Nothing is playing.", "لا شيء قيد التشغيل.")
+        case .idle: sukut.summary
         case .waiting: L("The sound starts once it is filtered.", "يبدأ الصوت بعد ترشيحه.")
         case .filtering: sukut.summary
         case .silent: L("This video has no sound.", "لا صوت في هذا الفيديو.")

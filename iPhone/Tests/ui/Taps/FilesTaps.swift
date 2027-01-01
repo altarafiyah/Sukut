@@ -13,7 +13,7 @@ final class FilesTaps: Taps {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         start(["-show", screen, "-wait", "0.5", "-mode", "music", "-file", fixtures.map { tests.appendingPathComponent($0).path }.joined(separator: "|")] + extra)
     }
-    private func reveal(_ element: XCUIElement, line: UInt = #line) {
+    private func show(_ element: XCUIElement, line: UInt = #line) {
         let page = app.scrollViews["file-editor"]
         for _ in 0..<6 where !(element.exists && element.isHittable && element.frame.maxY < app.frame.height - 130) { page.swipeUp(velocity: .slow) }
         XCTAssertTrue(element.exists && element.isHittable, "can't reach \(element)", line: line)
@@ -25,19 +25,14 @@ final class FilesTaps: Taps {
 
     /// Home, the empty page, and one file from Files, which opens at once.
     func testChooseFromFiles() {
-        start(["-startsOn", "YES"])
-        let card = app.buttons["home-files"]
-        showOnHome(card)
-        if !card.label.contains(T("Filter a file", "ترشيح ملف")) {  // a finished copy of an earlier run is still there, as it should be
-            card.tap()
+        start()
+        wait(home)
+        app.buttons["tab-files"].tap()
+        if app.buttons["clear-files"].waitForExistence(timeout: 2) {  // a finished copy of an earlier run is still there, as it should be
             app.buttons["clear-files"].tap()
             let delete = app.buttons[T("Delete", "حذف")].firstMatch
             if delete.waitForExistence(timeout: 3) { delete.tap() }
-            wait(app.buttons["files-choose"])
-            app.buttons["close-files"].tap()
-            until("Home offers a new file") { card.label.contains(self.T("Filter a file", "ترشيح ملف")) }
         }
-        card.tap()
         wait(app.staticTexts[T("Choose videos or recordings", "اختر مقاطع أو تسجيلات")])
         picture("files-start")
         app.buttons["files-choose"].tap()
@@ -144,12 +139,10 @@ final class FilesTaps: Taps {
         filter.tap()
         until("both copies are ready", 60) { self.share.exists && !self.stop.exists && self.share.label.contains("2") }
         picture("files-ready")
-        app.buttons["close-files"].tap()
-        let card = app.buttons["home-files"]
-        showOnHome(card)
-        until("Home says so") { card.label.contains(self.T("2 copies ready", "نسختان جاهزتان")) }
+        home.tap()
+        until("the bar says so") { (self.app.buttons["tab-files"].value as? String) == self.T("Copy ready", "نسختك جاهزة") }
         picture("files-home")
-        card.tap()
+        app.buttons["tab-files"].tap()
         until("the list is still there") { self.rows.count == 3 }
         share.tap()
         wait(shareSheet, 12)
@@ -230,7 +223,7 @@ final class FilesTaps: Taps {
         let share = files.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share' OR label BEGINSWITH 'مشاركة'")).firstMatch
         wait(share)
         share.tap()
-        let target = files.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sukut' OR label CONTAINS 'سُكوت'")).firstMatch
+        let target = files.descendants(matching: .any).matching(NSPredicate(format: "(label CONTAINS 'Sukut' OR label CONTAINS 'سُكوت') AND NOT label CONTAINS 'Sukut-'")).firstMatch  // not a saved copy
         wait(target, 12)
         picture("files-hand-over-" + turn)
         target.tap()
@@ -239,8 +232,9 @@ final class FilesTaps: Taps {
 
     /// A file that arrives while an address is being typed opens above it. The words are still there afterwards.
     func testReceivingKeepsTheAddress() {
-        start(["-show", "address", "-wait", "0.5"])
-        let field = app.textFields["address-field"]
+        start()
+        app.buttons["add-website"].tap()
+        let field = app.textFields["website-field"]
         wait(field); field.tap(); field.typeText("half typed")
         shareFromFiles("typing")
         until("the video opens in Sukut") { self.app.navigationBars.staticTexts.matching(NSPredicate(format: "label CONTAINS 'sukut-sample'")).firstMatch.exists }
@@ -263,39 +257,5 @@ final class FilesTaps: Taps {
             until("it is this video and not the one before") { (end.value as? String)?.contains("20") == true }
             picture("files-handed-over-" + turn)
         }
-    }
-
-    /// The introduction's demo tells its story and can then be tried alone.
-    func testHearTheDifference() {
-        app.launchArguments = ["-AppleLanguages", arabic ? "(ar)" : "(en)", "-AppleLocale", arabic ? "ar_SA" : "en_US", "-introSeen", "NO", "-show", "intro", "-step", "2", "-mode", "music"]
-        app.launch()
-        let play = app.buttons["demo-play"]
-        func says(_ english: String, _ arabicText: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", T(english, arabicText))).firstMatch.exists }
-        wait(play)
-        XCTAssertFalse(app.segmentedControls["demo-compare"].exists)
-        picture("demo-start")
-        // Back and forward again. The demo must still play.
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["intro-next"].tap()
-        wait(play)
-        sleep(1)
-        play.tap()
-        until("without Sukut", 6) { says("The music plays over the voice", "الموسيقى تعلو على الكلام") }
-        until("Music Filter", 8) { says("Removes the music. Keeps", "يزيل الموسيقى، ويبقي") }
-        picture("demo-filter")
-        until("Strict", 12) { says("Removes the background too", "يزيل الخلفية أيضًا") }
-        picture("demo-strict")
-        let compare = app.segmentedControls["demo-compare"]
-        until("the end", 14) { compare.exists }
-        sleep(1)  // it slides into its place
-        compare.buttons[T("Without Sukut", "بدون سُكوت")].tap()
-        sleep(1)
-        picture("demo-without")
-        until("the original again") { says("The music plays over the voice", "الموسيقى تعلو على الكلام") }
-        compare.buttons[T("With Sukut", "مع سُكوت")].tap()
-        until("filtered again") { says("Removes the music. Keeps", "يزيل الموسيقى، ويبقي") }
-        picture("demo-end")
-        app.buttons["intro-next"].tap()
-        until("Home") { self.app.buttons["home-gallery"].exists }
     }
 }

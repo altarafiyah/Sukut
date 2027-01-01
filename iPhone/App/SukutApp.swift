@@ -38,6 +38,9 @@ final class SukutScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
+        #if DEBUG
+        Showcase.prepare()
+        #endif
         let window = UIWindow(windowScene: scene)
         window.tintColor = Theme.accent
         window.rootViewController = BrowserController()

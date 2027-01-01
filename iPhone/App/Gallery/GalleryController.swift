@@ -11,6 +11,8 @@ final class GalleryController: UICollectionViewController, PHPhotoLibraryChangeO
     private var access: PHAuthorizationStatus?
     private let chooseMore = L("Choose more videos", "اختيار مقاطع أخرى")
     private let choose: (([PHAsset]) -> Void)?
+    /// Opens a video that is not in Photos.
+    var chooseFile: (() -> Void)?
     /// The picked videos in the order they were picked, by their Photos name, because places change with the library.
     private var picked: [String] = []
     var hasPicked: Bool { !picked.isEmpty }
@@ -18,14 +20,26 @@ final class GalleryController: UICollectionViewController, PHPhotoLibraryChangeO
     init(choose: (([PHAsset]) -> Void)? = nil) {
         self.choose = choose
         let layout = UICollectionViewCompositionalLayout { _, environment in
-            let width = environment.container.effectiveContentSize.width
-            let large = environment.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            let columns = max(large ? 2 : 3, Int(width / (large ? 185 : 130)))
-            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1 / CGFloat(columns)), heightDimension: .fractionalHeight(1))
-            let item = NSCollectionLayoutItem(layoutSize: size)
-            item.contentInsets = .init(top: 1, leading: 1, bottom: 1, trailing: 1)
-            let row = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .fractionalWidth(1 / CGFloat(columns)))
-            return NSCollectionLayoutSection(group: .horizontal(layoutSize: row, repeatingSubitem: item, count: columns))
+            // One wide picture, then two rows of two. Picking several needs smaller ones, all alike.
+            let width = environment.container.effectiveContentSize.width - 40, gap: CGFloat = 10
+            let columns = max(choose == nil ? 2 : 3, Int(width / (choose == nil ? 260 : 130)))
+            func row(_ count: Int, _ height: CGFloat) -> NSCollectionLayoutGroup {
+                let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .absolute((width - gap * CGFloat(count - 1)) / CGFloat(count)), heightDimension: .fractionalHeight(1)))
+                let group = NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)), repeatingSubitem: item, count: count)
+                group.interItemSpacing = .fixed(gap)
+                return group
+            }
+            let side = (width - gap * CGFloat(columns - 1)) / CGFloat(columns)
+            var group = row(columns, choose == nil ? side * 1.2 : side)
+            if choose == nil, columns == 2 {
+                let wide = row(1, width * 0.58), pair = side * 1.2
+                group = .vertical(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(width * 0.58 + pair * 2 + gap * 2)), subitems: [wide, group, group])
+                group.interItemSpacing = .fixed(gap)
+            }
+            let section = NSCollectionLayoutSection(group: group)
+            section.interGroupSpacing = gap
+            section.contentInsets = .init(top: 4, leading: 20, bottom: 16, trailing: 20)
+            return section
         }
         super.init(collectionViewLayout: layout)
         title = choose == nil ? L("Gallery", "المعرض") : L("Choose videos", "اختيار المقاطع")
@@ -41,10 +55,12 @@ final class GalleryController: UICollectionViewController, PHPhotoLibraryChangeO
         collectionView.semanticContentAttribute = arabic ? .forceRightToLeft : .forceLeftToRight
         collectionView.register(VideoCell.self, forCellWithReuseIdentifier: "video")
         navigationController?.navigationBar.tintColor = Theme.accent
-        let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        close.accessibilityLabel = L("Close", "إغلاق")
-        close.accessibilityIdentifier = "close-gallery"
-        navigationItem.leftBarButtonItem = close
+        if choose == nil { navigationItem.largeTitleDisplayMode = .always } else {
+            let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+            close.accessibilityLabel = L("Close", "إغلاق")
+            close.accessibilityIdentifier = "close-gallery"
+            navigationItem.leftBarButtonItem = close
+        }
         collectionView.allowsMultipleSelection = choose != nil
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (gallery: GalleryController, _) in
             gallery.collectionViewLayout.invalidateLayout()
@@ -91,6 +107,12 @@ final class GalleryController: UICollectionViewController, PHPhotoLibraryChangeO
             let more = choose == nil ? UIBarButtonItem(title: L("Choose more", "اختيار المزيد"), primaryAction: chooseAction()) : UIBarButtonItem(image: UIImage(systemName: "photo.badge.plus"), primaryAction: chooseAction())
             more.accessibilityLabel = chooseMore
             buttons.append(more)
+        }
+        if let chooseFile {
+            let files = UIBarButtonItem(image: UIImage(systemName: "folder"), primaryAction: UIAction { _ in chooseFile() })
+            files.accessibilityLabel = L("Open a video from Files", "فتح فيديو من «الملفات»")
+            files.accessibilityIdentifier = "gallery-file"
+            buttons.insert(files, at: 0)
         }
         navigationItem.rightBarButtonItems = buttons
     }
@@ -244,6 +266,10 @@ final class GalleryController: UICollectionViewController, PHPhotoLibraryChangeO
 private final class VideoCell: UICollectionViewCell {
     private let image = UIImageView()
     private let badge = UILabel()
+    private let shade = Shade()
+    private final class Shade: UIView {
+        override class var layerClass: AnyClass { CAGradientLayer.self }
+    }
     private let unavailable = UIImageView()
     private let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(paletteColors: [UIColor(Color.ink), Theme.accent])))
     private weak var manager: PHImageManager?
@@ -256,20 +282,20 @@ private final class VideoCell: UICollectionViewCell {
         accessibilityTraits = .button
         image.contentMode = .scaleAspectFill
         image.clipsToBounds = true
-        image.backgroundColor = .secondarySystemBackground
+        image.backgroundColor = UIColor(Color.inset)
+        contentView.layer.cornerRadius = 22
+        contentView.layer.cornerCurve = .continuous
+        contentView.clipsToBounds = true
+        (shade.layer as? CAGradientLayer)?.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.7).cgColor]
         unavailable.tintColor = .secondaryLabel
-        badge.font = .preferredFont(forTextStyle: .caption1)
+        badge.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold))
         badge.adjustsFontForContentSizeCategory = true
         badge.adjustsFontSizeToFitWidth = true
         badge.minimumScaleFactor = 0.55
-        badge.textAlignment = .center
         badge.textColor = .white
-        badge.backgroundColor = .black.withAlphaComponent(0.75)
-        badge.layer.cornerRadius = 6
-        badge.clipsToBounds = true
         check.isHidden = true
         check.preferredSymbolConfiguration = check.image?.symbolConfiguration?.applying(UIImage.SymbolConfiguration(pointSize: 24, weight: .semibold))
-        for part in [image, unavailable, badge, check] as [UIView] {
+        for part in [image, unavailable, shade, badge, check] as [UIView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             contentView.addSubview(part)
         }
@@ -277,9 +303,11 @@ private final class VideoCell: UICollectionViewCell {
             image.topAnchor.constraint(equalTo: contentView.topAnchor), image.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             image.leadingAnchor.constraint(equalTo: contentView.leadingAnchor), image.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             unavailable.centerXAnchor.constraint(equalTo: image.centerXAnchor), unavailable.centerYAnchor.constraint(equalTo: image.centerYAnchor),
-            check.topAnchor.constraint(equalTo: image.topAnchor, constant: 6), check.leadingAnchor.constraint(equalTo: image.leadingAnchor, constant: 6),
-            badge.leadingAnchor.constraint(greaterThanOrEqualTo: image.leadingAnchor, constant: 5),
-            badge.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: -5), badge.bottomAnchor.constraint(equalTo: image.bottomAnchor, constant: -5)
+            shade.leadingAnchor.constraint(equalTo: image.leadingAnchor), shade.trailingAnchor.constraint(equalTo: image.trailingAnchor),
+            shade.bottomAnchor.constraint(equalTo: image.bottomAnchor), shade.heightAnchor.constraint(equalTo: badge.heightAnchor, constant: 34),
+            check.topAnchor.constraint(equalTo: image.topAnchor, constant: 9), check.leadingAnchor.constraint(equalTo: image.leadingAnchor, constant: 9),
+            badge.leadingAnchor.constraint(greaterThanOrEqualTo: image.leadingAnchor, constant: 12),
+            badge.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: -13), badge.bottomAnchor.constraint(equalTo: image.bottomAnchor, constant: -10)
         ])
     }
     required init?(coder: NSCoder) { nil }
@@ -312,7 +340,7 @@ private final class VideoCell: UICollectionViewCell {
         let duration = Duration.seconds(seconds)
         let locale = shownLocale
         let length = duration.formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond).locale(locale))
-        badge.text = " " + isolated(length) + " "
+        badge.text = isolated(length)
         let spoken = duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(locale))
         let date = asset.creationDate?.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(locale))
         accessibilityLabel = [L("Video", "فيديو"), spoken, date].compactMap { $0 }.joined(separator: L(", ", "، "))
@@ -321,7 +349,7 @@ private final class VideoCell: UICollectionViewCell {
         let options = PHImageRequestOptions()
         options.isNetworkAccessAllowed = true
         options.resizeMode = .fast
-        let side = max(160, bounds.width) * traitCollection.displayScale
+        let side = max(160, bounds.width, bounds.height) * traitCollection.displayScale
         request = images.requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFill,
                                       options: options) { [weak self, generation] result, info in
             guard let self, generation == self.generation else { return }

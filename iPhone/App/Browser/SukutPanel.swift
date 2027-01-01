@@ -1,94 +1,160 @@
 import SwiftUI
 
-/// The Sukut control over a page or a video: on and off, what you hear now, the mode, and ads for this site.
+/// The Sukut control over an app or a video: what you hear now, the mode with Off, and what can be done with the page.
 struct SukutPanel: View {
     @Environment(\.dynamicTypeSize) private var type
     @Bindable var sukut: Sukut
     let sound: () -> SoundState, work: () -> Double
-    var page: BrowserTab?
+    var page: AppPage?
     weak var browser: BrowserController?
     var close: () -> Void = {}
-    var measured: (CGFloat) -> Void = { _ in }
-
-    /// In large text the content scrolls below a header of its own, so nothing ends up under Close.
-    private var header: CGFloat { type.isAccessibilitySize ? 55 : 0 }
-
-    var body: some View {
-        let state = sound()
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 16))
-                layout {
-                    PowerButton(sukut: sukut, state: state, size: 84)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(state.title).font(.title3.weight(.semibold)).padding(.trailing, type.isAccessibilitySize ? 0 : 40)
-                        Text(state.detail(sukut)).font(.subheadline).foregroundStyle(Color.glassDetail)
-                        #if DEBUG
-                        // Development only: how hard the engine works. It must stay well below 20 ms.
-                        TimelineView(.periodic(from: .now, by: 1)) { _ in if work() > 0 { Text(isolated(String(format: "%.1f / 20 ms", work()))).font(.caption.monospacedDigit()).foregroundStyle(Color.glassDetail) } }
-                        #endif
-                    }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
-                }
-                ModePicker(sukut: sukut)
-                if let page, let browser { AdSwitch(tab: page, browser: browser) }
-            }
-            .padding(.horizontal, 20).padding(.top, header > 0 ? 4 : 26).padding(.bottom, 14)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0 + header) }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .clipShape(BelowHeader())
-        .padding(.top, header)
-        .overlay(alignment: .topTrailing) {
-            Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 34, height: 34).background(.quaternary, in: .circle).frame(width: 44, height: 44).contentShape(.rect) }
-                .buttonStyle(.plain).padding(.top, 11).padding(.trailing, 11).accessibilityLabel(L("Close", "إغلاق"))
-        }
-    }
-}
-
-/// Cuts only at the top. The content may still run below the home indicator.
-private struct BelowHeader: Shape {
-    func path(in space: CGRect) -> Path { Path(CGRect(x: space.minX - 60, y: space.minY, width: space.width + 120, height: space.height + 300)) }
-}
-
-private struct AdSwitch: View {
-    let tab: BrowserTab, browser: BrowserController
     @State private var blocks = true
+
     var body: some View {
-        let everywhere = tab.live?.ads.isOn ?? true
-        Card(radius: Theme.small + 2, padding: 16) {
-            Toggle(isOn: Binding(get: { blocks }, set: { blocks = $0; browser.setAdBlocking($0) })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L("Block ads here", "حجب الإعلانات هنا")).font(.subheadline.weight(.semibold))
-                    Text(everywhere ? isolated(tab.host) : L("Ad blocking is off in Settings.", "حجب الإعلانات متوقّف من الإعدادات.")).font(.footnote).foregroundStyle(Color.detail).lineLimit(everywhere ? 1 : nil).minimumScaleFactor(everywhere ? 0.5 : 1)
-                }
-            }.tint(.sukut).disabled(!everywhere)
+        let state = sound(), large = type.isAccessibilitySize
+        VStack(spacing: 10) {
+            if let page, let browser, page.hasPage { actions(page, browser) }
+            VStack(alignment: .leading, spacing: 14) {
+                header(state, large: large)
+                ModePicker(sukut: sukut)
+                if let page, page.hasPage { place(page) }
+            }
+            .padding(16).glassEffect(.regular, in: .rect(cornerRadius: 38, style: .continuous))
         }
-        .onAppear { blocks = tab.live?.ads.isBlocking(on: tab.url) ?? true }
-        .onChange(of: tab.host) { blocks = tab.live?.ads.isBlocking(on: tab.url) ?? true }
+        .onAppear { blocks = AdRules.shared.isBlocking(on: page?.url) }
+        .frame(maxWidth: 440).padding(.horizontal, 14)
+    }
+
+    private func header(_ state: SoundState, large: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            if !large {
+                ZStack {
+                    Circle().fill((state == .off ? Color.detail : state.staysMuted ? .caution : sukut.mode.color).opacity(0.18))
+                    if state == .filtering || state == .waiting { Pillars(mode: sukut.mode, background: sukut.background, state: state).foregroundStyle(sukut.mode.color).frame(width: 25, height: 22) } else { SukutMark(state: state, mode: sukut.mode, width: 25) }
+                }.frame(width: 44, height: 44).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.title).font(.headline)
+                Text(state.detail(sukut)).font(.subheadline).foregroundStyle(Color.glassDetail)
+                #if DEBUG
+                // Development only: how hard the engine works. It must stay well below 20 ms.
+                if Showcase.value("work") != nil { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(isolated(String(format: "%.1f / 20 ms", work()))).font(.caption.monospacedDigit()).foregroundStyle(Color.glassDetail) } }
+                #endif
+            }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).accessibilityElement(children: .combine).accessibilityIdentifier("sound-state")
+            if !large { Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 32).background(Color.fill, in: .circle).frame(width: 44, height: 44).contentShape(.rect) }
+                .buttonStyle(.plain).accessibilityLabel(L("Close", "إغلاق")).accessibilityIdentifier("close-panel") }
+        }
+    }
+
+    /// There is no address field, so the panel says which website this is and whether the connection is safe.
+    private func place(_ page: AppPage) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: page.isSecure ? "lock.fill" : "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(page.isSecure ? Color.glassDetail : .caution).accessibilityHidden(true)
+            Text(page.isSecure ? isolated(page.host) : isolated(page.host) + L(", not secure", "، غير آمن")).font(.footnote).foregroundStyle(Color.glassDetail).lineLimit(2).truncationMode(.head)
+        }.frame(maxWidth: .infinity).padding(.top, -2).accessibilityElement(children: .combine)
+    }
+
+    private func actions(_ page: AppPage, _ browser: BrowserController) -> some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return GlassEffectContainer(spacing: 4) {
+            layout {
+                pill("arrow.clockwise", L("Reload", "إعادة تحميل"), "reload") { browser.reload(); close() }
+                pill("house", L("Main page", "الصفحة الأولى"), "main-page") { browser.openStart(); close() }
+                pill("square.and.arrow.up", L("Share", "مشاركة"), "share") { browser.share() }
+                pill(blocks ? "shield.fill" : "shield.slash", L("Block ads", "حجب الإعلانات"), "panel-ads", on: blocks) { blocks.toggle(); browser.setAdBlocking(blocks) }
+                    .accessibilityAddTraits(.isToggle).accessibilityValue(blocks ? L("On", "مفعّل") : L("Off", "متوقّف"))
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func pill(_ symbol: String, _ title: String, _ id: String, on: Bool = false, _ action: @escaping () -> Void) -> some View {
+        let large = type.isAccessibilitySize
+        return Button(action: action) {
+            let inner = large ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 6))
+            inner {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).frame(height: 20).contentTransition(.symbolEffect(.replace))
+                Text(title).font(.caption.weight(.semibold)).multilineTextAlignment(large ? .leading : .center).lineLimit(2).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(on ? Color.sukut : .primary).padding(.horizontal, large ? 18 : 4).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: large ? 54 : 66, maxHeight: large ? nil : .infinity, alignment: large ? .leading : .center).contentShape(.rect)
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26, style: .continuous)).accessibilityIdentifier(id)
     }
 }
 
-/// A system sheet as tall as its content. The page or video stays visible and usable behind it.
-final class PanelController: UIHostingController<SukutPanel> {
-    private var height: CGFloat = 330
-    /// The page it describes. It closes when another tab comes to the front.
-    weak var shownTab: BrowserTab?
-    init(_ panel: SukutPanel) {
-        super.init(rootView: panel)
-        rootView.close = { [weak self] in self?.dismiss(animated: true) }
-        rootView.measured = { [weak self] new in
-            guard let self, abs(new - self.height) > 1 else { return }
-            self.height = new
-            self.sheetPresentationController?.animateChanges { self.sheetPresentationController?.invalidateDetents() }
+/// Holds the panel at the bottom, above the app or the video, which goes on behind it.
+/// It closes with its button, a tap beside it, a pull downwards or VoiceOver's escape gesture.
+private struct PanelStage: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Bindable var model: PanelModel
+    let panel: SukutPanel, close: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var tall: CGFloat = 0
+    @GestureState private var pull: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(model.open ? 0.22 : 0).ignoresSafeArea().contentShape(.rect).onTapGesture(perform: close).accessibilityHidden(true)
+                ScrollView {
+                    panel.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }.frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize).scrollClipDisabled()
+                .safeAreaInset(edge: .bottom, spacing: 0) { if type.isAccessibilitySize { stay } }
+                .frame(height: min(tall + (type.isAccessibilitySize ? closing : 0), space.size.height - 8))
+                .padding(.bottom, max(4, 16 - space.safeAreaInsets.bottom / 2))
+                .offset(y: model.open ? max(0, pull) : still ? 0 : tall + 80).opacity(model.open ? 1 : still ? 0 : 1)
+                .simultaneousGesture(DragGesture(minimumDistance: 14).updating($pull) { move, pull, _ in
+                    if tall < space.size.height - 8, move.translation.height > abs(move.translation.width) { pull = move.translation.height }
+                }.onEnded { move in
+                    if tall < space.size.height - 8, move.translation.height > 80 || move.predictedEndTranslation.height > 220, move.translation.height > abs(move.translation.width) { close() }
+                })
+                .animation(.snappy(duration: 0.3), value: pull == 0)
+            }
         }
-        guard let sheet = sheetPresentationController else { return }
-        let fitting = UISheetPresentationController.Detent.Identifier("content")
-        sheet.detents = [.custom(identifier: fitting) { [weak self] context in min(self?.height ?? 330, context.maximumDetentValue) }]
-        sheet.largestUndimmedDetentIdentifier = fitting
-        sheet.prefersGrabberVisible = true
-        sheet.prefersEdgeAttachedInCompactHeight = true
-        sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = false
+        .animation(still ? .easeInOut(duration: 0.18) : .smooth(duration: 0.36), value: model.open)
+        .accessibilityAction(.escape, close)
     }
-    @MainActor required dynamic init?(coder: NSCoder) { nil }
-    override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .clear }
+    /// Large text makes the panel scroll. Close then stays at the bottom instead of scrolling away.
+    private var stay: some View {
+        Button(action: close) { Text(L("Close", "إغلاق")).font(.headline).foregroundStyle(Color.ink).frame(maxWidth: .infinity, minHeight: 56).background(Color.sukut, in: .capsule).contentShape(.capsule) }
+            .buttonStyle(.plain).accessibilityIdentifier("close-panel").padding(.horizontal, 14).padding(.top, 10).frame(maxWidth: 468)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { closing = $0 }
+    }
+    @State private var closing: CGFloat = 0
+}
+@MainActor @Observable final class PanelModel { var open = false }
+
+final class PanelController: UIViewController {
+    /// The page it describes. It closes when another page comes to the front.
+    weak var shownPage: AppPage?
+    private let model = PanelModel(), panel: SukutPanel
+    init(_ panel: SukutPanel) {
+        self.panel = panel
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .overFullScreen
+        modalPresentationCapturesStatusBarAppearance = false
+    }
+    required init?(coder: NSCoder) { nil }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        var panel = panel
+        panel.close = { [weak self] in self?.close() }
+        let host = UIHostingController(rootView: PanelStage(model: model, panel: panel, close: { [weak self] in self?.close() }))
+        host.view.backgroundColor = .clear
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.view.accessibilityViewIsModal = true
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+    }
+    override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); model.open = true }
+    func close() {
+        guard model.open else { return }
+        model.open = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
+            guard let self, self.presentedViewController == nil else { return }
+            self.presentingViewController?.dismiss(animated: false)
+        }
+    }
 }

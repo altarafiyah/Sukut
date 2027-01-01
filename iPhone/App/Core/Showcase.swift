@@ -8,9 +8,15 @@ import SwiftUI
         guard let i = all.firstIndex(of: "-" + name), i + 1 < all.count else { return nil }
         return all[i + 1]
     }
-    static func run(_ browser: BrowserController) {
+    /// Before the first screen. `-fresh YES` forgets every choice, like a new installation.
+    static func prepare() {
+        if value("fresh") != nil, let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
         guard let screen = value("show") else { return }
         Preferences.shared.introSeen = screen != "intro"
+        Preferences.shared.hintSeen = screen != "hint"
+    }
+    static func run(_ browser: BrowserController) {
+        guard let screen = value("show") else { return }
         if let mode = value("mode") { Sukut.shared.mode = mode == "custom" ? .custom : mode == "strict" ? .strict : .music }
         if value("off") != nil { Sukut.shared.isOn = false }
         if let url = value("url") { browser.open(url) }
@@ -22,10 +28,11 @@ import SwiftUI
             try? await Task.sleep(for: .seconds(Double(value("wait") ?? "") ?? 2.5))
             switch screen {
             case "panel": browser.showSukut()
-            case "tabs": browser.showTabs()
-            case "address": browser.editAddress()
-            case "settings": browser.showSettings()
+            case "settings": browser.go(.settings)
+            case "edit": browser.bar.editing = true
             case "small": browser.setSmall(true)
+            // Leaves the app again: `-show home -url …` shows Home as it looks afterwards.
+            case "back": browser.showHome()
             case "gallery": browser.openGallery()
             // "Filter a file" with the given files, in one of its states.
             case "files", "file": await files(browser, one: screen == "file")
@@ -41,13 +48,12 @@ import SwiftUI
             // Ends the page's own program, as iOS does when memory is short.
             case "crash":
                 try? await Task.sleep(for: .seconds(4))
-                _ = browser.tabs.current.live?.web.perform(NSSelectorFromString("_killWebContentProcess"))
-            // Opens many tabs one after the other and says how many keep a page in memory.
+                _ = browser.store.page?.live?.web.perform(NSSelectorFromString("_killWebContentProcess"))
+            // Opens every app on Home one after the other and says how many keep a page in memory.
             case "many":
-                guard let url = value("url").flatMap(URL.init(string:)) else { return }
-                for _ in 0..<11 { browser.tabs.add().load(url); browser.showCurrent(); try? await Task.sleep(for: .seconds(1)) }
-                browser.tabs.current.title(forTests: "\(browser.tabs.tabs.count) tabs, \(browser.tabs.tabs.filter { $0.live != nil }.count) awake")
-                browser.showTabs()
+                for site in Sites.shared.all where !site.isGallery { browser.open(site); try? await Task.sleep(for: .seconds(1)) }
+                browser.showHome()
+                browser.bar.say("memorychip", "\(browser.store.open.count) apps, \(browser.store.pages.filter { $0.live != nil }.count) awake")
             default: break
             }
         }

@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor @Observable final class Sukut {
     static let shared = Sukut()
 
-    var isOn: Bool { didSet { if isOn != oldValue { everywhere { $0.setOn(isOn) }; videos() } } }
+    var isOn: Bool { didSet { if isOn != oldValue { Self.memory.set(isOn, forKey: "on"); everywhere { $0.setOn(isOn) }; videos() } } }
     var mode: PageFilter.Mode { didSet { if mode != oldValue { remember(); applyMode() } } }
     /// Custom Mix, from −20 to +10 dB. Dragging changes the number at once and the sound a moment later,
     /// because each change makes Sukut filter the coming seconds again.
@@ -19,7 +19,8 @@ import SwiftUI
 
     private init() {
         let memory = Self.memory
-        isOn = memory.object(forKey: "startsOn") as? Bool ?? true
+        // "startsOn" was a choice in Settings before Sukut remembered whether it was on.
+        isOn = memory.object(forKey: "on") != nil ? memory.bool(forKey: "on") : memory.object(forKey: "startsOn") as? Bool ?? true
         mode = PageFilter.Mode(rawValue: memory.integer(forKey: "mode")) ?? .music
         background = max(-20, min(10, memory.object(forKey: "background") as? Int ?? -10))
     }
@@ -38,15 +39,21 @@ import SwiftUI
     }
 
     /// True also while nothing plays.
-    static let offSummary = L("Pages and videos play their original sound", "يبقى صوت المواقع ومقاطع الفيديو كما هو")
+    static let offSummary = L("You hear the original sound", "تسمع الصوت الأصلي")
 
     /// One line about what the mode mutes, as on Android.
     var summary: String {
         switch mode {
-        case .music: L("Music muted · Voices and sound effects stay", "الموسيقى مكتومة · يبقى الكلام والمؤثرات")
-        case .custom: L("Music muted · Background \(decibels(background))", "الموسيقى مكتومة · الخلفية \(decibels(background))")
-        case .strict: L("Music and background muted · Voices stay", "الموسيقى والخلفية مكتومتان · يبقى الكلام")
+        case .music: L("Music muted, voices and sounds stay", "الموسيقى مكتومة، ويبقى الكلام والمؤثرات")
+        case .custom: L("Music muted, background \(decibels(background))", "الموسيقى مكتومة، الخلفية \(decibels(background))")
+        case .strict: L("Only voices stay", "يبقى الكلام فقط")
         }
+    }
+
+    /// Chooses a mode, or nothing for the original sound.
+    func choose(_ new: PageFilter.Mode?) {
+        if let new { mode = new }
+        isOn = new != nil
     }
 
     private func everywhere(_ change: (PageFilter) -> Void) { filters.allObjects.forEach(change) }

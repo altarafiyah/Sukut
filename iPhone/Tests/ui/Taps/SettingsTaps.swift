@@ -3,18 +3,9 @@ import XCTest
 final class SettingsTaps: Taps {
     private func openSettings() {
         start()
-        let settings = app.buttons["settings"]
-        wait(settings)
-        settings.tap()
+        wait(home)
+        app.buttons["tab-settings"].tap()
         wait(app.buttons["choose-icon"])
-    }
-
-    private func reveal(_ element: XCUIElement) {
-        for _ in 0..<8 {
-            if element.exists && element.isHittable { return }
-            app.swipeUp()
-        }
-        XCTAssertTrue(element.isHittable)
     }
 
     func testAppearanceAndIcons() {
@@ -24,6 +15,16 @@ final class SettingsTaps: Taps {
             let button = app.buttons[name].firstMatch
             button.tap()
             until("appearance selected") { button.isSelected }
+        }
+        for name in [T("Large", "كبير"), T("Small", "صغير"), T("Medium", "متوسط")] {
+            app.buttons[name].firstMatch.tap()
+            until("size selected") { app.buttons[name].firstMatch.isSelected }
+            home.tap()
+            wait(app.buttons["add-website"])
+            sleep(1)
+            picture("home-size-" + name)
+            app.buttons["tab-settings"].tap()
+            wait(app.buttons["choose-icon"])
         }
         app.buttons["choose-icon"].tap()
         wait(app.buttons["design-pulse"])
@@ -50,78 +51,47 @@ final class SettingsTaps: Taps {
         }
     }
 
-    func testBrowserPreferences() {
+    func testBlockAdsAndSignOut() {
         openSettings()
-        for id in ["starts-on", "block-ads"] {
-            let toggle = app.switches[id].firstMatch
-            reveal(toggle)
-            let before = toggle.value as? String
-            toggle.tap()
-            until("switch changed") { toggle.value as? String != before }
-            toggle.tap()
-            until("switch restored") { toggle.value as? String == before }
-        }
-        let clear = app.buttons["clear-website-data"]
-        reveal(clear)
-        let search = app.buttons["search-engine"].firstMatch
-        wait(search)
-        let providers = ["Google", "Bing", "DuckDuckGo"]
-        let current = providers.first { search.label.contains($0) || (search.value as? String)?.contains($0) == true }
-        search.tap()
-        for provider in providers { wait(app.buttons[provider].firstMatch) }
-        picture("settings-search")
-        app.buttons[current ?? "DuckDuckGo"].firstMatch.tap()
-        clear.tap()
-        let cancel = app.buttons[T("Cancel", "إلغاء")].firstMatch
-        wait(cancel)
-        picture("clear-website-data")
-        cancel.tap()
-        wait(clear)
+        let toggle = app.switches["block-ads"].firstMatch
+        reveal(toggle)
+        let before = toggle.value as? String
+        toggle.tap()
+        until("switch changed") { toggle.value as? String != before }
+        toggle.tap()
+        until("switch restored") { toggle.value as? String == before }
+        let out = app.buttons["sign-out"]
+        reveal(out)
+        out.tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == %@", T("Sign out", "تسجيل الخروج"))).firstMatch
+        wait(sure)
+        picture("sign-out")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        until("nothing happened") { !sure.exists }
     }
 
-    func testHelpAndIntroduction() {
+    func testHelpAndTour() {
         openSettings()
         let help = app.buttons["help"]
         reveal(help)
-        picture("settings-about")
         help.tap()
         wait(app.staticTexts[T("No sound", "لا أسمع صوتًا")])
         picture("settings-help")
-        app.navigationBars[T("Help", "المساعدة")].buttons.firstMatch.tap()
-        wait(help)
-        let intro = app.buttons["show-intro"]
-        reveal(intro)
-        intro.tap()
-        let next = app.buttons["intro-next"]
-        wait(next)
-        picture("intro-welcome")
-        next.tap()
-        wait(app.staticTexts[T("Open it in Sukut", "افتحه في سُكوت")])
-        picture("intro-how")
-        next.tap()
-        wait(app.staticTexts[T("Choose a mode", "اختر وضع الصوت")])
-        picture("intro-options")
-        let choices = app.scrollViews["intro-page"]
-        let custom = choices.buttons[T("Custom Mix", "مزج مخصّص")]
-        wait(custom)
-        custom.tap()
-        wait(app.sliders.firstMatch)
-        picture("intro-mode")
-        choices.buttons[T("Music Filter", "مرشّح الموسيقى")].tap()
-        next.tap()
-        wait(intro)
-        intro.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        let tour = app.buttons["show-intro"]
+        reveal(tour)
+        tour.tap()
         let skip = app.buttons["intro-skip"]
         wait(skip)
         skip.tap()
-        wait(intro)
+        until("Home") { !skip.exists && home.isHittable }
     }
 
     /// The language is chosen in iPhone's own Settings, so the row has to lead there, and a language row has to
     /// be there also on an iPhone with one language (UIPrefersShowingLanguageSettings in Info.plist).
     func testLanguageLeadsToSettings() {
         openSettings()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", T("Choose Sukut’s language", "اختر لغة سُكوت"))).firstMatch
+        let row = app.buttons["language"]
         reveal(row)
         row.tap()
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")

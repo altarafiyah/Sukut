@@ -3,7 +3,7 @@ import WebKit
 
 /// Pages opening, failing, asking questions and trying to leave the app.
 extension BrowserController: WKNavigationDelegate, WKUIDelegate {
-    private func tab(_ web: WKWebView) -> BrowserTab? { tabs.tabs.first { $0.live?.web === web } }
+    private func page(_ web: WKWebView) -> AppPage? { store.pages.first { $0.live?.web === web } }
 
     func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let url = action.request.url, main = action.targetFrame?.isMainFrame ?? true
@@ -12,7 +12,7 @@ extension BrowserController: WKNavigationDelegate, WKUIDelegate {
             if action.navigationType == .linkActivated, let url { askToLeave(for: url) }
             return .cancel
         }
-        if main { await tab(web)?.live?.ads.prepare(for: url) }
+        if main { await page(web)?.live?.ads.prepare(for: url) }
         // "Allow" plus this number keeps links inside Sukut instead of opening the site's own app, where nothing is filtered.
         return WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
     }
@@ -24,42 +24,44 @@ extension BrowserController: WKNavigationDelegate, WKUIDelegate {
         show(alert)
         return .cancel
     }
-    func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { tab(web)?.forgetProblem() }
+    func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { page(web)?.forgetProblem() }
     func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
-        tabs.tabs.first { $0.live?.web === web }?.pageArrived()
-        if web === tabs.current.live?.web { setSmall(false) }
+        page(web)?.pageArrived()
+        if web === store.page?.live?.web { setSmall(false) }
     }
     func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(web, error) }
     func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(web, error) }
     private func failed(_ web: WKWebView, _ error: Error) {
-        guard let problem = PageProblem(error), let tab = tab(web) else { return }
-        tab.failed(problem, at: (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)
+        guard let problem = PageProblem(error), let page = page(web) else { return }
+        page.failed(problem, at: (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)
     }
     func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
-        guard let tab = tab(web) else { return }
-        if tab === tabs.current, !tab.showsHome { tab.stopped(); refreshNotice() } else { tab.sleep() }
+        guard let page = page(web) else { return }
+        if page === store.page { page.stopped(); refreshNotice() } else { page.sleep() }
     }
 
     // MARK: New windows and links
 
     func webView(_ web: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard let opener = tab(web) else { return nil }
+        guard let opener = page(web), let app = store.owner(of: opener) else { return nil }
         if let scheme = action.request.url?.scheme?.lowercased(), !["http", "https", "about", "blob"].contains(scheme) { return nil }
-        keepPicture()
-        let new = tabs.add(after: opener, select: false)
-        new.showsHome = false
-        let page = new.page(configuration)  // keeps the connection to the page that opened it, for sign-in windows
-        tabs.select(new)
+        // It lies above the page that opened it, and Back leads there. A page of an app behind Home can't come forward by itself.
+        let new = AppPage(browser: self), page = new.page(configuration)  // keeps the connection to that page, for sign-in windows
+        store.push(new, on: app)
+        if app === store.current { showCurrent() }
         return page.web
     }
-    func webViewDidClose(_ web: WKWebView) { if let tab = tab(web) { tabs.close(tab) } }
+    func webViewDidClose(_ web: WKWebView) {
+        guard let page = page(web), let app = store.owner(of: page), app.pages.count > 1 else { return }
+        store.pop(page)
+        if app === store.current { showCurrent() }
+    }
 
     func webView(_ web: WKWebView, contextMenuConfigurationFor element: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = element.linkURL, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
             UIMenu(children: [
                 UIAction(title: L("Open", "فتح"), image: UIImage(systemName: "arrow.up.forward")) { _ in self?.open(url) },
-                UIAction(title: L("Open in new tab", "فتح في تبويب جديد"), image: UIImage(systemName: "plus.square.on.square")) { _ in self?.openInNewTab(url, behind: true) },
                 UIAction(title: L("Copy link", "نسخ الرابط"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.url = url },
                 UIAction(title: L("Share…", "مشاركة…"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
                     guard let self else { return }
@@ -86,15 +88,15 @@ extension BrowserController: WKNavigationDelegate, WKUIDelegate {
     /// Shows a page's question with the website's name, so that it cannot pass for Sukut's own.
     /// Only the page on screen may ask. After three questions the person can stop them on this website.
     private func ask<Answer: Sendable>(_ web: WKWebView, _ frame: WKFrameInfo, _ text: String, field: String? = nil, otherwise none: Answer, ok: @escaping (String?) -> Answer, cancel: Bool) async -> Answer {
-        guard let tab = tab(web), tab === tabs.current, !tab.showsHome, !tab.silenced, viewIfLoaded?.window != nil else { return none }
-        tab.questions += 1
+        guard let page = page(web), page === store.page, !page.silenced, viewIfLoaded?.window != nil else { return none }
+        page.questions += 1
         return await withCheckedContinuation { go in
             let answer = Once(none) { go.resume(returning: $0) }
             let alert = UIAlertController(title: frame.securityOrigin.host, message: text, preferredStyle: .alert)
             if let field { alert.addTextField { $0.text = field } }
             if cancel { alert.addAction(UIAlertAction(title: L("Cancel", "إلغاء"), style: .cancel) { _ in answer.give(none) }) }
             alert.addAction(UIAlertAction(title: L("OK", "حسنًا"), style: .default) { [weak alert] _ in answer.give(ok(alert?.textFields?.first?.text)) })
-            if tab.questions > 3 { alert.addAction(UIAlertAction(title: L("Stop this page’s messages", "إيقاف رسائل هذه الصفحة"), style: .destructive) { [weak tab] _ in tab?.silenced = true; answer.give(none) }) }
+            if page.questions > 3 { alert.addAction(UIAlertAction(title: L("Stop this page’s messages", "إيقاف رسائل هذه الصفحة"), style: .destructive) { [weak page] _ in page?.silenced = true; answer.give(none) }) }
             show(alert)
         }
     }

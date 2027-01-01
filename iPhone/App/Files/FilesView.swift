@@ -16,9 +16,12 @@ func spokenTime(_ seconds: Double) -> String {
 /// The page "Filter a file" with everything UIKit does for it: choosing videos and files, and sharing copies.
 final class FilesController: UIHostingController<FilesView>, UIDocumentPickerDelegate {
     let list = FileList.shared, route = FilesRoute()
+    /// One file is open, with buttons of its own at the bottom.
+    var showsOne: Bool { !route.path.isEmpty }
 
-    init() {
-        super.init(rootView: FilesView(list: .shared, route: route))
+    /// As a place of the bar, or above a video or a sheet that must not get lost.
+    init(embedded: Bool) {
+        super.init(rootView: FilesView(list: .shared, route: route, embedded: embedded))
         modalPresentationStyle = .fullScreen
         rootView.screen = self
     }
@@ -74,6 +77,7 @@ extension UIActivity.ActivityType {
 struct FilesView: View {
     let list: FileList
     @Bindable var route: FilesRoute
+    let embedded: Bool
     weak var screen: FilesController?
     @Environment(\.dynamicTypeSize) private var type
     @State private var losing: [FileItem]?
@@ -81,31 +85,16 @@ struct FilesView: View {
     var body: some View {
         NavigationStack(path: $route.path) {
             Group {
-                if list.items.isEmpty { FilesStart(screen: screen) } else { rows }
+                if list.items.isEmpty { FilesStart(screen: screen, title: title) } else { rows }
             }
-            .background(Color.page)
-            .navigationTitle(L("Filter a file", "ترشيح ملف")).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(L("Close", "إغلاق"), systemImage: "xmark") { screen?.dismiss(animated: true) }.accessibilityIdentifier("close-files")
-                }
-                if !list.items.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu(L("Add files", "إضافة ملفات"), systemImage: "plus") {
-                            Button(L("Gallery", "المعرض"), systemImage: "photo.on.rectangle") { screen?.chooseVideos() }
-                            Button(L("Files", "الملفات"), systemImage: "folder") { screen?.chooseFiles() }
-                        }.accessibilityIdentifier("add-files")
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(L("Clear the list", "مسح القائمة"), systemImage: "trash") { drop(list.items) }.accessibilityIdentifier("clear-files")
-                    }
-                }
-            }
+            .background(embedded ? Color.clear : .page)
+            .navigationTitle(L("Files", "الملفات")).toolbar(.hidden, for: .navigationBar).containerBackground(.clear, for: .navigation)
             .navigationDestination(for: UUID.self) { id in
-                if let item = list.items.first(where: { $0.id == id }) { FileEditor(item: item, list: list, screen: screen).id(id) }  // another file must not inherit the player
+                if let item = list.items.first(where: { $0.id == id }) { FileEditor(item: item, list: list, screen: screen, drop: { drop([item]) }).id(id) }  // another file must not inherit the player
             }
         }
         .tint(.sukut)
+        .onChange(of: route.path) { if embedded { (screen?.parent as? BrowserController)?.hideBar(!route.path.isEmpty) } }
         .confirmationDialog(L("Delete copies you haven’t saved?", "هل تريد حذف نسخ لم تحفظها؟"), isPresented: Binding { losing != nil } set: { if !$0 { losing = nil } }, titleVisibility: .visible, presenting: losing) { items in
             Button(L("Delete", "حذف"), role: .destructive) { remove(items) }
             Button(L("Cancel", "إلغاء"), role: .cancel) {}
@@ -115,7 +104,19 @@ struct FilesView: View {
     private func drop(_ items: [FileItem]) {
         if items.contains(where: { $0.copy != nil && !$0.shared || $0.busy }) { losing = items } else { remove(items) }
     }
+    private var title: some View {
+        PageTitle(L("Filter a file", "ترشيح ملف")) {
+            if !list.items.isEmpty {
+                Menu {
+                    Button(L("From Gallery", "من المعرض"), systemImage: "photo.on.rectangle") { screen?.chooseVideos() }
+                    Button(L("From Files", "من «الملفات»"), systemImage: "folder") { screen?.chooseFiles() }
+                } label: { RoundLabel(symbol: "plus") }.buttonStyle(.plain).accessibilityLabel(L("Add files", "إضافة ملفات")).accessibilityIdentifier("add-files")
+            }
+            if !embedded { RoundButton(symbol: "xmark", label: L("Close", "إغلاق")) { screen?.dismiss(animated: true) }.accessibilityIdentifier("close-files") }
+        }
+    }
     private func remove(_ items: [FileItem]) {
+        route.path.removeAll { id in items.contains { $0.id == id } }
         withAnimation { if items.count == list.items.count { list.clear() } else { items.forEach(list.remove) } }
     }
 
@@ -126,25 +127,35 @@ struct FilesView: View {
                     FileRow(item: item, open: { route.path = [item.id] }, share: { screen?.share([item]) })
                         .contextMenu { Button(L("Remove from the list", "إزالة من القائمة"), systemImage: "trash", role: .destructive) { drop([item]) } }
                         .swipeActions(allowsFullSwipe: false) { Button(L("Remove", "إزالة"), systemImage: "trash") { drop([item]) }.tint(.red) }
-                        .listRowInsets(EdgeInsets(top: 5, leading: Theme.margin, bottom: 5, trailing: Theme.margin))
-                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.card).listRowSeparatorTint(Color.line)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in type.isAccessibilitySize ? 16 : 98 }
                 }
             } header: {
-                SectionTitle(L("Your files (\(list.items.count))", "ملفاتك (\(list.items.count))")).padding(.bottom, 2)
+                VStack(alignment: .leading, spacing: 0) {
+                    title
+                    HStack {
+                        SectionTitle(L("Your files (\(list.items.count))", "ملفاتك (\(list.items.count))"))
+                        Spacer(minLength: 8)
+                        Button { drop(list.items) } label: { Image(systemName: "trash").font(.system(size: 17)).foregroundStyle(Color.detail).frame(width: 44, height: 44).contentShape(.rect) }
+                            .buttonStyle(.plain).accessibilityLabel(L("Clear the list", "مسح القائمة")).accessibilityIdentifier("clear-files")
+                    }
+                }.textCase(nil).foregroundStyle(Color.primary).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 6, trailing: 0))
             }
         }
-        .listStyle(.plain).scrollContentBackground(.hidden).accessibilityIdentifier("file-list")
+        .listStyle(.insetGrouped).contentMargins(.horizontal, Theme.margin, for: .scrollContent).contentMargins(.top, 0, for: .scrollContent).scrollContentBackground(.hidden).accessibilityIdentifier("file-list")
         .safeAreaInset(edge: .bottom) { CopyBar(list: list, items: list.items, share: { screen?.share($0) }) }
     }
 }
 
 /// The page before the first file is chosen.
-private struct FilesStart: View {
+private struct FilesStart<Title: View>: View {
     weak var screen: FilesController?
+    let title: Title
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Image(systemName: "waveform").font(.system(size: 44, weight: .medium)).foregroundStyle(Color.sukut).frame(width: 96, height: 96).background(Color.card, in: .circle).accessibilityHidden(true)
+                title
+                Pillars(mode: .music, state: .idle).frame(width: 52, height: 46).foregroundStyle(Color.sukut).frame(width: 104, height: 104).background(Color.sukut.opacity(0.14), in: .circle).accessibilityHidden(true)
                 VStack(spacing: 8) {
                     Text(L("Choose videos or recordings", "اختر مقاطع أو تسجيلات")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(L("Sukut removes the music and makes a new copy.", "يزيل سُكوت الموسيقى ويُعدّ لك نسخة جديدة.")).foregroundStyle(Color.detail)
@@ -163,7 +174,7 @@ private struct FilesStart: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(Theme.margin).frame(maxWidth: 560).frame(maxWidth: .infinity)
+            .padding(.horizontal, Theme.margin).padding(.bottom, 20).frame(maxWidth: 620).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -178,24 +189,13 @@ private struct FilesStart: View {
     }
 }
 
-/// The quieter button below a main one.
-struct SecondButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).multilineTextAlignment(.center)
-            .foregroundStyle(Color.sukut).padding(.vertical, 14).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 52)
-            .background(Color.card, in: .rect(cornerRadius: Theme.small, style: .continuous))
-            .opacity(configuration.isPressed ? 0.7 : 1)
-    }
-}
-
 private struct FileRow: View {
     @Environment(\.dynamicTypeSize) private var type
     let item: FileItem
     let open: () -> Void, share: () -> Void
 
     var body: some View {
-        Card(radius: Theme.small + 2, padding: 0) {
-            HStack(spacing: 0) {
+        HStack(spacing: 0) {
                 Button { if item.source == nil { share() } else { open() } } label: {
                     HStack(spacing: 14) {
                         if !type.isAccessibilitySize { thumbnail }
@@ -207,7 +207,7 @@ private struct FileRow: View {
                         }.multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
-                    .padding(.leading, 12).padding(.vertical, 12).contentShape(.rect)
+                    .padding(.leading, 16).padding(.vertical, 11).contentShape(.rect)
                 }
                 .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityIdentifier("file-row")
                 if !item.busy, item.copy != nil {
@@ -216,7 +216,6 @@ private struct FileRow: View {
                 } else {
                     Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Color.detail).frame(width: 34).accessibilityHidden(true)
                 }
-            }
         }
     }
 
@@ -224,7 +223,7 @@ private struct FileRow: View {
         ZStack {
             Color.inset
             if let picture = item.picture { Image(uiImage: picture).resizable().scaledToFill() } else { Image(systemName: item.hasPicture ? "film" : "waveform").font(.title3).foregroundStyle(Color.sukut) }
-        }.frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+        }.frame(width: 68, height: 54).clipShape(.rect(cornerRadius: 14, style: .continuous)).accessibilityHidden(true)
     }
 
     private var settings: String {
@@ -274,8 +273,6 @@ struct CopyBar: View {
             }
         }
         .padding(.horizontal, Theme.margin).padding(.vertical, 12).frame(maxWidth: 620).frame(maxWidth: .infinity)
-        .background { Color.page.ignoresSafeArea() }
-        .overlay(alignment: .top) { Color.line.frame(height: 0.5) }
         .sensoryFeedback(.success, trigger: ready.count) { $1 > $0 }
         .confirmationDialog(L("Replace copies you haven’t saved?", "هل تريد استبدال نسخ لم تحفظها؟"), isPresented: Binding { replacing != nil } set: { if !$0 { replacing = nil } }, titleVisibility: .visible, presenting: replacing) { items in
             Button(L("Replace", "استبدال"), role: .destructive) { list.filter(items) }
@@ -302,7 +299,7 @@ struct CopyBar: View {
                 ProgressView(value: part).tint(.sukut)
             }.accessibilityElement(children: .combine).accessibilityValue(percent(part))
             Button(L("Stop", "إيقاف")) { list.stop(items) }.font(.headline).foregroundStyle(Color.sukut).padding(.horizontal, 16).frame(minHeight: 48)
-                .background(Color.inset, in: .capsule).buttonStyle(PressStyle()).accessibilityIdentifier("stop-files")
-        }
+                .background(Color.fill, in: .capsule).buttonStyle(PressStyle()).accessibilityIdentifier("stop-files")
+        }.padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 8).glassEffect(.regular, in: .rect(cornerRadius: 30, style: .continuous))
     }
 }

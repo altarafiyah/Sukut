@@ -34,12 +34,14 @@ final class VideoController: UIHostingController<PlayerScreen> {
     func showSukut() {
         guard presentedViewController == nil, model.problem == nil else { return }
         let sheet = PanelController(SukutPanel(sukut: .shared, sound: { [model] in model.state }, work: { [model] in model.video.workPer20ms }))
-        present(sheet, animated: true)
+        sheet.overrideUserInterfaceStyle = .dark
+        present(sheet, animated: false)
     }
 
-    /// The video stays usable above the open control, so its buttons close the control first.
+    /// The open control closes before anything else appears.
     private func withoutPanel(_ next: @escaping () -> Void) {
-        if let panel = presentedViewController as? PanelController { panel.dismiss(animated: true, completion: next) } else { next() }
+        guard let panel = presentedViewController as? PanelController else { return next() }
+        panel.dismiss(animated: false, completion: next)
     }
     private func leave() {
         if presentedViewController is PanelController { return withoutPanel { [weak self] in self?.leave() } }
@@ -86,30 +88,31 @@ final class VideoController: UIHostingController<PlayerScreen> {
 /// Changing the layout keeps the same AVPlayerViewController, including its transport controls and PiP.
 struct PlayerScreen: View {
     @Environment(\.verticalSizeClass) private var height
-    @Environment(\.dynamicTypeSize) private var type
     let model: VideoModel
     var close: () -> Void = {}, showSukut: () -> Void = {}, offerCopy: () -> Void = {}, save: () -> Void = {}
     private var sideways: Bool { height == .compact }
+    private var sounds: Bool { model.ready && model.problem == nil }
 
     var body: some View {
         let layout = sideways ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))
         layout {
-            if !sideways {
-                ZStack {
-                    Text(model.title).font(.headline).lineLimit(1).truncationMode(.middle).dynamicTypeSize(...DynamicTypeSize.xxxLarge).padding(.horizontal, 58)
-                    HStack { closeButton; Spacer(); saveButton }
-                }.padding(.horizontal, 16).padding(.top, 6)
-            }
+            if !sideways { HStack { closeButton; Spacer(); saveButton(short: false) }.padding(.horizontal, 16).padding(.top, 6) }
             picture
             if sideways {
                 VStack(spacing: 14) {
                     closeButton
                     Spacer(minLength: 0)
-                    saveButton
-                    if model.ready && model.problem == nil { sukutButton }
+                    saveButton(short: true)
+                    if sounds { sukutButton }
                 }.padding(.vertical, 14).padding(.trailing, 6)
-            } else if model.ready && model.problem == nil {
-                sukutBar.padding(.horizontal, 18).padding(.bottom, 8)
+            } else {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(isolated(model.title)).font(.headline).lineLimit(1).truncationMode(.middle)
+                        if sounds { Text(detail).font(.footnote).foregroundStyle(model.state.staysMuted ? Color.caution : .detail).accessibilityIdentifier("player-sound") }
+                    }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                    if sounds { sukutButton }
+                }.padding(.horizontal, 20).padding(.bottom, 10)
             }
         }
         .background(Color.black.ignoresSafeArea()).foregroundStyle(.white).environment(\.colorScheme, .dark)
@@ -153,7 +156,7 @@ struct PlayerScreen: View {
             .accessibilityLabel(L("Close video", "إغلاق الفيديو")).accessibilityIdentifier("close-player")
     }
 
-    @ViewBuilder private var saveButton: some View {
+    @ViewBuilder private func saveButton(short: Bool) -> some View {
         if let part = model.saving {
             Button { model.cancelSave() } label: {
                 ZStack {
@@ -165,73 +168,37 @@ struct PlayerScreen: View {
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).disabled(model.cancelling)
             .accessibilityLabel(L("Cancel saving", "إلغاء الحفظ")).accessibilityValue(percent(part)).accessibilityIdentifier("cancel-copy")
         } else if model.copyFits {
-            Button(action: offerCopy) { Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44).contentShape(.circle) }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
-                .accessibilityLabel(L("Save or share the copy", "حفظ النسخة أو مشاركتها")).accessibilityIdentifier("share-copy")
+            pill("square.and.arrow.up", L("Share copy", "مشاركة النسخة"), short: short, action: offerCopy).accessibilityLabel(L("Save or share the copy", "حفظ النسخة أو مشاركتها")).accessibilityIdentifier("share-copy")
         } else if model.canSave {
-            Button(action: save) {
-                Image(systemName: "square.and.arrow.down").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).contentShape(.circle)
-            }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel(L("Save filtered copy", "حفظ نسخة مُرشّحة")).accessibilityIdentifier("save-copy")
+            pill("square.and.arrow.down", L("Save a copy", "حفظ نسخة"), short: short, action: save).accessibilityLabel(L("Save filtered copy", "حفظ نسخة مُرشّحة")).accessibilityIdentifier("save-copy")
         }
     }
-
-    private var tint: Color? {
-        switch model.state {
-        case .off, .silent: nil
-        case .protected, .unfiltered: Color.caution.fixed(.dark)
-        default: Sukut.shared.mode.color.fixed(.dark)
-        }
+    private func pill(_ symbol: String, _ title: String, short: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                if !short { Text(title).font(.subheadline.weight(.semibold)).lineLimit(1) }
+            }.padding(.horizontal, short ? 0 : 16).frame(minWidth: 44, minHeight: 44).contentShape(.capsule)
+        }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
+    /// What is heard, or how far the copy is.
     private var detail: String {
         if model.cancelling { return L("Cancelling…", "جارٍ الإلغاء…") }
         if let part = model.saving { return L("Preparing copy…", "جارٍ إعداد النسخة…") + " " + percent(part) }
         if model.copyFits { return L("Copy ready to share", "النسخة جاهزة للمشاركة") }
-        if model.completed { return L("Copy shared", "تمت مشاركة النسخة") }
+        if model.completed { return L("Copy saved", "حُفظت النسخة") }
         switch model.state {
-        case .silent: return L("This video has no sound.", "لا صوت في هذا الفيديو.")
         case .off: return L("Original sound", "الصوت الأصلي")
-        case .protected, .unfiltered: return L("Sound stays muted", "يبقى الصوت مكتومًا")
-        default: return Sukut.shared.mode.title
+        case .idle: return Sukut.shared.mode.title
+        case .protected, .unfiltered: return model.state.title + L(", stays muted", "، يبقى مكتومًا")
+        default: return model.state.title
         }
-    }
-
-    private func glyph(size: CGFloat) -> some View {
-        Group {
-            if model.state == .silent {
-                Image(systemName: "speaker.slash.fill").font(.system(size: 18))
-            } else {
-                SukutGlyph(state: model.state, sukut: .shared, size: size)
-            }
-        }.foregroundStyle(tint == nil ? Color.white : Color.ink.fixed(.dark)).frame(width: size, height: size)
     }
 
     private var sukutButton: some View {
-        Button(action: showSukut) { glyph(size: 50).contentShape(.circle) }
-            .buttonStyle(.plain).glassEffect(.regular.tint(tint).interactive(), in: .circle)
-            .accessibilityLabel(L("Sukut", "سُكوت")).accessibilityValue(model.state.title + ", " + detail)
-            .accessibilityIdentifier("sukut-button")
-    }
-
-    private var sukutBar: some View {
-        Button(action: showSukut) {
-            HStack(spacing: 12) {
-                glyph(size: 44).background(tint ?? .white.opacity(0.14), in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.state.title).font(.subheadline.weight(.semibold))
-                    if !type.isAccessibilitySize || model.saving != nil || model.copy != nil {
-                        Text(detail).font(.footnote).foregroundStyle(Color.detail)
-                    }
-                }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.detail).accessibilityHidden(true)
-            }.padding(.leading, 7).padding(.trailing, 20).padding(.vertical, 7).contentShape(.rect(cornerRadius: 30))
-        }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 30))
-        .accessibilityLabel(L("Sukut", "سُكوت")).accessibilityValue(model.state.title + ", " + detail)
-        .accessibilityHint(L("Opens the sound controls", "يفتح أدوات الصوت")).accessibilityIdentifier("sukut-button")
+        SukutButton(state: model.state, width: 34, open: showSukut)
+            .frame(width: 74, height: 52).contentShape(.capsule).glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 

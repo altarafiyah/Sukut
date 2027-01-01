@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 missing=()
 for file in Windows/assets/engine/separator.tflite Windows/assets/engine/window_576_q15.bin Windows/assets/engine/window_960_q15.bin \
-    Windows/src/model/AssetSeal.h iPhone/App/Intro/Example.m4a; do
+    Windows/src/model/AssetSeal.h; do
     [ -s "$file" ] || missing+=("$file")
 done
 if [ ${#missing[@]} -gt 0 ]; then

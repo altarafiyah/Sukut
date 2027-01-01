@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Choices kept on this iPhone. Sukut keeps no list of visited pages.
+/// Choices kept on this iPhone.
 @MainActor @Observable final class Preferences {
     static let shared = Preferences()
     enum Appearance: String, CaseIterable, Identifiable {
@@ -15,28 +15,34 @@ import SwiftUI
         }
         var style: UIUserInterfaceStyle { self == .light ? .light : self == .dark ? .dark : .unspecified }
     }
-    enum Search: String, CaseIterable, Identifiable {
-        case duckduckgo, google, bing
+    /// How large the apps on Home are.
+    enum AppSize: String, CaseIterable, Identifiable {
+        case small, medium, large
         var id: String { rawValue }
-        var title: String { self == .duckduckgo ? "DuckDuckGo" : self == .google ? "Google" : "Bing" }
-        func address(for words: String) -> URL {
-            var parts = URLComponents(string: self == .duckduckgo ? "https://duckduckgo.com/" : self == .google ? "https://www.google.com/search" : "https://www.bing.com/search")!
-            parts.queryItems = [URLQueryItem(name: "q", value: words)]
-            return parts.url!
+        var title: String {
+            switch self {
+            case .small: L("Small", "صغير")
+            case .medium: L("Medium", "متوسط")
+            case .large: L("Large", "كبير")
+            }
         }
+        /// The side of an icon, and the least width of a column.
+        var side: CGFloat { self == .small ? 54 : self == .medium ? 63 : 88 }
+        var column: CGFloat { self == .small ? 58 : self == .medium ? 72 : 98 }
     }
 
     var appearance: Appearance { didSet { memory.set(appearance.rawValue, forKey: "appearance"); applyAppearance() } }
-    var search: Search { didSet { memory.set(search.rawValue, forKey: "search") } }
-    var startsOn: Bool { didSet { memory.set(startsOn, forKey: "startsOn") } }
+    var appSize: AppSize { didSet { memory.set(appSize.rawValue, forKey: "appSize") } }
     var introSeen: Bool { didSet { memory.set(introSeen, forKey: "introSeen") } }
+    /// The one hint about س, over the first website.
+    var hintSeen: Bool { didSet { memory.set(hintSeen, forKey: "hintSeen") } }
     @ObservationIgnored private let memory = UserDefaults.standard
 
     private init() {
         appearance = memory.string(forKey: "appearance").flatMap(Appearance.init) ?? .system
-        search = memory.string(forKey: "search").flatMap(Search.init) ?? .duckduckgo
-        startsOn = memory.object(forKey: "startsOn") as? Bool ?? true
+        appSize = memory.string(forKey: "appSize").flatMap(AppSize.init) ?? .medium
         introSeen = memory.bool(forKey: "introSeen")
+        hintSeen = memory.bool(forKey: "hintSeen")
     }
     func applyAppearance() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

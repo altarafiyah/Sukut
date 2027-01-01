@@ -1,13 +1,14 @@
 # Sukut for iPhone
 
-A browser that removes music from web pages and blocks ads. It also plays the videos on the phone, or any video or sound file, with the music removed, and saves filtered copies of them. English and Arabic, light and dark.
+Opens YouTube, Instagram, TikTok and other websites like apps, removes the music from them and blocks ads. It also plays the videos on the phone, or any video or sound file, with the music removed, and saves filtered copies of them. English and Arabic, light and dark.
 
-An iPhone app cannot filter the sound of other apps. Sukut therefore opens YouTube, Instagram, TikTok and other sites in its own browser.
+An iPhone app cannot filter the sound of other apps, so these websites open inside Sukut.
 
-- **Browser.** Home with your websites, tabs and an address bar. The Sukut button shows what is heard and changes the mode. Sound from web pages is filtered on the phone and never kept.
-- **Gallery and files.** A video from Photos or Files plays filtered in Apple's player. A filtered copy can be saved.
-- **Filter a file.** A list of videos and recordings, each with its own mode, amplification, start and end. The copies are made one after the other. The originals are not changed.
-- **Modes.** Music Filter keeps speech and background. Custom Mix sets the background from −20 to +10 dB. Strict keeps speech only.
+- **Home.** Only the apps, in the order and size you like. Hold one to move, rename or remove it. "Add" offers known apps and searches for any other website.
+- **Inside an app.** Back, س and Apps at the bottom. The س shows what is heard. A tap opens the modes with Off, Reload, Main page, Share and Block ads. Holding it turns Sukut off or on. Each app continues where it was left. Sound from web pages is filtered on the phone and never kept.
+- **Gallery.** A video from Photos or Files plays filtered in Apple's player. A filtered copy can be saved.
+- **Files.** A list of videos and recordings, each with its own mode, amplification, start and end. The copies are made one after the other. The originals are not changed.
+- **Modes.** One mode counts for everything, and Sukut remembers it. Music Filter keeps speech and background. Custom Mix sets the background from −20 to +10 dB. Strict keeps speech only.
 
 ## Building
 
@@ -19,7 +20,6 @@ These files are not in this repository. The maintainer supplies them:
 | --- | --- |
 | `Windows/assets/engine/separator.tflite`, `window_576_q15.bin`, `window_960_q15.bin` | Sukut's separation model and its two window tables |
 | `Windows/src/model/AssetSeal.h` | The loader for these files |
-| `iPhone/App/Intro/Example.m4a` | The short recording that the introduction filters, about 17 seconds |
 | `Windows/deps/dependency-sources` | The sources that TensorFlow Lite 2.16.1 fetches for itself, as the Windows build uses them. Only needed to build the libraries |
 
 1. Build TensorFlow Lite and KissFFT once. This writes `iPhone/Libraries/SukutLibraries.xcframework` and takes about 15 minutes. The first run downloads CMake and the pinned sources and checks their SHA-256.
@@ -60,12 +60,12 @@ Sound that is not ready is silent. Sound that cannot be filtered, such as copy-p
 
 | Folder | Contents |
 | --- | --- |
-| `App/Core` | The shared switch and mode, sound states, saved choices, websites |
-| `App/Design` | Colors, cards, the power button and Sukut's marks |
-| `App/Home`, `App/Browser` | Home, websites, pages, tabs, the bars and the Sukut control |
+| `App/Core` | The shared switch and mode, sound states, saved choices, the apps on Home |
+| `App/Design` | Colors, cards, buttons, the mode picker, Sukut's marks, app logos and the glow behind Home |
+| `App/Home`, `App/Browser` | Home, adding and arranging apps, their pages, the glass bar and the Sukut control |
 | `App/Gallery`, `App/Player` | Videos in Photos, the player and its filtered copy |
 | `App/Files` | "Filter a file": the list, the settings of one file, its preview and the queue of copies |
-| `App/Settings`, `App/Intro` | Settings, help, app icons, the introduction and its demo |
+| `App/Settings`, `App/Intro` | Settings, help, app icons and the tour |
 | `Engine` | `SukutFilter`, a small C interface to the engine in `Windows/src`, and `SukutVideo`, the video player. The `Shared*.cpp` files compile the engine sources for the iPhone |
 | `Tests`, `scripts` | Test pages and checks, and the scripts that build and test |
 
@@ -73,9 +73,12 @@ Sound that is not ready is silent. Sound that cannot be filtered, such as copy-p
 
 - Texts stand together as `L("English", "العربية")`, so both languages change at the same time.
 - Every page has its own `PageFilter`. `Sukut` passes the switch and the mode to all of them, and `SoundState` turns their states into words. Show a sound state only through it.
-- Hidden tabs are paused, and only the last used ones keep their page in memory.
+- Apps behind Home are paused, and only the last two keep their page in memory (`AppStore`). `AppShelf` remembers the page, history and scroll position of each app. These files stay on the phone, outside its backup, and "Sign out of all apps" deletes them.
+- Windows that a page opens itself, for example to sign in, lie above it, and Back closes them.
+- Nothing needs a hidden gesture. Whatever holding, dragging or swiping does also has a button or a VoiceOver action.
+- In the tour, every page plays by itself. "Continue" stays in one place. On the first page it comes when the picture has ended.
 - `FileList` makes one copy at a time. Finished copies wait in `Application Support/Copies`, outside iCloud's backup, until they are shared or removed.
-- A debug build can open one screen directly, for example with the arguments `-show panel -url https://example.org` (`App/Core/Showcase.swift`).
+- A debug build can open one screen directly, for example with the arguments `-show panel -url https://example.org` (`App/Core/Showcase.swift`). `-fresh YES` forgets every choice, like a new installation.
 - `scripts/draw-icons.swift` draws the app icons from Android's vector marks.
 
 ## Tests
@@ -106,7 +109,7 @@ TEST_RUNNER_SUKUT_LANGUAGE=en xcodebuild test -project iPhone/Tests/ui/SukutTaps
 ## Limits
 
 - Videos and files must be in a format that the iPhone can play, such as MP4 or MOV. WebM and MKV files do not open.
-- Protected services such as Netflix and Spotify stay muted.
+- Copy-protected sound stays muted.
 - AirPlay video to a television is off, because it would send the original sound. Headphones and speakers work.
 - The app needs iOS 26, because older versions cannot decode the copied sound.
 - After a jump or a new start there can be a short silence until the filtered sound is ready.

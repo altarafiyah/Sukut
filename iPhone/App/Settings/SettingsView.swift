@@ -1,266 +1,136 @@
 import SwiftUI
-import WebKit
 
+/// Settings, one of the three places of the bar. Everything takes effect at once.
 struct SettingsView: View {
     let browser: BrowserController
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.openURL) private var open
     @Bindable private var preferences = Preferences.shared
-    @State private var icon = AppIcon.current
-    @State private var intro = false
+    @State private var blocking = AdRules.shared.isOn
+    @State private var asking = false
     @State private var clearing = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    general
-                    SettingsGroup(L("Sound", "الصوت")) {
-                        Toggle(isOn: $preferences.startsOn) {
-                            SettingLabel("power", L("Turn on when Sukut opens", "تشغيل سُكوت عند فتح التطبيق"),
-                                         L("This takes effect the next time Sukut starts.",
-                                           "يسري هذا الخيار عند تشغيل سُكوت في المرّة القادمة."))
-                        }
-                        .accessibilityIdentifier("starts-on")
-                    }
-                    BrowserSettings(browser: browser, clearing: $clearing)
-                    about
+                VStack(alignment: .leading, spacing: 10) {
+                    PageTitle(L("Settings", "الإعدادات")).padding(.bottom, -10)
+                    look
+                    SectionTitle(L("Apps", "التطبيقات")).padding(.top, 16)
+                    apps
+                    SectionTitle(L("Help", "المساعدة")).padding(.top, 16)
+                    help
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+                    Text(L("Sukut", "سُكوت") + " " + isolated(version)).font(.footnote).foregroundStyle(Color.detail).frame(maxWidth: .infinity).padding(.top, 14)
                 }
-                .padding(Theme.margin)
-                .frame(maxWidth: 620)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Theme.margin).padding(.bottom, 20).frame(maxWidth: 620).frame(maxWidth: .infinity)
             }
-            .background(Color.page)
-            .disabled(clearing)
-            .interactiveDismissDisabled(clearing)
-            .navigationTitle(L("Settings", "الإعدادات"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Done", "تم"), systemImage: "checkmark") { dismiss() }
-                        .disabled(clearing)
-                }
-            }
-            .sheet(isPresented: $intro) {
-                IntroView { intro = false }
-            }
+            .disabled(clearing).toolbar(.hidden, for: .navigationBar)
+            .containerBackground(.clear, for: .navigation)
         }
         .tint(.sukut)
+        .onAppear { blocking = AdRules.shared.isOn }
+        .onChange(of: browser.bar.section) { blocking = AdRules.shared.isOn }
     }
 
-    private var general: some View {
-        SettingsGroup(L("General", "عام")) {
-            VStack(alignment: .leading, spacing: 12) {
-                SettingLabel("circle.lefthalf.filled", L("Appearance", "المظهر"))
+    private var look: some View {
+        SettingsCard {
+            choice("circle.lefthalf.filled", L("Appearance", "المظهر"), "appearance", $preferences.appearance) { $0.title }
+            RowLine()
+            choice("square.grid.2x2", L("Size of apps on Home", "حجم التطبيقات في الرئيسية"), "app-size", $preferences.appSize) { $0.title }
+            RowLine()
+            NavigationLink { IconChooser() } label: { SettingsRow("app", L("App icon", "أيقونة التطبيق"), leads: true) { AppIcon.current.preview(size: 34) } }.accessibilityIdentifier("choose-icon")
+            RowLine()
+            Button { if let url = URL(string: UIApplication.openSettingsURLString) { open(url) } } label: {
+                SettingsRow("globe", L("Language", "اللغة"), away: true) { Text(L("English", "العربية")).foregroundStyle(Color.detail) }
+            }.accessibilityHint(L("Opens iPhone Settings", "يفتح إعدادات iPhone")).accessibilityIdentifier("language")
+        }
+    }
+
+    private var apps: some View {
+        SettingsCard {
+            SettingsRow("shield", L("Block ads", "حجب الإعلانات"), L("Some ads may still appear.", "قد تظهر بعض الإعلانات.")) {
+                Toggle(L("Block ads", "حجب الإعلانات"), isOn: Binding { blocking } set: { blocking = $0; browser.setAdBlocking($0) }).labelsHidden().tint(.sukut).accessibilityIdentifier("block-ads")
+            }
+            RowLine()
+            Button { browser.go(.home); browser.bar.editing = true } label: { SettingsRow("square.and.pencil", L("Edit apps on Home", "تعديل تطبيقات الرئيسية"), leads: true) }.accessibilityIdentifier("edit-apps")
+            RowLine()
+            Button { asking = true } label: { SettingsRow("rectangle.portrait.and.arrow.right", L("Sign out of all apps", "تسجيل الخروج من كل التطبيقات")) { if clearing { ProgressView() } } }.accessibilityIdentifier("sign-out")
+                .confirmationDialog(L("Sign out of all apps?", "هل تريد تسجيل الخروج من كل التطبيقات؟"), isPresented: $asking, titleVisibility: .visible) {
+                    Button(L("Sign out", "تسجيل الخروج"), role: .destructive, action: signOut)
+                    Button(L("Cancel", "إلغاء"), role: .cancel) {}
+                } message: { Text(L("This clears what websites keep in Sukut and where you left each app. Your apps stay on Home.", "يمسح هذا ما تحفظه المواقع في سُكوت ومكان توقّفك في كل تطبيق. تبقى تطبيقاتك في الرئيسية.")) }
+        }
+    }
+
+    private var help: some View {
+        SettingsCard {
+            Button { browser.showTour() } label: { SettingsRow("play", L("Take the tour again", "إعادة الجولة"), leads: true) }.accessibilityIdentifier("show-intro")
+            RowLine()
+            NavigationLink { SettingsHelp() } label: { SettingsRow("questionmark.circle", L("Questions and answers", "أسئلة وأجوبة"), leads: true) }.accessibilityIdentifier("help")
+        }
+    }
+
+    /// Three choices beside each other, or below each other in the largest texts.
+    private func choice<T: CaseIterable & Identifiable & Hashable>(_ symbol: String, _ title: String, _ id: String, _ value: Binding<T>, name: @escaping (T) -> String) -> some View where T.AllCases: RandomAccessCollection {
+        VStack(alignment: .leading, spacing: 4) {
+            SettingsRow(symbol, title).padding(.bottom, -6)
+            Group {
                 if type.isAccessibilitySize {
-                    ForEach(Preferences.Appearance.allCases) { look in
-                        Button { preferences.appearance = look } label: {
-                            HStack {
-                                Text(look.title)
-                                Spacer()
-                                if preferences.appearance == look {
-                                    Image(systemName: "checkmark").foregroundStyle(Color.sukut)
-                                }
-                            }.contentShape(.rect)
+                    VStack(spacing: 0) {
+                        ForEach(T.allCases) { one in
+                            Button { value.wrappedValue = one } label: {
+                                HStack { Text(name(one)); Spacer(); if value.wrappedValue == one { Image(systemName: "checkmark").foregroundStyle(Color.sukut) } }.frame(minHeight: 48).contentShape(.rect)
+                            }.accessibilityAddTraits(value.wrappedValue == one ? .isSelected : [])
                         }
-                        .accessibilityAddTraits(preferences.appearance == look ? .isSelected : [])
-                    }
+                    }.padding(.leading, 6)
                 } else {
-                    Picker(L("Appearance", "المظهر"), selection: $preferences.appearance) {
-                        ForEach(Preferences.Appearance.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    Picker(title, selection: value) { ForEach(T.allCases) { Text(name($0)).tag($0) } }.pickerStyle(.segmented).controlSize(.large)
                 }
-            }
-            .sensoryFeedback(.selection, trigger: preferences.appearance)
-            Divider()
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            } label: {
-                HStack {
-                    SettingLabel("globe", L("Language", "اللغة"),
-                                 L("Choose Sukut’s language in iPhone Settings.", "اختر لغة سُكوت من صفحة التطبيق في إعدادات iPhone."))
-                    Image(systemName: "arrow.up.forward").font(.body).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .foregroundStyle(Color.detail).accessibilityHidden(true)
-                }
-                .contentShape(.rect)
-            }
-            Divider()
-            NavigationLink { IconChooser(icon: $icon) } label: {
-                HStack(spacing: 12) {
-                    icon.preview(size: 48)
-                    SettingLabel(nil, L("App icon", "أيقونة التطبيق"), icon.title)
-                    chevron
-                }
-                .contentShape(.rect)
-            }
-            .accessibilityIdentifier("choose-icon")
-        }
+            }.padding(.horizontal, 16).padding(.bottom, 16).accessibilityIdentifier(id)
+        }.sensoryFeedback(.selection, trigger: value.wrappedValue)
     }
 
-    private var about: some View {
-        SettingsGroup(L("Help and about", "المساعدة ومعلومات التطبيق")) {
-            NavigationLink { SettingsHelp() } label: {
-                HStack {
-                    SettingLabel("questionmark.circle", L("Help", "المساعدة"))
-                    chevron
-                }
-                .frame(minHeight: 44).contentShape(.rect)
-            }
-            .accessibilityIdentifier("help")
-            Divider()
-            Button { browser.pausePages(); intro = true } label: {
-                SettingLabel("play.rectangle", L("Show introduction again", "عرض المقدّمة مجددًا"))
-                    .frame(minHeight: 44).contentShape(.rect)
-            }
-            .accessibilityIdentifier("show-intro")
-            Divider()
-            SettingLabel("hand.raised", L("Privacy", "الخصوصية"),
-                         L("Sukut filters sound on this iPhone and keeps no browsing history. It has no accounts and doesn’t track you. Websites may keep their own data, such as a sign-in, until you clear it here.",
-                           "يُرشّح سُكوت الصوت على هذا الـ iPhone ولا يحتفظ بسجلّ تصفّحك. لا حسابات فيه ولا تتبّع. قد تحتفظ المواقع ببياناتها، مثل تسجيل الدخول، إلى أن تمسحها من هنا."))
-            Divider()
-            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-            LabeledContent(L("Version", "الإصدار"), value: isolated(version))
-                .font(.subheadline).foregroundStyle(Color.detail)
-        }
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.forward").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .foregroundStyle(Color.detail).accessibilityHidden(true)
-    }
-}
-
-private struct BrowserSettings: View {
-    let browser: BrowserController
-    // AdBlocker shares these defaults across pages. Reading them shouldn't create a web view on Home.
-    private static var ads: AdBlocker { AdRules.shared }
-    @Environment(\.dynamicTypeSize) private var type
-    @State private var blocking = BrowserSettings.ads.isOn
-    @State private var allowed = BrowserSettings.ads.allowed
-    @Bindable private var preferences = Preferences.shared
-    @State private var confirmClear = false
-    @Binding var clearing: Bool
-    @State private var cleared = false
-
-    var body: some View {
-        SettingsGroup(L("Browser", "المتصفّح")) {
-            Toggle(isOn: $blocking) {
-                SettingLabel("shield.lefthalf.filled", L("Block ads", "حجب الإعلانات"),
-                             L("Applies to all sites except those you allow. Some ads may still appear.",
-                               "يسري على كل المواقع عدا التي تستثنيها. قد تظهر بعض الإعلانات."))
-            }
-            .accessibilityIdentifier("block-ads")
-            .onChange(of: blocking) { _, value in updateAds { Self.ads.isOn = value } }
-            if !allowed.isEmpty {
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Sites where ads are allowed", "مواقع يُسمح فيها بالإعلانات")).font(.subheadline.bold())
-                    ForEach(allowed, id: \.self) { site in
-                        HStack {
-                            Text(isolated(site)).foregroundStyle(Color.detail)
-                            Spacer()
-                            Button {
-                                updateAds { Self.ads.setBlocking(true, on: URL(string: "https://" + site)) }
-                            } label: {
-                                Image(systemName: "minus.circle").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .frame(width: 44, height: 44).contentShape(.rect)
-                            }
-                            .foregroundStyle(Color.sukut)
-                            .accessibilityLabel(L("Remove \(isolated(site)) from exceptions", "إزالة \(isolated(site)) من الاستثناءات"))
-                        }
-                    }
-                }
-            }
-            Divider()
-            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-            layout {
-                SettingLabel("magnifyingglass", L("Search", "البحث")).accessibilityHidden(true)
-                Picker(L("Search", "البحث"), selection: $preferences.search) {
-                    ForEach(Preferences.Search.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.menu).labelsHidden().fixedSize(horizontal: !type.isAccessibilitySize, vertical: true)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)  // "DuckDuckGo" has to stay on one line
-                .accessibilityIdentifier("search-engine")
-            }
-            Divider()
-            Button { confirmClear = true } label: {
-                HStack {
-                    SettingLabel("trash", L("Clear website data", "مسح بيانات المواقع"),
-                                 cleared ? L("Website data cleared.", "مُسحت بيانات المواقع.") : nil)
-                    if clearing { ProgressView().accessibilityLabel(L("Clearing…", "جارٍ المسح…")) }
-                }
-                .frame(minHeight: 44).contentShape(.rect)
-            }
-            .accessibilityIdentifier("clear-website-data")
-            .alert(L("Clear website data?", "هل تريد مسح بيانات المواقع؟"), isPresented: $confirmClear) {
-                Button(L("Clear data", "مسح البيانات"), role: .destructive, action: clearData)
-                Button(L("Cancel", "إلغاء"), role: .cancel) {}
-            } message: {
-                Text(L("This closes all tabs and signs you out of websites in Sukut.",
-                       "سيُغلق سُكوت كل التبويبات ويسجّل خروجك من المواقع التي فتحتها فيه."))
-            }
-        }
-    }
-
-    private func updateAds(_ change: () -> Void) {
-        browser.changeAds { _ in change() }
-        allowed = Self.ads.allowed
-    }
-
-    private func clearData() {
+    private func signOut() {
         clearing = true
-        cleared = false
-        browser.tabs.closeAll()
-        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+        browser.signOut {
             clearing = false
-            cleared = true
-            AccessibilityNotification.Announcement(L("Website data cleared.", "مُسحت بيانات المواقع.")).post()
+            browser.bar.say("checkmark", L("Signed out of all apps", "سُجّل خروجك من كل التطبيقات"))
         }
     }
 }
 
-private struct SettingsGroup<Content: View>: View {
-    let title: String
-    let content: Content
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
+private struct SettingsCard<Content: View>: View {
+    @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            SectionTitle(title)
-            Card {
-                VStack(alignment: .leading, spacing: 15) { content }
-                    .buttonStyle(.plain).multilineTextAlignment(.leading)
-            }
-        }
+        VStack(alignment: .leading, spacing: 0) { content }.buttonStyle(RowStyle())
+            .background(Color.card).clipShape(.rect(cornerRadius: Theme.radius, style: .continuous))
     }
 }
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.background(configuration.isPressed ? Color.fill : .clear) }
+}
+private struct RowLine: View { var body: some View { Color.line.opacity(0.7).frame(height: 0.7).padding(.leading, 52) } }
 
-private struct SettingLabel: View {
-    let symbol: String?
-    let title: String
-    let detail: String?
-    init(_ symbol: String?, _ title: String, _ detail: String? = nil) {
-        self.symbol = symbol
-        self.title = title
-        self.detail = detail
+private struct SettingsRow<End: View>: View {
+    @Environment(\.dynamicTypeSize) private var type
+    let symbol: String, title: String, detail: String?
+    /// Leads to another page, or out of Sukut.
+    let leads: Bool, away: Bool
+    let end: End
+    init(_ symbol: String, _ title: String, _ detail: String? = nil, leads: Bool = false, away: Bool = false, @ViewBuilder end: () -> End = { EmptyView() }) {
+        self.symbol = symbol; self.title = title; self.detail = detail; self.leads = leads; self.away = away; self.end = end()
     }
-
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            if let symbol {
-                Image(systemName: symbol).dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .foregroundStyle(Color.sukut).frame(width: 24).accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title).foregroundStyle(.primary)
-                if let detail { Text(detail).font(.subheadline).foregroundStyle(Color.detail) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 12) {
+            if !type.isAccessibilitySize { Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(Color.sukut).frame(width: 24).accessibilityHidden(true) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(Color.primary)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.detail) }
+            }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            end
+            if leads || away { Image(systemName: leads ? "chevron.forward" : "arrow.up.forward").font(.footnote.weight(.semibold)).foregroundStyle(Color.detail).accessibilityHidden(true) }
+        }.padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 54).contentShape(.rect)
     }
 }

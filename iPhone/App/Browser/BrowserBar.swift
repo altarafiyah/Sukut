@@ -1,161 +1,209 @@
 import SwiftUI
 
-/// The glass controls over Home and pages. They shrink while a page scrolls, but the Sukut button stays.
+/// The glass bar at the bottom: Home, Files and Settings, or inside an app Back, the س and the apps.
+/// It gets small while a page scrolls, but the س always stays. Messages appear above it, one at a time.
 struct BrowserBar: View {
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.colorScheme) private var scheme
-    let browser: BrowserController, tabs: TabStore
+    let browser: BrowserController, store: AppStore
     @Bindable var model: BarModel
     @Namespace private var glass
-    private var tab: BrowserTab { tabs.current }
+    @Namespace private var thumb
 
     var body: some View {
-        GlassEffectContainer(spacing: 6) {
-            if tab.showsHome {
-                HStack(spacing: 10) { searchField; tabsButton.frame(width: 50, height: 50).glassEffect(.regular.interactive(), in: .circle).glassEffectID("tools", in: glass) }
-            } else if model.small {
-                HStack(spacing: 8) { smallAddress; sukutButton(38) }
-            } else if model.compact {
-                HStack(spacing: 10) {
-                    HStack(spacing: 0) { back; forward; home }.frame(width: 150, height: 48).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("tools", in: glass)
-                    address
-                    HStack(spacing: 0) { share; tabsButton }.frame(width: 100, height: 48).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("more", in: glass)
-                    sukutButton(48)
-                }
-            } else {
-                VStack(spacing: 10) {
-                    HStack(spacing: 10) { address; sukutButton(50) }
-                    HStack(spacing: 0) { back; forward; home; share; tabsButton }
-                        .frame(height: 50).padding(.horizontal, 6).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("tools", in: glass)
-                }
-            }
+        VStack(spacing: 12) {
+            Spacer(minLength: 0)
+            if !model.hidden || model.word != nil { message.padding(.horizontal, 16 + model.sides) }
+            if !model.hidden { bar }
         }
-        .frame(maxWidth: 640)
-        .padding(.horizontal, 18 + model.sides).padding(.top, 8)
-        .padding(.bottom, model.small ? max(6, model.bottom - 16) : max(10, model.bottom - 8))
-        .frame(maxWidth: .infinity)
+        .padding(.bottom, model.hidden ? model.bottom + 80 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Touches are compared with places in this view (PassingView).
+        .coordinateSpace(.named("whole"))
+        .animation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.38), value: model.small)
+        .animation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.38), value: model.inApp)
+        .animation(still ? .easeInOut(duration: 0.15) : .snappy(duration: 0.4), value: above)
+    }
+
+    private var bar: some View {
+        GlassEffectContainer(spacing: 0) {
+            if model.inApp { inside } else { sections }
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("whole")) } action: { model.touches["bar"] = $0 }
+        .padding(.bottom, model.small ? max(8, model.bottom - 14) : max(12, model.bottom - 8)).padding(.top, 10)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { browser.barMeasured($0) }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .animation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.32), value: model.small)
-        .animation(still ? nil : .smooth(duration: 0.3), value: tab.showsHome)
     }
 
-    // MARK: Address
+    // MARK: Home, Files and Settings
 
-    private var searchField: some View {
-        Button { browser.editAddress() } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                Text(L("Search or enter a website", "ابحث أو أدخل عنوان موقع")).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 18).frame(height: 50).contentShape(.capsule)
-        }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("address", in: glass)
-        .accessibilityLabel(L("Search or enter a website", "ابحث أو أدخل عنوان موقع")).accessibilityAddTraits(.isSearchField)
-    }
-
-    private var address: some View {
+    private var sections: some View {
         HStack(spacing: 0) {
-            pageMenu
-            Button { browser.editAddress() } label: {
-                HStack(spacing: 5) {
-                    if !tab.isSecure, tab.hasPage { Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Color.caution) }
-                    Text(isolated(tab.host)).fontWeight(.medium).lineLimit(1).truncationMode(.head)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("Address", "العنوان")).accessibilityValue(tab.host + (tab.isSecure ? "" : ", " + L("not secure", "غير آمن")))
-            .accessibilityHint(L("Opens search and address", "يفتح البحث والعنوان"))
-            Button { if tab.loading { tab.live?.web.stopLoading() } else { browser.reload() } } label: {
-                Image(systemName: tab.loading ? "xmark" : "arrow.clockwise").contentTransition(.symbolEffect(.replace)).frame(width: 46, height: 48).contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityLabel(tab.loading ? L("Stop loading", "إيقاف التحميل") : L("Reload", "إعادة التحميل"))
-            .accessibilityShowsLargeContentViewer()
-        }
-        .frame(height: model.compact ? 48 : 50)
-        .overlay(alignment: .bottomLeading) {
-            if tab.loading, tab.progress < 1 {
-                GeometryReader { space in Capsule().fill(Color.sukut).frame(width: space.size.width * tab.progress, height: 2.5).frame(maxHeight: .infinity, alignment: .bottom) }
-                    .animation(.easeOut(duration: 0.25), value: tab.progress).accessibilityHidden(true)
+            ForEach(Place.allCases, id: \.self) { one in
+                let chosen = model.section == one
+                Button { browser.go(one) } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: symbol(one)).font(.system(size: 18, weight: .medium)).frame(height: 20)
+                            .overlay(alignment: .topTrailing) { if one == .files, !chosen, waiting { Circle().fill(Color.sukut).frame(width: 7, height: 7).offset(x: 6, y: -2) } }
+                        Text(one == .files ? filesTitle : title(one)).font(.system(size: 11, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .foregroundStyle(chosen ? Color.sukut : .primary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { if chosen { Capsule().fill(Color.fill).matchedGeometryEffect(id: "thumb", in: thumb) } }
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain).accessibilityLabel(title(one)).accessibilityValue(one == .files ? filesValue : "").accessibilityAddTraits(chosen ? .isSelected : [])
+                .accessibilityIdentifier(["tab-home", "tab-files", "tab-settings"][one.rawValue])
+                .accessibilityShowsLargeContentViewer { Label(title(one), systemImage: symbol(one)) }
             }
         }
-        .clipShape(.capsule)
-        .glassEffect(.regular.interactive(), in: .capsule).glassEffectID("address", in: glass)
+        .padding(4).frame(width: 296, height: 62)
+        .animation(still ? nil : .snappy(duration: 0.4), value: model.section).sensoryFeedback(.selection, trigger: model.section)
+        .glassEffect(.regular.interactive(), in: .capsule).glassEffectID("bar", in: glass)
+        .accessibilityElement(children: .contain)
+    }
+    private func symbol(_ one: Place) -> String { ["house", "folder", "gearshape"][one.rawValue] }
+    private func title(_ one: Place) -> String { [L("Home", "الرئيسية"), L("Files", "الملفات"), L("Settings", "الإعدادات")][one.rawValue] }
+    /// Copies go on while the person does something else, so the bar says how far they are.
+    private var waiting: Bool { FileList.shared.saving || !FileList.shared.unshared.isEmpty }
+    private var filesTitle: String { FileList.shared.saving ? percent(FileList.shared.share) : title(.files) }
+    private var filesValue: String { FileList.shared.saving ? percent(FileList.shared.share) : waiting ? L("Copy ready", "نسختك جاهزة") : "" }
+
+    // MARK: Inside an app
+
+    private var state: SoundState { store.page?.state ?? (browser.sukut.isOn ? .idle : .off) }
+    private var inside: some View {
+        HStack(spacing: 0) {
+            if !model.small { side("chevron.backward", L("Back", "رجوع"), "app-back") { browser.goBack() }.transition(.opacity) }
+            SukutButton(state: state, width: model.small ? 28 : 36, open: { browser.showSukut() }, switched: { Preferences.shared.hintSeen = true; model.say(browser.sukut.isOn ? "waveform" : "speaker.wave.2", browser.sukut.isOn ? L("Sukut is on", "سُكوت يعمل") : L("Original sound", "الصوت الأصلي")) })
+            if !model.small { side("square.grid.2x2", L("Apps", "التطبيقات"), "app-home") { browser.showHome() }.transition(.opacity) }
+        }
+        .frame(width: model.small ? 84 : 274, height: model.small ? 44 : 56)
+        .overlay(alignment: .bottom) { progress }
+        .clipShape(.capsule).contentShape(.capsule)
+        .glassEffect(.regular.interactive(), in: .capsule).glassEffectID("bar", in: glass)
+        .accessibilityElement(children: .contain)
+    }
+    private func side(_ symbol: String, _ label: String, _ id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(width: 68).frame(maxHeight: .infinity).contentShape(.rect) }
+            .buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(id).accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
+    }
+    @ViewBuilder private var progress: some View {
+        if let page = store.page, page.loading, page.progress < 1 {
+            GeometryReader { space in Capsule().fill(browser.sukut.mode.color).frame(width: space.size.width * page.progress, height: 2.5).frame(maxHeight: .infinity, alignment: .bottomLeading) }
+                .animation(.easeOut(duration: 0.25), value: page.progress).allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 
-    private var pageMenu: some View {
-        let blocks = tab.live?.ads.isBlocking(on: tab.url) ?? true
-        return Menu {
-            Section(tab.host) {
-                Toggle(isOn: Binding(get: { blocks }, set: { browser.setAdBlocking($0) })) { Label(L("Block ads on this site", "حجب الإعلانات في هذا الموقع"), systemImage: "shield") }
-                    .disabled(!(tab.live?.ads.isOn ?? true))
+    // MARK: Messages above the bar
+
+    private enum Above: Equatable { case word(UUID), trouble, offer(String), hint }
+    private var above: Above? {
+        if let word = model.word { return .word(word.id) }
+        guard model.inApp, let page = store.page, page.problem == nil else { return nil }
+        if page.state.staysMuted, model.trouble != page.id { return .trouble }
+        if let site = offer { return .offer(site.host) }
+        return !Preferences.shared.hintSeen && !page.loading && !model.small ? .hint : nil
+    }
+    /// The website in front, while it is not on Home. A search is not offered.
+    private var offer: Site? {
+        guard let page = store.page, let url = page.url, !page.loading, !Sites.shared.contains(url), let site = Sites.site(for: url), !model.declined.contains(site.host), !site.host.hasPrefix("google."), !site.host.contains(".google.") else { return nil }
+        return site
+    }
+    @ViewBuilder private var message: some View {
+        Group {
+            switch above {
+            case .word: if let word = model.word { said(word) }
+            case .trouble: trouble
+            case .offer: if let site = offer { offered(site) }
+            case .hint: hint
+            case nil: EmptyView()
             }
-            if let url = tab.url, !Sites.shared.contains(url) {
-                Button(L("Add to Home", "إضافة إلى الرئيسية"), systemImage: "plus.square") { Sites.shared.add(Site(name: tab.title.isEmpty ? tab.host : String(tab.title.prefix(30)), url: url.absoluteString)) }
+        }
+        .transition(still ? .opacity : .opacity.combined(with: .offset(y: 14)).combined(with: .scale(scale: 0.96)))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("whole")) } action: { model.touches["message"] = $0 }
+        .onChange(of: above == nil, initial: true) { if above == nil { model.touches["message"] = nil } }
+    }
+
+    private func said(_ word: BarModel.Word) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: word.symbol).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true)
+            Text(word.text).font(.subheadline.weight(.semibold)).lineLimit(2)
+            if let undo = word.undo {
+                Button { model.forget(); undo() } label: { Text(L("Undo", "تراجع")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.sukut).padding(.horizontal, 14).frame(minHeight: 48).contentShape(.rect) }
+                    .buttonStyle(.plain).padding(.trailing, -14).accessibilityIdentifier("undo")
             }
-            Button(L("Find on page", "البحث في الصفحة"), systemImage: "text.magnifyingglass") { tab.live?.web.findInteraction?.presentFindNavigator(showingReplace: false) }
-            Button(L("Copy link", "نسخ الرابط"), systemImage: "doc.on.doc") { UIPasteboard.general.url = tab.url }
-        } label: {
-            Image(systemName: blocks ? "shield.fill" : "shield.slash").frame(width: 46, height: 48).contentShape(.rect)
         }
-        .menuStyle(.button).buttonStyle(.plain)
-        .accessibilityLabel(L("Page options", "خيارات الصفحة")).accessibilityValue(blocks ? L("Ads are blocked on this site", "الإعلانات محجوبة في هذا الموقع") : L("Ads are allowed on this site", "الإعلانات مسموحة في هذا الموقع"))
-        .id(tab.id)
+        .padding(.horizontal, 18).frame(minHeight: 48).glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
     }
 
-    private var smallAddress: some View {
-        Button { browser.setSmall(false) } label: {
-            HStack(spacing: 5) {
-                if !tab.isSecure, tab.hasPage { Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(Color.caution) }
-                Text(isolated(tab.host)).font(.footnote.weight(.medium)).lineLimit(1).truncationMode(.head)
-            }.padding(.horizontal, 16).frame(height: 38).frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false).contentShape(.capsule)
+    /// Says plainly why it is quiet, and what the person can do.
+    private var trouble: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "speaker.slash.fill").foregroundStyle(Color.caution).padding(.top, 2).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(state.title).font(.subheadline.weight(.semibold))
+                    Text(L("Sukut can’t filter it, so it stays muted.", "لا يستطيع سُكوت ترشيحه، لذلك يبقى مكتومًا.")).font(.footnote).foregroundStyle(Color.glassDetail)
+                }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                close { model.trouble = store.page?.id }
+            }
+            Button { browser.sukut.isOn = false; model.say("speaker.wave.2", L("Original sound", "الصوت الأصلي")) } label: {
+                Text(L("Turn off to hear the original", "أوقف سُكوت لسماع الأصل")).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44).background(Color.fill, in: .rect(cornerRadius: 22, style: .continuous)).contentShape(.rect)
+            }.buttonStyle(.plain).accessibilityIdentifier("trouble-off")
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("address", in: glass)
-        .accessibilityLabel(tab.host + (tab.isSecure ? "" : ", " + L("not secure", "غير آمن"))).accessibilityHint(L("Shows the browser buttons", "يُظهر أزرار المتصفّح"))
+        .padding(16).frame(maxWidth: 380).glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous)).accessibilityElement(children: .contain)
     }
 
-    // MARK: Buttons
-
-    /// Colored only while Sukut is on, and the symbol always says the same as the color.
-    private func sukutButton(_ size: CGFloat) -> some View {
-        let state = tab.state, tint: Color? = state == .off ? nil : state.staysMuted ? Color.caution.fixed(scheme) : browser.sukut.mode.color.fixed(scheme)
-        return Button { browser.showSukut() } label: {
-            SukutGlyph(state: state, sukut: browser.sukut, size: size).foregroundStyle(tint == nil ? Color.primary : Color.ink.fixed(scheme)).frame(width: size, height: size).contentShape(.circle)
+    private func offered(_ site: Site) -> some View {
+        HStack(spacing: 0) {
+            Button { browser.addToHome(site) } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 40, height: 40).background(Color.sukut, in: .circle).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L("Add \(isolated(site.name)) to Home", "أضف \(isolated(site.name)) إلى الرئيسية")).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                        Text(isolated(site.host)).font(.caption).foregroundStyle(Color.glassDetail).lineLimit(1).truncationMode(.head)
+                    }
+                }.padding(.leading, 6).padding(.vertical, 6).contentShape(.rect)
+            }.buttonStyle(.plain).accessibilityIdentifier("add-to-home")
+            close { model.declined.insert(site.host) }
         }
-        .buttonStyle(.plain).glassEffect(.regular.tint(tint).interactive(), in: .circle).glassEffectID("sukut", in: glass)
-        .accessibilityLabel(L("Sukut", "سُكوت")).accessibilityValue(state.title).accessibilityHint(L("Opens the sound controls", "يفتح أدوات الصوت"))
-        .accessibilityIdentifier("sukut-button").accessibilityShowsLargeContentViewer()
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26, style: .continuous)).accessibilityElement(children: .contain)
     }
-    private func tool(_ symbol: String, _ label: String, enabled: Bool = true, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 19, weight: .medium)).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect) }
-            .buttonStyle(.plain).opacity(enabled ? 1 : 0.35).disabled(!enabled).accessibilityLabel(label)
-            .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
+
+    private var hint: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 3) {
+                HStack(spacing: 6) {
+                    // The letter is drawn, so that it looks the same in both languages.
+                    Text(L("Tap", "اضغط")); Seen().frame(width: 20).foregroundStyle(browser.sukut.mode.color).accessibilityLabel(L("the Sukut button", "زرّ سُكوت")); Text(L("to change the mode", "لتغيير الوضع"))
+                }.font(.subheadline.weight(.semibold))
+                Text(L("Hold it to turn Sukut off or on", "اضغط مطوّلًا لإيقاف سُكوت أو تشغيله")).font(.footnote).foregroundStyle(Color.glassDetail)
+            }.multilineTextAlignment(.center).padding(.leading, 20).padding(.vertical, 12).accessibilityElement(children: .combine)
+            close { Preferences.shared.hintSeen = true }
+        }
+        .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
     }
-    private var back: some View { tool("chevron.backward", L("Back", "رجوع")) { browser.goBack() } }
-    private var forward: some View { tool("chevron.forward", L("Forward", "للأمام"), enabled: tab.canGoForward) { browser.goForward() } }
-    private var home: some View { tool("house", L("Home", "الرئيسية")) { browser.showHome() } }
-    private var share: some View { tool("square.and.arrow.up", L("Share", "مشاركة"), enabled: tab.hasPage) { browser.share() } }
-    private var tabsButton: some View {
-        tool("square.on.square", L("Tabs", "التبويبات")) { browser.showTabs() }.accessibilityValue("\(tabs.tabs.count)")
-            .contextMenu { Button(L("New tab", "تبويب جديد"), systemImage: "plus") { browser.keepPicture(); tabs.add() } }
+    private func close(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.glassDetail).frame(width: 44, height: 44).contentShape(.rect) }
+            .buttonStyle(.plain).accessibilityLabel(L("Close", "إغلاق"))
     }
 }
 
 /// Covers a page that did not open.
 struct PageNotice: View {
     @Environment(\.dynamicTypeSize) private var type
-    let tabs: TabStore
+    let store: AppStore
     var body: some View {
-        let tab = tabs.current
         ScrollView {
-            if let problem = tab.problem {
+            if let page = store.page, let problem = page.problem {
                 VStack(spacing: 14) {
-                    // The largest texts need the room, so that the button stays above the bars.
+                    // The largest texts need the room, so that the button stays above the bar.
                     if !type.isAccessibilitySize { Image(systemName: problem.symbol).font(.system(size: 44, weight: .regular)).foregroundStyle(Color.detail).padding(.bottom, 6).accessibilityHidden(true) }
                     Text(problem.title).font(.title2.weight(.semibold))
-                    if !tab.host.isEmpty { Text(isolated(tab.host)).font(.subheadline).foregroundStyle(Color.detail) }
+                    if !page.host.isEmpty { Text(isolated(page.host)).font(.subheadline).foregroundStyle(Color.detail) }
                     Text(problem.detail).foregroundStyle(Color.detail)
-                    Button(L("Try again", "إعادة المحاولة")) { tab.browser?.reload() }.buttonStyle(MainButtonStyle()).frame(maxWidth: 320).padding(.top, 12)
+                    Button(L("Try again", "إعادة المحاولة")) { page.browser?.reload() }.buttonStyle(MainButtonStyle()).frame(maxWidth: 320).padding(.top, 12)
                 }.multilineTextAlignment(.center).padding(.horizontal, 32).padding(.vertical, type.isAccessibilitySize ? 12 : 32).frame(maxWidth: .infinity)
             }
         }

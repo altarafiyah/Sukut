@@ -10,7 +10,7 @@ final class VideoTaps: Taps {
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         start(["-show", "player", "-wait", "0.5", "-file", tests.appendingPathComponent(fixture).path,
-               "-startsOn", "YES", "-mode", "music"] + extra)
+               "-mode", "music"] + extra)
         wait(close)
     }
 
@@ -19,20 +19,23 @@ final class VideoTaps: Taps {
     }
 
     func testGalleryRoundTrip() {
-        start(["-show", "gallery", "-wait", "0.5", "-startsOn", "YES"])
+        start(["-show", "gallery", "-wait", "0.5"])
         let first = app.collectionViews.cells.firstMatch
         wait(first)
         XCTAssertFalse(first.label.isEmpty)
-        XCTAssertLessThan(first.frame.width, app.frame.width / 2.5, "the grid has fewer than three columns")
+        XCTAssertGreaterThan(first.frame.width, app.frame.width * 0.8, "the newest video is not wide")
+        if app.collectionViews.cells.count > 2 { XCTAssertEqual(app.collectionViews.cells.element(boundBy: 1).frame.minY, app.collectionViews.cells.element(boundBy: 2).frame.minY, accuracy: 1, "no two beside each other") }
         picture("video-grid")
         first.tap()
         wait(close)
         wait(sukut)
         picture("video-gallery-playing")
         close.tap()
-        wait(first)
-        app.buttons["close-gallery"].tap()
-        wait(app.buttons["home-gallery"])
+        until("the player is closed") { !self.close.exists }
+        until("the bar answers") { self.back.isHittable }
+        picture("video-gallery-again")
+        back.tap()
+        wait(home)
     }
 
     func testPlayerSwitchWhilePlaying() {
@@ -40,22 +43,21 @@ final class VideoTaps: Taps {
         expectState(T("Music is being removed", "تُزال الموسيقى الآن"))
         picture("video-portrait")
         sukut.tap()
-        let label = T("Sukut", "سُكوت")
-        let power = app.switches[label].exists ? app.switches[label] :
-            app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'sukut-button'", label)).firstMatch
-        wait(power)
-        power.tap()
-        expectState(T("Sukut is off", "سُكوت متوقّف"))
+        wait(off)
+        off.tap()
+        until("off") { self.off.isSelected }
         picture("video-off")
-        power.tap()
-        expectState(T("Music is being removed", "تُزال الموسيقى الآن"))
-        app.buttons[T("Strict", "صارم")].tap()
-        expectState(T("Strict", "صارم"))
+        strict.tap()
+        until("strict") { self.strict.isSelected }
         app.buttons[T("Music Filter", "مرشّح الموسيقى")].tap()
-        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'close-player'", T("Close", "إغلاق"))).firstMatch.tap()
-        // The video's own button also works while the control is open.
-        sukut.tap()
-        wait(power)
+        closePanel.tap()
+        until("the control closed") { !self.strict.exists }
+        expectState(T("Music is being removed", "تُزال الموسيقى الآن"))
+        // Holding the letter turns Sukut off here, too.
+        sukut.press(forDuration: 1)
+        expectState(T("Sukut is off", "سُكوت متوقّف"))
+        sukut.press(forDuration: 1)
+        expectState(T("Music is being removed", "تُزال الموسيقى الآن"))
         close.tap()
         until("the player is closed") { !close.exists }
     }
@@ -107,7 +109,6 @@ final class VideoTaps: Taps {
         picture("video-copy-again")
         until("the copy is still there") { again.isHittable }
         // With another mode the copy no longer sounds like the video. A new one asks before it takes its place.
-        let closePanel = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'close-player'", T("Close", "إغلاق"))).firstMatch
         sukut.tap(); wait(app.buttons[T("Strict", "صارم")]); app.buttons[T("Strict", "صارم")].tap(); closePanel.tap()
         until("a new copy can be made") { self.save.isHittable && !again.exists }
         save.tap()
@@ -133,7 +134,7 @@ final class VideoTaps: Taps {
         until("a new copy can be made") { self.save.isHittable && !again.exists }
         picture("video-copy-saved")
         close.tap()
-        wait(app.buttons["home-gallery"])
+        wait(home)
     }
 
     func testNativeControls() {
@@ -186,14 +187,16 @@ final class VideoTaps: Taps {
         wait(stop)
         picture("video-close-saving")
         stop.tap()
-        wait(app.buttons["home-gallery"])
+        wait(home)
     }
 
-    /// Home, then "Open a video", then a file in Files. "On My iPhone" must hold "sukut-sample.mov".
+    /// Gallery, then its Files button, then a file in Files. "On My iPhone" must hold "sukut-sample.mov".
     func testOpenFromFiles() {
-        start(["-startsOn", "YES", "-mode", "0"])
-        let open = app.buttons["home-file"]
-        showOnHome(open)
+        start(["-mode", "0"])
+        wait(app.buttons["app-gallery"])
+        app.buttons["app-gallery"].tap()
+        let open = app.buttons["gallery-file"]
+        wait(open)
         open.tap()
         let file = app.cells.matching(NSPredicate(format: "label CONTAINS 'sukut-sample'")).firstMatch
         if !file.waitForExistence(timeout: 6) {
@@ -209,6 +212,6 @@ final class VideoTaps: Taps {
         expectState(T("Music is being removed", "تُزال الموسيقى الآن"))
         picture("files-playing")
         close.tap()
-        wait(app.buttons["home-gallery"])
+        wait(open)
     }
 }

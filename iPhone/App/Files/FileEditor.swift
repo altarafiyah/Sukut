@@ -5,6 +5,7 @@ import SwiftUI
 struct FileEditor: View {
     let item: FileItem, list: FileList
     weak var screen: FilesController?
+    let drop: () -> Void
     @State private var preview: FilePreview?
     @State private var given = false
     @Environment(\.dynamicTypeSize) private var type
@@ -26,7 +27,7 @@ struct FileEditor: View {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionTitle(L("Audio mode", "وضع الصوت"))
                             ModePicker(mode: Binding { item.choice.mode } set: { mode in preview.choose { $0.mode = mode } },
-                                       background: Binding { item.choice.background } set: { level in preview.choose { $0.background = level } }, named: false)
+                                       background: Binding { item.choice.background } set: { level in preview.choose { $0.background = level } })
                         }
                         louder(preview)
                         if item.canTrim { TrimCard(preview: preview, item: item) }
@@ -39,6 +40,7 @@ struct FileEditor: View {
         }
         .background(Color.page).accessibilityIdentifier("file-editor")
         .navigationTitle(isolated(item.name)).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(L("Remove from the list", "إزالة من القائمة"), systemImage: "trash", action: drop).accessibilityIdentifier("remove-file") } }
         .safeAreaInset(edge: .bottom) { if !item.unreadable { CopyBar(list: list, items: [item], share: { preview?.pause(); screen?.share($0) }) } }
         .onAppear {
             guard preview == nil else { return }
@@ -51,13 +53,13 @@ struct FileEditor: View {
     }
 
     private func notice(_ text: String) -> some View {
-        Card(radius: Theme.small + 2, padding: 16) {
+        Card(padding: 16) {
             Label(text, systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold)).foregroundStyle(Color.caution).frame(maxWidth: .infinity, alignment: .leading)
         }.accessibilityIdentifier("file-problem")
     }
 
     private func louder(_ preview: FilePreview) -> some View {
-        Card(radius: Theme.small + 2, padding: 16) {
+        Card(padding: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 Toggle(isOn: Binding { item.choice.louder } set: { on in preview.choose { $0.louder = on } }) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -147,10 +149,8 @@ private struct FilePlayer: View {
                     if preview.problem == nil { ProgressView().controlSize(.large) } else { Image(systemName: "exclamationmark.triangle").font(.title).foregroundStyle(Color.detail) }
                 } else if item.hasPicture {
                     FilePicture(player: preview.player)
-                } else if preview.original {
-                    Seen().frame(width: 90).foregroundStyle(Color.detail)
                 } else {
-                    Pillars(mode: item.choice.mode, background: item.choice.background, state: preview.sound).frame(width: 96, height: 84).foregroundStyle(item.choice.mode.color)
+                    Pillars(mode: item.choice.mode, background: item.choice.background, state: preview.original ? .off : preview.sound).frame(width: 96, height: 84).foregroundStyle(preview.original ? Color.detail : item.choice.mode.color)
                 }
             }
             .frame(maxWidth: .infinity).frame(height: low ? 150 : item.hasPicture ? 230 : 150)
@@ -171,7 +171,7 @@ private struct FilePicture: UIViewRepresentable {
 private struct TrimCard: View {
     let preview: FilePreview, item: FileItem
     var body: some View {
-        Card(radius: Theme.small + 2, padding: 16) {
+        Card(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text(L("Trim", "قص")).font(.subheadline.weight(.semibold))

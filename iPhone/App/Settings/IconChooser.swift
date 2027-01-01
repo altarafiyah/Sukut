@@ -66,7 +66,7 @@ struct AppIcon: Equatable {
 }
 
 struct IconChooser: View {
-    @Binding var icon: AppIcon
+    @State private var icon = AppIcon.current
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var scene
     @State private var changing = false
