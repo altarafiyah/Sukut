@@ -13,7 +13,7 @@ For example, an Android-only update opens a release with the new Android APK and
 
 | Platform | Version in this release |
 | --- | --- |
-| Windows | 0.6.2 portable x64 |
+| Windows | 0.6.2 portable x64, and a portable ARM64 beta |
 | Android | 0.6.2, code 106, ARM64 APK |
 | Linux | 0.6.1 for Ubuntu 26.04+ DEB, Snap and Flatpak |
 | KDE Plasma companion | Sukut Toggle 2.2.3 |

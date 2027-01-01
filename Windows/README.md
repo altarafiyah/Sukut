@@ -1,6 +1,8 @@
-# Sukut for Windows 0.6.1
+# Sukut for Windows 0.6.2
 
-[Download the unsigned x64 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Windows-x64.zip) · [Release history](CHANGELOG.md)
+[Download the unsigned x64 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-x64.zip) · [ARM64 beta](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-ARM64-beta.zip) · [Release history](CHANGELOG.md)
+
+The ARM64 version is a beta for Windows 11 on ARM. It has not been tested on a real ARM device yet. If you have any issue, [report it](https://github.com/altarafiyah/Sukut/issues/new/choose) or write to altarafiyah@gmail.com.
 
 Exit the old copy from the notification area. Extract the entire ZIP into a new folder and open Sukut.exe at its root. Keep the app and assets folders together. Install [VB-CABLE](https://vb-audio.com/Cable/) separately. No test driver or Windows Test Mode is needed.
 

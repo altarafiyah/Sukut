@@ -1,0 +1,45 @@
+--- a/ruy/cpuinfo.cc
++++ b/ruy/cpuinfo.cc
+@@ -93,6 +93,11 @@
+     return InitStatus::kFailed;
+   }
+   QueryCacheParams(&cache_params_);
++  // Sukut: an unknown chip may report no caches. Zero would make tiny blocks.
++  if (cache_params_.local_cache_size <= 0 ||
++      cache_params_.last_level_cache_size <= 0) {
++    MakeDummyCacheParams(&cache_params_);
++  }
+   return InitStatus::kInitialized;
+ }
+ 
+@@ -126,7 +131,13 @@
+     return false;
+   }
+ 
+-  switch (cpuinfo_get_uarch(cpuinfo_get_current_uarch_index())->uarch) {
++  // Sukut: cpuinfo has no core type for Windows ARM chips it does not know.
++  const cpuinfo_uarch_info* info =
++      cpuinfo_get_uarch(cpuinfo_get_current_uarch_index());
++  if (!info) {
++    return false;
++  }
++  switch (info->uarch) {
+     case cpuinfo_uarch_cortex_a53:
+     case cpuinfo_uarch_cortex_a55r0:
+     case cpuinfo_uarch_cortex_a55:
+@@ -140,11 +151,10 @@
+   if (!EnsureInitialized()) {
+     return false;
+   }
+-  if (cpuinfo_get_uarch(cpuinfo_get_current_uarch_index())->uarch ==
+-      cpuinfo_uarch_cortex_x1) {
+-    return true;
+-  }
+-  return false;
++  // Sukut: see CurrentCpuIsA55ish.
++  const cpuinfo_uarch_info* info =
++      cpuinfo_get_uarch(cpuinfo_get_current_uarch_index());
++  return info && info->uarch == cpuinfo_uarch_cortex_x1;
+ }
+ 
+ #else  // not defined RUY_HAVE_CPUINFO

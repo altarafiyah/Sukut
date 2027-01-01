@@ -15,7 +15,7 @@ public sealed partial class ShellView
         AutomationProperties.SetName(AdvancedDrawer, (string)AdvancedDrawer.Header);
         bool ready = CableReady;
         var state = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        state.Inlines.Add(new Run { Text = "● ", Foreground = ready ? PhoneBrush("ModeOptimizedText") : PhoneBrush("SukutWarningBrush") });
+        state.Inlines.Add(new Run { Text = "● ", Foreground = ready ? PhoneBrush("ModeOptimizedText") : ThemeBrush("SukutWarningBrush") });
         string cable = _sources.Find(x => x.Id == _preferences.Source)?.ShortName ?? "";
         state.Inlines.Add(new Run { Text = !ready ? L("Needs attention", "يحتاج إلى انتباه")
             : (_preferences.ManualRouting ? L("Manual", "يدوي") : L("Automatic", "تلقائي")) + " · " + cable });

@@ -119,6 +119,7 @@ public sealed partial class ShellView : UserControl
 #if SUKUT_TIMING
             if (WaveBench.On) { await RunWaveBench(); return; }
 #endif
+            var armNote = ShowArmNote();
             App.DiagnosticStage = "engine initializing";
             try
             {
@@ -133,6 +134,7 @@ public sealed partial class ShellView : UserControl
                 // Populate the current route once the engine answers.
                 if (HomePanel != null) _ = RefreshRoutingChoices(includeApps: true);
                 App.DiagnosticStage = "ready";
+                await armNote;
                 if (_preferences.SetupCompleted) await WelcomeToUpdate();
             }
             catch (Exception error) { Error(error.Message); }
@@ -300,6 +302,7 @@ public sealed partial class ShellView : UserControl
         AboutHeading.Text = L("About", "حول");
         AboutVersion.Text = ReleaseVersion;
         DevelopedLabel.Text = L("Developed by", "تطوير"); FontCredit.Text = L("IBM Plex Sans Arabic · Readex Pro · Handjet · SIL OFL", "IBM Plex Sans Arabic · Readex Pro · Handjet · رخصة SIL OFL");
+        RenderArmContact();
         RenderChangelog();
     }
 

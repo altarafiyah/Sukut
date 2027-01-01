@@ -52,6 +52,8 @@ foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.
 if($Architecture -eq 'arm64'){
     foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.txt')){
         $file=Join-Path $packageRoot $guide; $text=[IO.File]::ReadAllText($file)
+        $beta='This is a beta. It has not been tested on a real ARM device yet. If you have any issue, contact the developer: altarafiyah@gmail.com'
+        $text=if($guide -like '*.html'){$text.Replace('</h1>',"</h1>`n<p><strong>$beta</strong></p>")}else{$lines=$text -split "`n",2; $lines[0]+"`n`n$beta`n"+$lines[1]}
         [IO.File]::WriteAllText($file,$text.Replace('Windows x64','Windows on ARM'),[Text.UTF8Encoding]::new($text.StartsWith([string][char]0xFEFF)))
     }
 }

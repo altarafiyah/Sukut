@@ -7,6 +7,7 @@
 - **Android:** Clean sound after Bluetooth disconnects.
 - **Android:** Sukut asks before Smart mode is turned off. The CPU savings question can be told not to show again.
 - **Android:** A new activation video, in English and Arabic.
+- **Windows on ARM (beta, 1 January 2027):** A version made for ARM computers. It has not been tested on a real ARM device yet.
 
 ## ويندوز وأندرويد 0.6.2
 
@@ -17,6 +18,7 @@
 - **أندرويد:** صوت صافٍ بعد فصل البلوتوث.
 - **أندرويد:** يسألك سُكوت قبل إيقاف الوضع الذكي، ويمكنك إخفاء سؤال توفير المعالج.
 - **أندرويد:** فيديو جديد يشرح التفعيل بالعربية والإنجليزية.
+- **ويندوز على ARM (نسخة تجريبية، 1 يناير 2027):** نسخة مخصصة لأجهزة ARM. لم تُجرَّب على جهاز ARM حقيقي بعد.
 
 ## Windows, Android and Linux 0.6.1
 
