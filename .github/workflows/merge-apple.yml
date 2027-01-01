@@ -1,0 +1,36 @@
+# Merges pull requests from abdulwahed-s, who maintains the iPhone and Mac apps, without waiting.
+# It never runs code from a pull request. Drafts and pull requests with conflicts stay open.
+name: Merge Abdulwahed's pull requests
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: merge-abdulwahed
+jobs:
+  merge:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.user.id == 157953358
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.user.id == 157953358 and (.draft | not)) | "\(.number) \(.head.sha)"' > pulls
+          echo "Waiting: $(wc -l < pulls)"
+          failed=0
+          while read -r number head; do
+            # GitHub needs a moment to find out whether a new pull request has conflicts.
+            merged=0
+            for try in 1 2 3 4 5; do
+              if gh pr merge "$number" --merge --match-head-commit "$head" < /dev/null; then merged=1; break; fi
+              sleep 10
+            done
+            [ $merged = 1 ] || { echo "::error::Pull request $number could not be merged"; failed=1; }
+          done < pulls
+          exit $failed
