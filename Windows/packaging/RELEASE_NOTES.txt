@@ -1,4 +1,9 @@
-Sukut 0.6.2 for Windows x64
+Sukut 0.6.3 for Windows x64
+
+- Fixed: Sukut closed by itself at the start when VB-CABLE was missing or
+  switched off.
+
+From 0.6.2:
 
 - When the chosen source app closes, Sukut switches off instead of showing an
   error. The next time you turn it on, it filters all system audio and says so.

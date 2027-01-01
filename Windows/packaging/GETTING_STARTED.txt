@@ -1,4 +1,4 @@
-﻿Sukut 0.6.2 for Windows x64
+﻿Sukut 0.6.3 for Windows x64
 
 1. Exit an older Sukut from the notification area.
 2. Extract the entire ZIP to a new folder and open Sukut.exe.

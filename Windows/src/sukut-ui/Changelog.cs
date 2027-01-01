@@ -11,7 +11,7 @@ public sealed partial class ShellView
         try
         {
             Directory.CreateDirectory(AppLocations.RuntimeDirectory);
-            File.WriteAllText(WelcomeMarker,"0.6.2");
+            File.WriteAllText(WelcomeMarker,"0.6.3");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -26,7 +26,7 @@ public sealed partial class ShellView
             "صوت يضبط نفسه بنفسه."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
         body.Children.Add(new TextBlock { Text=L("Sukut finds a working cable, and when your source app closes it switches off and waits. Your settings are saved.",
             "يجد سُكوت الكيبل الصالح وحده، وعندما تُغلق تطبيق الصوت يتوقف وينتظرك. احتفظنا بإعداداتك."),TextWrapping=TextWrapping.Wrap });
-        var dialog=NewPicker(L("Welcome to Sukut 0.6.2","أهلًا بك في سُكوت ‎0.6.2"),body);
+        var dialog=NewPicker(L("Welcome to Sukut 0.6.3","أهلًا بك في سُكوت ‎0.6.3"),body);
         dialog.PrimaryButtonText=L("Continue","متابعة");
         dialog.SecondaryButtonText=L("Rate on Microsoft Store","قيّمنا في متجر مايكروسوفت");
         dialog.SecondaryButtonStyle=dialog.CloseButtonStyle;
@@ -49,6 +49,8 @@ public sealed partial class ShellView
         ChangelogHeader.Children.Add(new TextBlock { Text=ReleaseVersion, Language="en-US", FlowDirection=FlowDirection.LeftToRight,
             FontSize=19, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, Foreground=PhoneBrush("AccentText") });
         string[] changes = [
+            L("Sukut opens normally when VB-CABLE is missing or switched off.",
+              "يفتح سُكوت بشكل طبيعي عندما يكون كيبل VB-CABLE غير موجود أو معطّلًا."),
             L("When the chosen source app closes, Sukut switches off. The next time you turn it on, it filters all system audio.",
               "عندما تُغلق التطبيق المختار يتوقف سُكوت، وعند تشغيله من جديد يرشّح كل أصوات الجهاز."),
             L("Sukut finds a working VB-CABLE by itself. If something is wrong, the main card says what to do.",

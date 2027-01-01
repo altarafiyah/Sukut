@@ -17,7 +17,7 @@ Sukut downloads Google Platform Tools into its own data folder and starts that c
 
 On a PC running Store build 0.5.11.0, both ADB DLLs were present and ADB 37.0.1 started successfully from the physical package cache. The error appeared when the old Store app launched ADB through redirected app data. Windows 0.5.12 stages ADB and both DLLs together in the Store app's LocalState folder.
 
-Check the installed Windows version if the error returns. The [0.6.2 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-x64.zip) can be used while testing the Store update. Close the Store copy before opening the portable app. A physical phone test from the installed 0.5.12 Store build is still pending.
+Check the installed Windows version if the error returns. The [0.6.3 portable ZIP](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.3-Windows-x64.zip) can be used while testing the Store update. Close the Store copy before opening the portable app. A physical phone test from the installed 0.5.12 Store build is still pending.
 
 ## التفعيل بالكمبيوتر
 

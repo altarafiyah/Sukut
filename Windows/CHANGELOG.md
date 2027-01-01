@@ -1,3 +1,11 @@
+## Windows 0.6.3
+
+- Fixed: Sukut closed by itself at the start when VB-CABLE was missing or switched off.
+
+## ويندوز 0.6.3
+
+- إصلاح: كان سُكوت يُغلق وحده عند البدء إذا كان كيبل VB-CABLE غير موجود أو معطّلًا.
+
 ## Windows, Android and Linux 0.6.1
 
 - **Filter your own videos and recordings.** Add several at once and give each its own mode, amplification and trimming. Results are saved as new files, and your originals stay as they are.

@@ -1,3 +1,11 @@
+## Windows 0.6.3
+
+- Fixed: Sukut closed by itself at the start when VB-CABLE was missing or switched off.
+
+## ويندوز 0.6.3
+
+- إصلاح: كان سُكوت يُغلق وحده عند البدء إذا كان كيبل VB-CABLE غير موجود أو معطّلًا.
+
 ## Windows and Android 0.6.2
 
 - **Windows:** When the app you filter closes, Sukut switches off instead of showing an error. The next time you turn it on, it filters all system audio and tells you.
