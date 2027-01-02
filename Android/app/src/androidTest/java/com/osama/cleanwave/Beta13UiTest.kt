@@ -68,8 +68,8 @@ class Beta13UiTest {
                     for (index in 0..2) {
                         ins.runOnMainSync { CleanerPrefs.setBuffering(context, index) }; ins.waitForIdleSync(); SystemClock.sleep(150)
                         ins.runOnMainSync {
-                            val row = views(home.window.decorView).first { it.tag == "home_sound_quality" } as LinearLayout
-                            val icon = row.getChildAt(0) as ImageView
+                            val (row, refresh) = EnginePerformance.settingsRow(home, MobileUi(home)) {}; refresh()
+                            val icon = (row as LinearLayout).getChildAt(0) as ImageView
                             assertEquals(ModeStyle.buffer(index, UiPalette(home).dark), icon.imageTintList!!.defaultColor)
                         }
                     }
@@ -98,8 +98,8 @@ class Beta13UiTest {
                         }
                         assertEquals(3, shapes.distinct().size)
                         ins.runOnMainSync {
-                            assertTrue(views(home.window.decorView).none { it.tag == "phone_effects_switch" })
-                            val toggle = views(dialog.window!!.decorView).first { it.tag == "phone_effects_switch" } as SukutSwitch
+                            assertTrue(views(dialog.window!!.decorView).none { it.tag == "phone_effects_switch" })
+                            val toggle = views(home.window.decorView).single { it.tag == "phone_effects_switch" } as SukutSwitch
                             assertEquals(CleanerPrefs.effectsCompatibility(context), toggle.isChecked)
                         }
                     } finally { ins.runOnMainSync { dialog.dismiss() } }

@@ -47,14 +47,14 @@ class SukutBetaUiReviewTest {
                 try {
                     assertTextFits(home.window.decorView)
                     screenshot("home-$locale")
-                    assertTrue(views(home.window.decorView).none { it.tag == "phone_effects_switch" })
                     var picker: android.app.Dialog? = null
                     ins.runOnMainSync { picker = EnginePerformance.show(home) }
                     settle()
                     assertTextFits(picker!!.window!!.decorView)
                     screenshot("performance-$locale")
+                    ins.runOnMainSync { picker!!.dismiss() }; settle()
                     ins.runOnMainSync {
-                        val switch = picker!!.window!!.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch")
+                        val switch = home.window.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch")
                         switch.requestRectangleOnScreen(android.graphics.Rect(0, 0, switch.width, switch.height), true)
                         switch.performClick()
                     }

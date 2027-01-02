@@ -33,5 +33,5 @@
     <string name="notification_active">Active</string>
     <string name="notification_busy">Recovering…</string>
     <string name="turn_off">Turn off</string>
-    <string name="bluetooth_output_notice">Playback adjusted for Bluetooth. Change it in Engine performance.</string>
+    <string name="bluetooth_output_notice">Playback adjusted for Bluetooth. Change it in Settings, under Engine performance.</string>
 </resources>

@@ -29,6 +29,8 @@ class SettingsActivity : Activity() {
     }
 
     private var tintDialog: Dialog? = null
+    private var performanceDialog: Dialog? = null
+    private var refreshPerformance: () -> Unit = {}
     private lateinit var ui: MobileUi
     private lateinit var workerStatus: TextView
     private val audioHandler = Handler(Looper.getMainLooper())
@@ -64,7 +66,7 @@ class SettingsActivity : Activity() {
     override fun onBackPressed() = returnHome()
 
     override fun onResume() {
-        super.onResume(); refreshWorker()
+        super.onResume(); refreshWorker(); refreshPerformance()
         // Phone effects can change on Home while Settings stays open below it.
         if (::refreshAmplification.isInitialized) refreshAmplification()
     }
@@ -77,6 +79,7 @@ class SettingsActivity : Activity() {
 
     override fun onDestroy() {
         tintDialog?.dismiss(); tintDialog = null
+        performanceDialog?.dismiss(); performanceDialog = null
         iconDialog?.dismiss(); iconDialog = null
         audioHandler.removeCallbacks(commitAmplification)
         if (pendingAmplification) commitAmplification.run()
@@ -143,6 +146,15 @@ class SettingsActivity : Activity() {
 
         root.addView(ui.space(24))
         root.addView(ui.sectionLabel(R.string.audio_settings))
+        val (performance, refresh) = EnginePerformance.settingsRow(this, ui) {
+            performanceDialog?.dismiss()
+            performanceDialog = EnginePerformance.show(this) { refreshPerformance() }.also { opened ->
+                opened.setOnDismissListener { if (performanceDialog === opened) performanceDialog = null; refreshPerformance() }
+            }
+        }
+        refreshPerformance = refresh; refresh()
+        root.addView(ui.group().apply { addView(performance) })
+        root.addView(ui.space(12))
         root.addView(audioPreferences())
 
         root.addView(ui.space(24))

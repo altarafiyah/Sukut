@@ -289,7 +289,6 @@ internal object EnginePerformance {
                 confirmation = null
             }
         })
-        panel.addView(effectsCard(activity, onChanged), LinearLayout.LayoutParams(-1,-2).apply { topMargin = ui.dp(12) })
         return panel
     }
     fun show(activity: Activity, onChanged: () -> Unit = {}): Dialog {
@@ -322,7 +321,25 @@ internal object EnginePerformance {
         return ui.sheet(content, done, sheetColor = ui.background, resizes = true).also { dialog = it }
     }
 
-    private fun effectsCard(activity: Activity, onChanged: () -> Unit): View {
+    /** The row in Settings. Call the returned function when the choices may have changed. */
+    fun settingsRow(activity: Activity, ui: MobileUi, open: () -> Unit): Pair<View, () -> Unit> {
+        val title = activity.getString(R.string.engine_performance)
+        val value = ui.valueText("")
+        val row = ui.row(R.drawable.ic_buffer, title, value) { open() }.apply { tag = "settings_performance" }
+        val icon = row.getChildAt(0) as android.widget.ImageView
+        return row to {
+            val smart = CleanerPrefs.smart(activity); val buffer = CleanerPrefs.buffering(activity)
+            val now = if (smart) activity.getString(R.string.smart_mode) else bufferLabel(activity) + "\n" +
+                activity.getString(R.string.cpu_level, activity.getString(cpuLabels[CleanerPrefs.activeCpuLevel(activity)]))
+            value.text = now
+            icon.setImageResource(if (smart) R.drawable.ic_smart_brain else ModeStyle.bufferIcon(buffer))
+            icon.imageTintList = if (smart) null else ColorStateList.valueOf(ModeStyle.buffer(buffer, ui.dark))
+            row.contentDescription = "$title, $now"
+        }
+    }
+
+    /** Dolby and phone effects, on Home. */
+    fun effectsCard(activity: Activity, onChanged: () -> Unit = {}): View {
         val ui = MobileUi(activity)
         val label = activity.getString(R.string.phone_effects)
         val enabled = SukutSwitch(activity).apply {

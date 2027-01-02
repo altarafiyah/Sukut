@@ -24,6 +24,6 @@ internal fun android.app.Instrumentation.sukutWindowWith(text: String): android.
 
 /** The engine settings on a page of their own. Setup no longer shows them; Home opens them in a sheet. */
 internal fun android.app.Instrumentation.showPerformanceOn(page: android.app.Activity): android.app.Activity {
-    runOnMainSync { page.setContentView(MobileUi(page).run { scroll(root().apply { addView(EnginePerformance.choices(page)) }) }) }
+    runOnMainSync { page.setContentView(MobileUi(page).run { scroll(root().apply { addView(EnginePerformance.choices(page)); addView(EnginePerformance.effectsCard(page)) }) }) }
     waitForIdleSync(); return page
 }

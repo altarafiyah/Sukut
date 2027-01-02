@@ -4,7 +4,6 @@
     <string name="smart_help">Each time Sukut is activated, it times the filter with a silent, synthetic test while it is off. No audio is recorded. Smart mode increases buffering first, then saves CPU only if gaps continue. It gradually restores full filtering when playback stabilizes. Turn it off to use your manual settings.</string>
     <string name="smart_gaps">Audio still has gaps. Try closing heavy apps.</string>
     <string name="live_buffer">Buffering · %1$s</string>
-    <string name="live_effects">Dolby &amp; phone effects · On</string>
     <string name="smart_off_title">Turn off Smart mode?</string>
     <string name="smart_off_advice">Not recommended. Smart mode sets the filter for your phone and keeps the sound smooth.</string>
     <string name="smart_off_warning">Without it, sound may stutter or filter less well.</string>

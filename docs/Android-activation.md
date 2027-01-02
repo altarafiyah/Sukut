@@ -9,7 +9,7 @@ The PC route is available on Windows and Linux. Open the Android activation guid
 
 Android 0.5.11, code 81, numbers these four instruction cards. The **Connection** section and PC activation **Ready** screen show status and guidance without a shutdown button. Turning off Developer options can stop the worker. To activate again over USB, restore Developer options and USB debugging first.
 
-[Android APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code106-Android-arm64.apk)
+[Android APK 0.6.3](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.3-code107-Android-arm64.apk)
 
 ## Windows USB activation and AdbWinApi.dll
 

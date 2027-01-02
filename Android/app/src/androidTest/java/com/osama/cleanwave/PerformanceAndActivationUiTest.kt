@@ -61,6 +61,43 @@ class PerformanceAndActivationUiTest {
         image.recycle()
     }
 
+    @Test fun effectsAreOnHomeAndPerformanceIsInSettings() = withAppearance {
+        fun all(view: View): List<View> = listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
+        for (locale in listOf("en", "ar")) for (theme in listOf(UiPrefs.THEME_LIGHT, UiPrefs.THEME_DARK)) {
+            UiPrefs.setLanguage(context, locale); UiPrefs.setTheme(context, theme)
+            val name = "$locale-${if (theme == UiPrefs.THEME_DARK) "dark" else "light"}"
+            val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            val home = ins.startActivitySync(Intent(context, MainActivity::class.java).addFlags(flags))
+            try {
+                capture("$name-new-home")
+                ins.runOnMainSync {
+                    val views = all(home.window.decorView)
+                    val switch = views.single { it.tag == "phone_effects_switch" } as SukutSwitch
+                    assertTrue(switch.isShown); assertEquals(CleanerPrefs.effectsCompatibility(context), switch.isChecked)
+                    assertTrue(views.none { it is TextView && it.text.toString() == home.getString(R.string.engine_performance) })
+                }
+            } finally { ins.runOnMainSync { home.finish() } }
+            val page = ins.startActivitySync(Intent(context, SettingsActivity::class.java).addFlags(flags))
+            try {
+                ins.runOnMainSync {
+                    val row = all(page.window.decorView).single { it.tag == "settings_performance" }
+                    assertFalse(row.contentDescription.contains(page.getString(R.string.smart_mode)))
+                    CleanerPrefs.setSmart(context, true)
+                    val scroll = page.findViewById<android.widget.ScrollView>(R.id.settings_scroll); val place = android.graphics.Rect()
+                    row.getDrawingRect(place); scroll.offsetDescendantRectToMyCoords(row, place); scroll.scrollTo(0, place.top - scroll.height / 3)
+                    row.performClick()
+                }
+                capture("$name-new-performance")
+                ins.runOnMainSync { (SettingsActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(page) as Dialog).dismiss() }
+                capture("$name-new-settings")
+                ins.runOnMainSync {
+                    assertTrue(all(page.window.decorView).single { it.tag == "settings_performance" }.contentDescription.contains(page.getString(R.string.smart_mode)))
+                    CleanerPrefs.setSmart(context, false)
+                }
+            } finally { ins.runOnMainSync { page.finish() } }
+        }
+    }
+
     @Test fun eachThemeHasItsOwnDefaultAndOverride() = withAppearance {
         UiPrefs.setTheme(context, UiPrefs.THEME_SYSTEM)
         fun night(mode: Int) = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
@@ -245,7 +282,7 @@ class PerformanceAndActivationUiTest {
                 val levels = root.findViewWithTag<SegmentedChoice>("low_cpu_levels")
                 ins.runOnMainSync {
                     val palette = UiPalette(page)
-                    for (tag in listOf("buffering_card", "cpu_card", "effects_card")) {
+                    for (tag in listOf("buffering_card", "cpu_card")) {
                         val card = root.findViewWithTag<View>(tag)
                         assertTrue(card.isShown)
                         val fill = (card.background as GradientDrawable).color!!.defaultColor

@@ -97,11 +97,11 @@ class SukutTabletPerformanceTest {
                 val home = launch(MainActivity::class.java)
                 try {
                     CleanerPrefs.rememberSkipEffectsConfirmation(context)
-                    click(home, R.string.engine_performance); SystemClock.sleep(250)
-                    val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(home) as Dialog
-                    setOption(dialog.window!!.decorView, "phone_effects_switch", 1)
+                    setOption(home.window.decorView, "phone_effects_switch", 1)
+                    lateinit var dialog: Dialog
+                    ins.runOnMainSync { dialog = EnginePerformance.show(home) }; SystemClock.sleep(250)
                     for (index in 0..3) { setOption(dialog.window!!.decorView, "audio_buffering", index); assertEquals(index, CleanerPrefs.buffering(context)); assertTrue(CleanerPrefs.effectsCompatibility(context)) }
-                    setOption(dialog.window!!.decorView, "phone_effects_switch", 0)
+                    setOption(home.window.decorView, "phone_effects_switch", 0)
                     assertEquals(3, CleanerPrefs.buffering(context)); assertFalse(CleanerPrefs.effectsCompatibility(context))
                     assertFalse(CleanerPrefs.isEnabled(context)); assertFalse(CleanerPrefs.startPending(context))
                     screenshot("playback-$language")
@@ -146,15 +146,15 @@ class SukutTabletPerformanceTest {
                 try {
                     ins.runOnMainSync {
                         val text = views(settings.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
-                        assertEquals(1, text.count { it == settings.getString(R.string.engine_performance) })
+                        assertFalse(text.contains(settings.getString(R.string.engine_performance)))
                         assertFalse(text.contains(settings.getString(R.string.output_quality)))
                         assertFalse(text.contains(settings.getString(R.string.buffering)))
                     }
                     screenshot("settings-$language")
                     CleanerPrefs.rememberSkipEffectsConfirmation(context)
-                    click(settings, R.string.engine_performance); SystemClock.sleep(300)
-                    val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(settings) as Dialog
-                    setOption(dialog.window!!.decorView, "phone_effects_switch", 1)
+                    setOption(settings.window.decorView, "phone_effects_switch", 1)
+                    lateinit var dialog: Dialog
+                    ins.runOnMainSync { dialog = EnginePerformance.show(settings) }; SystemClock.sleep(300)
                     waitFor("custom higher quality saved") { CleanerPrefs.effectsCompatibility(context) }
                     setOption(dialog.window!!.decorView, "audio_buffering", 3)
                     waitFor("custom maximum saved") { CleanerPrefs.buffering(context) == 3 }

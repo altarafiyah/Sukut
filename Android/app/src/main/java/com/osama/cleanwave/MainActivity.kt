@@ -52,11 +52,7 @@ class MainActivity : Activity() {
     private lateinit var backgroundPanel: LinearLayout
     private lateinit var backgroundSlider: SeekBar
     private lateinit var backgroundValue: TextView
-    private lateinit var qualityValue: RainbowBrandView
-    private lateinit var qualityDetail: TextView
     private lateinit var workerBadge: TextView
-    private lateinit var qualityRow: View
-    private var paintedBuffer = -1
     private var trackingBackground = false
     private lateinit var advancedPanel: LinearLayout
     private val advancedSliders = mutableListOf<SeekBar>()
@@ -64,7 +60,6 @@ class MainActivity : Activity() {
     private val trackingAdvanced = BooleanArray(3)
     private var advancedDialog: Dialog? = null
     private var modeHelpDialog: Dialog? = null
-    private var performanceDialog: Dialog? = null
     private var cpuConfirmation: Dialog? = null
     private var resumed = false
     private var appearance = ""
@@ -163,7 +158,6 @@ class MainActivity : Activity() {
         hideNotification?.dismiss(); hideNotification = null
         advancedDialog?.dismiss(); advancedDialog = null
         modeHelpDialog?.dismiss(); modeHelpDialog = null
-        performanceDialog?.dismiss(); performanceDialog = null
         cpuConfirmation?.dismiss(); cpuConfirmation = null
         heroBackdrop?.pause()
         handler.removeCallbacksAndMessages(null)
@@ -220,7 +214,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(modesSection())
             addView(ui.space(if (ui.short) 16 else 22))
-            addView(performanceSection())
+            addView(EnginePerformance.effectsCard(this@MainActivity) { refresh() })
         }
         if (ui.large) {
             root.addView(LinearLayout(this).apply {
@@ -421,23 +415,6 @@ class MainActivity : Activity() {
     private fun stepGain(progress: Int) = if (progress <= 0) CleanerPrefs.MUTE_DB else progress - 21
     private fun gainStep(gain: Int) = if (gain <= CleanerPrefs.MUTE_DB) 0 else gain + 21
     private fun mixDb(value: Int) = if (value <= CleanerPrefs.MUTE_DB) getString(R.string.muted) else db(value)
-
-    private fun performanceSection(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(ui.sectionLabel(R.string.engine_performance))
-        qualityValue = RainbowBrandView(this@MainActivity).smartLabel(16f,ui.rtl)
-        qualityDetail = ui.valueText("")
-        val value = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(qualityValue); addView(qualityDetail.apply { setPadding(0, ui.dp(1), 0, 0) })
-        }
-        qualityRow = ui.row(R.drawable.ic_buffer, value) {
-            performanceDialog?.dismiss()
-            performanceDialog = EnginePerformance.show(this@MainActivity) { refresh() }
-            performanceDialog?.setOnDismissListener { dismissed -> if (performanceDialog === dismissed) performanceDialog = null }
-        }.apply { tag = "home_sound_quality"; ui.springPress(this, .98f) }
-        addView(ui.group().apply { addView(qualityRow) })
-    }
 
     private fun offerPlayback() = Build.VERSION.SDK_INT == 30 &&
         (ErrorText.captureBlocked(CleanerPrefs.error(this)) ||
@@ -682,26 +659,8 @@ class MainActivity : Activity() {
         })
 
         val smart = CleanerPrefs.smart(this)
-        val value = if (smart) getString(R.string.smart_mode) else EnginePerformance.bufferLabel(this)
         val cpuLevel = CleanerPrefs.activeCpuLevel(this)
-        val explanation = buildList {
-            if (smart && enabled && CleanerPrefs.bluetoothOutput(this@MainActivity)) add("Bluetooth")
-            if (!smart) add(getString(R.string.cpu_level, getString(EnginePerformance.cpuLabels[cpuLevel])))
-            if (CleanerPrefs.effectsCompatibility(this@MainActivity)) add(getString(R.string.live_effects))
-        }.joinToString("\n")
-        qualityDetail.visibility = if (explanation.isEmpty()) View.GONE else View.VISIBLE
-        if (qualityValue.text.toString() != value) qualityValue.text = value
         val bufferMode = if (smart) -2 else CleanerPrefs.buffering(this)
-        val bufferColor = if (smart) ui.accent else ModeStyle.buffer(bufferMode, ui.dark)
-        if (paintedBuffer != bufferMode || qualityValue.rainbowEnabled != smart) (qualityRow as android.widget.LinearLayout).getChildAt(0).let { icon ->
-            (icon as android.widget.ImageView).setImageResource(if (smart) R.drawable.ic_smart_brain else ModeStyle.bufferIcon(bufferMode))
-            icon.imageTintList = if (smart) null else ColorStateList.valueOf(bufferColor)
-            qualityValue.rainbowEnabled = smart
-            paintedBuffer = bufferMode
-        }
-        qualityValue.setTextColor(bufferColor)
-        if (qualityDetail.text.toString() != explanation) qualityDetail.text = explanation
-        qualityRow.contentDescription = getString(R.string.engine_performance) + ", " + value + if (explanation.isEmpty()) "" else ", " + explanation
         bluetoothNotice.visibility = if (!smart && enabled && CleanerPrefs.bluetoothOutput(this)) View.VISIBLE else View.GONE
         val offerHelp = !smart && enabled && CleanerPrefs.overloadTip(this) && (bufferMode < 3 || cpuLevel == 0)
         overloadTip.visibility = if (offerHelp) View.VISIBLE else View.GONE

@@ -51,10 +51,11 @@ class LowCpuPlaybackTest {
             val activity = ins.startActivitySync(android.content.Intent(c, MainActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
             home = activity as MainActivity
-            assertTrue(activity.window.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch") == null)
             ins.runOnMainSync { performance = EnginePerformance.show(activity) }
             ins.waitForIdleSync()
-            val switch = performance!!.window!!.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch")
+            assertTrue(performance!!.window!!.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch") == null)
+            ins.runOnMainSync { performance!!.dismiss() }; ins.waitForIdleSync()
+            val switch = activity.window.decorView.findViewWithTag<SukutSwitch>("phone_effects_switch")
             fun tapEffects() = ins.runOnMainSync {
                 switch.requestRectangleOnScreen(android.graphics.Rect(0, 0, switch.width, switch.height), true)
                 switch.performClick()
@@ -134,7 +135,7 @@ class LowCpuPlaybackTest {
                 assertTrue(levels.orientation == android.widget.LinearLayout.HORIZONTAL)
                 assertTrue(buffers.orientation == android.widget.LinearLayout.HORIZONTAL)
                 assertTrue(root.findViewWithTag<android.view.View>("performance_help").isShown)
-                assertTrue(root.findViewWithTag<SukutSwitch>("phone_effects_switch").isShown)
+                assertTrue(root.findViewWithTag<SukutSwitch>("phone_effects_switch") == null)
                 levels.getChildAt(1).performClick()
                 assertTrue(levels.selected == 0 && !CleanerPrefs.lowCpuMode(c))
                 assertTrue(CleanerPrefs.effectsCompatibility(c))

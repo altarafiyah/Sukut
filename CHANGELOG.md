@@ -1,10 +1,14 @@
-## Windows 0.6.3
+## Windows and Android 0.6.3
 
-- Fixed: Sukut closed by itself at the start when VB-CABLE was missing or switched off.
+- **Windows:** Fixed: Sukut closed by itself at the start when VB-CABLE was missing or switched off.
+- **Android:** Dolby and phone effects is now a switch on Home.
+- **Android:** Engine performance moved to Settings, because Smart mode manages it for you.
 
-## ويندوز 0.6.3
+## ويندوز وأندرويد 0.6.3
 
-- إصلاح: كان سُكوت يُغلق وحده عند البدء إذا كان كيبل VB-CABLE غير موجود أو معطّلًا.
+- **ويندوز:** إصلاح: كان سُكوت يُغلق وحده عند البدء إذا كان كيبل VB-CABLE غير موجود أو معطّلًا.
+- **أندرويد:** صار «دولبي ومؤثرات الهاتف» مفتاحًا في الشاشة الرئيسية.
+- **أندرويد:** انتقل أداء المحرك إلى الإعدادات، لأن الوضع الذكي يديره عنك.
 
 ## Windows and Android 0.6.2
 

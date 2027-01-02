@@ -77,18 +77,11 @@ class SukutSimpleSetupTest {
                     val all = views(home!!.window.decorView)
                     val modes = all.first { it.tag == "audio_modes_card" } as ViewGroup
                     assertTrue("Three modes inside Audio mode", listOf(0, 2, 3).all { id -> views(modes).any { it.tag == "mode_$id" } })
-                    val quality = all.first { it.tag == "home_sound_quality" }
-                    assertTrue(quality.isClickable)
+                    val quality = all.first { it.tag == "effects_card" }
                     assertTrue("Compact Home row", quality.height <= MobileUi(home!!).dp(110))
+                    assertTrue(all.filterIsInstance<TextView>().none { it.text.toString() == home!!.getString(R.string.engine_performance) })
                     assertFalse(views(quality).filterIsInstance<TextView>().any { it.text.toString() == home!!.getString(R.string.performance_help) })
                     assertFalse(views(quality).filterIsInstance<TextView>().any { it.text.toString() == home!!.getString(R.string.change_sound_quality) })
-                }
-                ins.runOnMainSync { assertTrue(views(home!!.window.decorView).first { it.tag == "home_sound_quality" }.performClick()) }
-                ins.waitForIdleSync()
-                ins.runOnMainSync {
-                    val dialog = MainActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(home) as android.app.Dialog
-                    assertTrue(views(dialog.window!!.decorView).any { it.tag == "engine_performance_choices" })
-                    dialog.dismiss()
                 }
                 shot("$language-home")
                 ins.runOnMainSync { home!!.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
@@ -101,7 +94,11 @@ class SukutSimpleSetupTest {
                 ins.waitForIdleSync()
                 ins.runOnMainSync {
                     val labels = views(settings.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
-                    assertFalse(labels.contains(settings.getString(R.string.engine_performance)))
+                    assertTrue(labels.contains(settings.getString(R.string.engine_performance)))
+                    assertTrue(views(settings.window.decorView).single { it.tag == "settings_performance" }.performClick())
+                    val dialog = SettingsActivity::class.java.getDeclaredField("performanceDialog").apply { isAccessible = true }.get(settings) as android.app.Dialog
+                    assertTrue(views(dialog.window!!.decorView).any { it.tag == "engine_performance_choices" })
+                    dialog.dismiss()
                     assertFalse(labels.contains(settings.getString(R.string.source_app)))
                 }
                 shot("$language-settings"); ins.runOnMainSync { settings.finish() }; ins.waitForIdleSync()
